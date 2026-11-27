@@ -188,12 +188,13 @@ public class Constants {
         "represent the same episode (same base name or same\n" +
         "season/episode). Only video files are deleted, not subtitles.";
     public static final String TAG_VIDEO_METADATA_TEXT =
-        "Tag video files with episode metadata";
+        "Tag video files with metadata";
     public static final String TAG_VIDEO_METADATA_TOOLTIP =
         "If checked, TVRenamer will write TV show metadata\n" +
         "(show name, season, episode, title) to supported video\n" +
         "files after moving. This enables media players to display\n" +
-        "episode information.\n\n" +
+        "episode information. Movies get movie metadata and\n" +
+        "cover art (see the Movies tab).\n\n" +
         "Supported formats:\n" +
         "• MP4/M4V/MOV - Requires AtomicParsley or ffmpeg\n" +
         "• MKV/WebM - Requires MKVToolNix (mkvpropedit)\n\n" +
