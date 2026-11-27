@@ -46,6 +46,7 @@ The screenshot currently references the upstream wiki:
    - Pairs subtitles to media by canonical destination name, so a `.srt` with a scrambled source filename still pairs with the right episode after rename.
    - Optional **delete-after-merge** removes the original `.srt` once embedded.
    - Live per-row percentage during the merge; bottom progress bar advances continuously across rename → tag → move → merge.
+ * **Movies**: `.mkv`/`.mp4` files with no episode marker are treated as movies (right-click to override), matched on [TMDB](https://www.themoviedb.org/) (free API key, Preferences → Movies), renamed to `Title (Year)` in a movie folder, and tagged with cast, director, genre, rating, synopsis and the poster as cover art. An optional OMDb key fills in missing US ratings.
  * **Always overwrite**: Option to overwrite existing destination files instead of creating versioned copies
  * **Duplicate cleanup**: After moving, optionally delete other video files representing the same episode (same base name or season/episode). User confirmation required before deletion.
  * **Fuzzy episode matching**: Detects files like "S01E02" vs "1x02" as the same episode for conflict detection and duplicate cleanup
