@@ -83,8 +83,7 @@ public class TmdbClient {
         } else {
             url += (pathAndQuery.contains("?") ? "&" : "?") + "api_key=" + enc(credential);
         }
-        // Never log the URL: it may carry the API key.
-        String safePath = pathAndQuery;
+        // Errors report pathAndQuery, never url: url may carry the API key.
         try {
             TvdbHttpResponse resp = transport.get(url, headers);
             if (resp.status() == 429) {
@@ -103,7 +102,7 @@ public class TmdbClient {
             }
             if (resp.status() != 200) {
                 throw new TVRenamerIOException(
-                    "TMDB request failed (HTTP " + resp.status() + "): " + safePath);
+                    "TMDB request failed (HTTP " + resp.status() + "): " + pathAndQuery);
             }
             return resp.body();
         } catch (TVRenamerIOException tve) {

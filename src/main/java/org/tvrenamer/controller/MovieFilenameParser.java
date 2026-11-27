@@ -103,14 +103,12 @@ public final class MovieFilenameParser {
         // "2049 Solar Drift (2017)" -> 2017; "1917.mkv" alone -> no year.
         Matcher m = YEAR.matcher(base);
         int yearStart = -1;
-        int yearEnd = -1;
         String yearText = null;
         while (m.find()) {
             if (cleanTitle(base.substring(0, m.start())).isEmpty()) {
                 continue;
             }
             yearStart = m.start();
-            yearEnd = m.end();
             yearText = m.group(1);
         }
 

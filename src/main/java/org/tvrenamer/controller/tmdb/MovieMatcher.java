@@ -24,6 +24,10 @@ public final class MovieMatcher {
 
     /** Ranked candidates plus the automatic pick, if any. */
     public record Result(List<Scored> ranked, MovieCandidate autoPick) {
+        public Result {
+            ranked = List.copyOf(ranked);
+        }
+
         public boolean needsChoice() {
             return autoPick == null && !ranked.isEmpty();
         }
@@ -44,7 +48,7 @@ public final class MovieMatcher {
             scored.add(new Scored(c, score, sim >= 1.0));
         }
         scored.sort(Comparator.comparingDouble(Scored::score).reversed());
-        return new Result(List.copyOf(scored), autoPick(year, scored));
+        return new Result(scored, autoPick(year, scored));
     }
 
     /**
