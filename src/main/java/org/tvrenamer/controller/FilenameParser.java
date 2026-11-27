@@ -168,6 +168,10 @@ public class FilenameParser {
             return;
         }
 
+        if (classifyAsMovie(episode, filePath, withShowName, strippedName)) {
+            return;
+        }
+
         Matcher matcher;
         for (Pattern patt : COMPILED_REGEX) {
             matcher = patt.matcher(strippedName);
@@ -242,6 +246,62 @@ public class FilenameParser {
         // Diagnose why parsing failed
         ParseFailureReason reason = diagnoseFailure(strippedName);
         episode.setFailToParse(reason);
+    }
+
+    /**
+     * Decide whether a file is a movie rather than a TV episode, and if so
+     * record it on the FileEpisode.
+     *
+     * <p>Rules: the file must be .mkv/.mp4 and have no strong season/episode
+     * marker. Then it is a movie if it has a release year with nothing
+     * episode-like after it ("Solar Drift 2019 1080p"), or if none of the
+     * TV patterns match at all ("Solar Drift.mkv"). Names that only match a
+     * loose TV pattern and have no year ("show.407.720p") stay TV.
+     *
+     * @return true if the file was classified as a movie
+     */
+    private static boolean classifyAsMovie(
+        final FileEpisode episode,
+        final Path filePath,
+        final String withShowName,
+        final String strippedName
+    ) {
+        Path justName = filePath.getFileName();
+        if (justName == null) {
+            return false;
+        }
+        String bareName = justName.toString();
+        if (
+            !MovieFilenameParser.hasMovieExtension(bareName) ||
+            MovieFilenameParser.hasStrongEpisodeMarker(withShowName)
+        ) {
+            return false;
+        }
+        MovieFilenameParser.MovieNameInfo info = MovieFilenameParser.parse(
+            bareName
+        );
+        if (info == null || info.title().isEmpty()) {
+            return false;
+        }
+        boolean cleanYear =
+            info.hasYear() && !MovieFilenameParser.hasNumberAfterYear(bareName);
+        if (cleanYear || !anyTvPatternMatches(strippedName)) {
+            logger.fine(() ->
+                "classified as movie: " + bareName + " -> " + info
+            );
+            episode.setMovieParsed(info.title(), info.year(), info.resolution());
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean anyTvPatternMatches(String strippedName) {
+        for (Pattern patt : COMPILED_REGEX) {
+            if (patt.matcher(strippedName).matches()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

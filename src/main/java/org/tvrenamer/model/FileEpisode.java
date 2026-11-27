@@ -129,6 +129,12 @@ public class FileEpisode {
 
     private String filenameResolution = "";
 
+    // Movie classification. Movie rows carry a filename-derived title and
+    // optional year instead of a show name and episode placement.
+    private MediaKind mediaKind = MediaKind.EPISODE;
+    private String movieTitle = "";
+    private Integer movieYear = null;
+
     // These integers are meant to represent the indices into the Show's catalog
     // that "we"
     // (the combination of the program and the user) think is right. In many cases,
@@ -506,6 +512,43 @@ public class FileEpisode {
 
     public boolean wasParsed() {
         return (parseStatus == ParseStatus.PARSED);
+    }
+
+    public MediaKind getMediaKind() {
+        return mediaKind;
+    }
+
+    public boolean isMovie() {
+        return mediaKind == MediaKind.MOVIE;
+    }
+
+    /** @return the filename-derived movie title, or "" for episodes */
+    public String getMovieTitle() {
+        return movieTitle;
+    }
+
+    /** @return the filename-derived release year, or null if none */
+    public Integer getMovieYear() {
+        return movieYear;
+    }
+
+    /**
+     * Mark this file as a parsed movie candidate.
+     *
+     * @param title the filename-derived title (non-blank)
+     * @param year the filename-derived year, or null
+     * @param resolution the filename resolution token, or ""
+     */
+    public void setMovieParsed(String title, Integer year, String resolution) {
+        mediaKind = MediaKind.MOVIE;
+        movieTitle = (title == null) ? "" : title;
+        movieYear = year;
+        setFilenameResolution(resolution);
+        parseStatus = ParseStatus.PARSED;
+        parseFailureReason = null;
+        // Interim display until movie lookup exists: show what was detected.
+        replacementText = "Movie: " + movieTitle +
+            (year == null ? "" : " (" + year + ")");
     }
 
     /**

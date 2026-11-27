@@ -764,6 +764,13 @@ public final class ResultsTable
                 }
                 continue;
             }
+            if (episode.isMovie()) {
+                // Movie lookup is not wired up yet; show the classification
+                // and keep the row out of any rename/move.
+                item.setChecked(false);
+                NEW_FILENAME_FIELD.setCellText(item, episode.getReplacementText());
+                continue;
+            }
             synchronized (this) {
                 if (apiDeprecated) {
                     tableItemFailed(item, episode);
