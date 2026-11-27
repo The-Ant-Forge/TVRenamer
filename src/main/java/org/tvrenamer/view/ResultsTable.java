@@ -2143,6 +2143,12 @@ public final class ResultsTable
             case TVDB_V4_API_KEY:
                 // These changes don't require an immediate table update here
                 break;
+            case MOVIE_SETTINGS:
+                refreshDestinations();
+                break;
+            case MOVIE_API_KEYS:
+                // Movie lookup reads the keys at lookup time; nothing cached yet.
+                break;
         }
     }
 

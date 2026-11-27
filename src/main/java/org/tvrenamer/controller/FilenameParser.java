@@ -272,6 +272,7 @@ public class FilenameParser {
         }
         String bareName = justName.toString();
         if (
+            !UserPreferences.getInstance().isMovieDetection() ||
             !MovieFilenameParser.hasMovieExtension(bareName) ||
             MovieFilenameParser.hasStrongEpisodeMarker(withShowName)
         ) {

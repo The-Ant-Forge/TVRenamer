@@ -87,6 +87,21 @@ public class UserPreferences {
     // subtitle files. Default false (safe behaviour).
     private boolean deleteSubtitlesAfterMerge = false;
 
+    // ---- Movies ----
+    // If true (default), .mkv/.mp4 files without an episode marker are treated as movies.
+    private boolean movieDetection = true;
+    // TMDB credential: v3 API key or v4 read access token.
+    private String tmdbApiKey = "";
+    // Optional OMDb key: fills the age rating when TMDB has none for the country.
+    private String omdbApiKey = "";
+    // Destination folder for movies; blank means "same as the TV destination".
+    private String movieDestDir = "";
+    private String movieReplacementMask = DEFAULT_MOVIE_REPLACEMENT_MASK;
+    // ISO 3166-1 country whose age rating is written (e.g. "US", "GB").
+    private String movieCertificationCountry = "US";
+    // Embed the poster as cover art when tagging movies.
+    private boolean movieCoverArt = true;
+
     // Fun metric: count of files successfully processed (renamed and/or moved).
     // Persisted in prefs.xml. This should only be incremented once per successfully
     // processed TableItem to avoid double-counting rename+move operations.
@@ -330,6 +345,35 @@ public class UserPreferences {
             } catch (Exception ignored) {
                 // keep default
             }
+        }
+
+        val = scalars.get("movieDetection");
+        if (val != null) {
+            p.movieDetection = Boolean.parseBoolean(val);
+        }
+        val = scalars.get("tmdbApiKey");
+        if (val != null) {
+            p.tmdbApiKey = val.trim();
+        }
+        val = scalars.get("omdbApiKey");
+        if (val != null) {
+            p.omdbApiKey = val.trim();
+        }
+        val = scalars.get("movieDestDir");
+        if (val != null) {
+            p.movieDestDir = val.trim();
+        }
+        val = scalars.get("movieReplacementMask");
+        if (val != null && !val.isBlank()) {
+            p.movieReplacementMask = val;
+        }
+        val = scalars.get("movieCertificationCountry");
+        if (val != null && val.trim().matches("[A-Za-z]{2}")) {
+            p.movieCertificationCountry = val.trim().toUpperCase(java.util.Locale.ROOT);
+        }
+        val = scalars.get("movieCoverArt");
+        if (val != null) {
+            p.movieCoverArt = Boolean.parseBoolean(val);
         }
 
         val = scalars.get("processedFileCount");
@@ -698,6 +742,112 @@ public class UserPreferences {
         if (valuesAreDifferent(this.deleteSubtitlesAfterMerge, delete)) {
             this.deleteSubtitlesAfterMerge = delete;
             preferenceChanged(UserPreference.DELETE_SUBTITLES_AFTER_MERGE);
+        }
+    }
+
+    // ---- Movies ----
+
+    /** @return true if movie files should be detected and handled as movies */
+    public boolean isMovieDetection() {
+        return movieDetection;
+    }
+
+    public void setMovieDetection(boolean enabled) {
+        if (valuesAreDifferent(this.movieDetection, enabled)) {
+            this.movieDetection = enabled;
+            preferenceChanged(UserPreference.MOVIE_SETTINGS);
+        }
+    }
+
+    /** @return the TMDB v3 key or v4 read token, or "" if unset */
+    public String getTmdbApiKey() {
+        return tmdbApiKey;
+    }
+
+    public void setTmdbApiKey(String key) {
+        String resolved = (key == null) ? "" : key.trim();
+        if (valuesAreDifferent(this.tmdbApiKey, resolved)) {
+            this.tmdbApiKey = resolved;
+            preferenceChanged(UserPreference.MOVIE_API_KEYS);
+        }
+    }
+
+    /** @return the OMDb API key, or "" if unset */
+    public String getOmdbApiKey() {
+        return omdbApiKey;
+    }
+
+    public void setOmdbApiKey(String key) {
+        String resolved = (key == null) ? "" : key.trim();
+        if (valuesAreDifferent(this.omdbApiKey, resolved)) {
+            this.omdbApiKey = resolved;
+            preferenceChanged(UserPreference.MOVIE_API_KEYS);
+        }
+    }
+
+    /** @return the configured movie destination folder, or "" for "same as TV" */
+    public String getMovieDestinationDirectoryName() {
+        return movieDestDir;
+    }
+
+    /**
+     * @return the folder movies are moved into: the movie folder if set,
+     *         otherwise the TV destination
+     */
+    public Path getMovieDestinationDirectory() {
+        if (movieDestDir.isBlank()) {
+            return getDestinationDirectory();
+        }
+        return Paths.get(movieDestDir);
+    }
+
+    public void setMovieDestinationDirectory(String dir) {
+        String resolved = (dir == null) ? "" : dir.trim();
+        if (valuesAreDifferent(this.movieDestDir, resolved)) {
+            this.movieDestDir = resolved;
+            preferenceChanged(UserPreference.MOVIE_SETTINGS);
+        }
+    }
+
+    /** @return the movie rename mask, e.g. "%T (%Y)" */
+    public String getMovieReplacementMask() {
+        return movieReplacementMask;
+    }
+
+    public void setMovieReplacementMask(String mask) {
+        String resolved = (mask == null || mask.isBlank())
+            ? DEFAULT_MOVIE_REPLACEMENT_MASK
+            : mask;
+        if (valuesAreDifferent(this.movieReplacementMask, resolved)) {
+            this.movieReplacementMask = resolved;
+            preferenceChanged(UserPreference.MOVIE_SETTINGS);
+        }
+    }
+
+    /** @return the ISO 3166-1 country code whose age rating is written */
+    public String getMovieCertificationCountry() {
+        return movieCertificationCountry;
+    }
+
+    public void setMovieCertificationCountry(String country) {
+        String resolved = (country == null || !country.trim().matches("[A-Za-z]{2}"))
+            ? "US"
+            : country.trim().toUpperCase(java.util.Locale.ROOT);
+        if (valuesAreDifferent(this.movieCertificationCountry, resolved)) {
+            this.movieCertificationCountry = resolved;
+            preferenceChanged(UserPreference.MOVIE_API_KEYS);
+        }
+    }
+
+    /** @return true if the poster should be embedded as cover art */
+    public boolean isMovieCoverArt() {
+        return movieCoverArt;
+    }
+
+    public void setMovieCoverArt(boolean enabled) {
+        if (valuesAreDifferent(this.movieCoverArt, enabled)) {
+            this.movieCoverArt = enabled;
+            preferenceChanged(UserPreference.MOVIE_SETTINGS);
         }
     }
 
