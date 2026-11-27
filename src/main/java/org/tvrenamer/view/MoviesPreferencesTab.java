@@ -115,7 +115,7 @@ final class MoviesPreferencesTab {
         header(root, "Tagging");
         Label taggingNote = new Label(root, SWT.WRAP);
         taggingNote.setText(
-            "Movies are tagged when \"Tag video files with episode metadata\" is on (General tab).");
+            "Movies are tagged when \"Tag video files with metadata\" is on (General tab).");
         Composite tagging = grid(root, 2);
         coverArtCheckbox = new Button(tagging, SWT.CHECK);
         coverArtCheckbox.setText("Embed poster as cover art");

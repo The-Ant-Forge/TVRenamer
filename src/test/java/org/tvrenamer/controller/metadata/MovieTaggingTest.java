@@ -1,0 +1,137 @@
+package org.tvrenamer.controller.metadata;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tvrenamer.controller.util.ProcessRunner;
+import org.tvrenamer.model.Movie;
+import org.tvrenamer.model.UserPreferences;
+
+/** Movie tag payloads and tagger command lines, without running any tool. */
+class MovieTaggingTest {
+
+    static final Movie MOVIE = new Movie(
+        501, "tt9000001", "Solar Drift: Part <2>", 2019, "2019-06-14",
+        "Nobody drifts alone.", "A crew adrift & far from home.",
+        List.of("Science Fiction", "Drama"), List.of("Ada Vance", "Rui Okafor"),
+        List.of("Mara Lind"), List.of("Theo Brandt"), "Lantern Pictures", "R", "/sd.jpg");
+
+    private final UserPreferences prefs = UserPreferences.getInstance();
+    private boolean savedCover;
+
+    @BeforeEach
+    void save() {
+        savedCover = prefs.isMovieCoverArt();
+    }
+
+    @AfterEach
+    void restore() {
+        prefs.setMovieCoverArt(savedCover);
+    }
+
+    @Test
+    void mkvXmlHasMovieTagsEscaped() {
+        String xml = MovieTagBuilder.mkvTagsXml(MOVIE);
+        assertTrue(xml.contains("<TargetTypeValue>50</TargetTypeValue>"));
+        assertTrue(xml.contains("<String>Solar Drift: Part &lt;2&gt; (2019)</String>"), xml);
+        assertTrue(xml.contains("<Name>ACTOR</Name>\n      <String>Ada Vance, Rui Okafor</String>"));
+        assertTrue(xml.contains("<Name>DIRECTOR</Name>\n      <String>Mara Lind</String>"));
+        assertTrue(xml.contains("<Name>CONTENT_TYPE</Name>\n      <String>Movie</String>"));
+        assertTrue(xml.contains("<Name>SYNOPSIS</Name>\n      <String>A crew adrift &amp; far from home.</String>"));
+        assertTrue(xml.contains("<Name>LAW_RATING</Name>\n      <String>R</String>"));
+        assertTrue(xml.contains("<Name>IMDB</Name>\n      <String>tt9000001</String>"));
+    }
+
+    @Test
+    void mkvXmlOmitsBlankFields() {
+        Movie bare = new Movie(1, "", "Solar Drift", null, "", "", "",
+            List.of(), List.of(), List.of(), List.of(), "", "", "");
+        String xml = MovieTagBuilder.mkvTagsXml(bare);
+        assertFalse(xml.contains("<Name>IMDB</Name>"));
+        assertFalse(xml.contains("<Name>DIRECTOR</Name>"));
+        assertTrue(xml.contains("<String>Solar Drift</String>"));
+    }
+
+    @Test
+    void mkvCommandReplacesCoverWithAttachmentOptionsBeforeAdd() {
+        List<String> cmd = MovieTagBuilder.mkvpropeditCommand(
+            "mkvpropedit", Path.of("a.mkv"), Path.of("t.xml"), "Solar Drift (2019)", Path.of("c.jpg"));
+        int del = cmd.indexOf("--delete-attachment");
+        int name = cmd.indexOf("--attachment-name");
+        int add = cmd.indexOf("--add-attachment");
+        assertTrue(del >= 0 && del < name && name < add, cmd.toString());
+        assertEquals("name:cover.jpg", cmd.get(del + 1));
+        assertEquals("title=Solar Drift (2019)", cmd.get(cmd.indexOf("--set") + 1));
+
+        List<String> noCover = MovieTagBuilder.mkvpropeditCommand(
+            "mkvpropedit", Path.of("a.mkv"), Path.of("t.xml"), "x", null);
+        assertFalse(noCover.contains("--add-attachment"));
+    }
+
+    @Test
+    void atomicParsleyCommandWritesMovieAtoms() {
+        List<String> cmd = MovieTagBuilder.atomicParsleyCommand(
+            "AtomicParsley", Path.of("a.mp4"), MOVIE, Path.of("c.jpg"));
+        assertEquals("Movie", cmd.get(cmd.indexOf("--stik") + 1));
+        assertEquals("R", cmd.get(cmd.indexOf("--contentRating") + 1));
+        assertEquals("2019-06-14", cmd.get(cmd.indexOf("--year") + 1));
+        assertEquals("Solar Drift: Part <2> (2019)", cmd.get(cmd.indexOf("--title") + 1),
+            "values are passed as separate arguments, unescaped");
+        int removeAll = cmd.indexOf("REMOVE_ALL");
+        assertTrue(removeAll > 0 && cmd.lastIndexOf("--artwork") > removeAll);
+        assertEquals("c.jpg", cmd.get(cmd.size() - 1));
+    }
+
+    @Test
+    void mkvTaggerAcceptsWarningExitAndCleansUpTempFiles(@TempDir Path tmp) throws Exception {
+        prefs.setMovieCoverArt(true);
+        Path cover = Files.writeString(tmp.resolve("poster.jpg"), "jpeg");
+        List<List<String>> calls = new ArrayList<>();
+        MkvMetadataTagger tagger = new MkvMetadataTagger(
+            (cmd, timeout) -> {
+                calls.add(cmd);
+                return new ProcessRunner.Result(false, 1, "Warning: No attachment matched");
+            },
+            posterPath -> cover);
+        assertTrue(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), MOVIE));
+        assertEquals(1, calls.size());
+        assertTrue(calls.get(0).contains(cover.toString()));
+        assertFalse(Files.exists(cover), "downloaded cover is deleted afterwards");
+        String tagsArg = calls.get(0).get(calls.get(0).indexOf("--tags") + 1);
+        assertFalse(Files.exists(Path.of(tagsArg.substring("global:".length()))),
+            "tags XML is deleted afterwards");
+    }
+
+    @Test
+    void mkvTaggerFailsOnErrorExit(@TempDir Path tmp) {
+        MkvMetadataTagger tagger = new MkvMetadataTagger(
+            (cmd, timeout) -> new ProcessRunner.Result(false, 2, "Error"), posterPath -> null);
+        assertFalse(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), MOVIE));
+        assertFalse(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), null));
+    }
+
+    @Test
+    void coverSkippedWhenDisabled(@TempDir Path tmp) {
+        prefs.setMovieCoverArt(false);
+        List<List<String>> calls = new ArrayList<>();
+        MkvMetadataTagger tagger = new MkvMetadataTagger(
+            (cmd, timeout) -> {
+                calls.add(cmd);
+                return new ProcessRunner.Result(true, 0, "");
+            },
+            posterPath -> {
+                throw new AssertionError("poster must not be fetched when cover art is off");
+            });
+        assertTrue(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), MOVIE));
+        assertFalse(calls.get(0).contains("--add-attachment"));
+    }
+}

@@ -12,13 +12,16 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.tvrenamer.controller.tmdb.PosterDownloader;
 import org.tvrenamer.controller.util.ExternalToolDetector;
 import org.tvrenamer.controller.util.ProcessRunner;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.Episode;
 import org.tvrenamer.model.EpisodePlacement;
 import org.tvrenamer.model.FileEpisode;
+import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.Show;
+import org.tvrenamer.model.UserPreferences;
 
 /**
  * Tags MP4 files with TV episode metadata using an external tool.
@@ -89,18 +92,30 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
     // Process indirection (constructor-injected), mirroring the mergers:
     // tests can now reach the tagging paths without spawning real binaries.
     private final org.tvrenamer.controller.util.ProcessOps.Run runOp;
+    private final PosterDownloader posters;
+
+    // AtomicParsley rewrites the whole file when adding artwork, and ffmpeg
+    // always remuxes: allow for multi-GB movies on network storage.
+    private static final int MOVIE_TIMEOUT_SECONDS = 600;
 
     /** Production constructor: routes through {@link ProcessRunner}. */
     public Mp4MetadataTagger() {
-        this(org.tvrenamer.controller.util.ProcessOps.REAL);
+        this(org.tvrenamer.controller.util.ProcessOps.REAL, PosterDownloader.TMDB);
     }
 
     /** Test constructor: accepts an injected process operation. */
     Mp4MetadataTagger(org.tvrenamer.controller.util.ProcessOps.Run runOp) {
+        this(runOp, posterPath -> null);
+    }
+
+    /** Test constructor: injected process operation and poster source. */
+    Mp4MetadataTagger(org.tvrenamer.controller.util.ProcessOps.Run runOp,
+                      PosterDownloader posters) {
         if (runOp == null) {
             throw new IllegalArgumentException("ProcessOps must not be null");
         }
         this.runOp = runOp;
+        this.posters = posters;
     }
 
     @Override
@@ -117,6 +132,10 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
         if (currentTool() == Tool.NONE) {
             logger.log(Level.FINE, () -> "No MP4 tagging tool found - skipping " + videoFile);
             return true; // Not an error, just skip
+        }
+
+        if (episode.isMovie()) {
+            return tagMovie(videoFile, episode.getMovie());
         }
 
         // Validate inputs
@@ -284,8 +303,70 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
         cmd.add(key + "=" + value);
     }
 
+    // ---- movies ----
+
+    /**
+     * Tag an MP4 as a movie. AtomicParsley writes text atoms and, if enabled,
+     * replaces the artwork; the ffmpeg fallback writes text tags only.
+     */
+    boolean tagMovie(Path videoFile, Movie movie) {
+        if (movie == null) {
+            logger.warning("Cannot tag: no movie matched for " + videoFile);
+            return false;
+        }
+        if (currentTool() == Tool.ATOMIC_PARSLEY) {
+            Path cover = null;
+            try {
+                if (UserPreferences.getInstance().isMovieCoverArt()) {
+                    cover = posters.download(movie.posterPath());
+                }
+                return runProcess(MovieTagBuilder.atomicParsleyCommand(
+                    currentToolPath(), videoFile, movie, cover), videoFile, MOVIE_TIMEOUT_SECONDS);
+            } finally {
+                if (cover != null) {
+                    try {
+                        Files.deleteIfExists(cover);
+                    } catch (IOException ignored) {
+                        // best effort
+                    }
+                }
+            }
+        }
+        if (UserPreferences.getInstance().isMovieCoverArt()) {
+            logger.info("Cover art needs AtomicParsley; tagging " + videoFile.getFileName()
+                + " with ffmpeg (text tags only)");
+        }
+        Path tempFile = null;
+        try {
+            String ext = StringUtils.getExtension(videoFile.getFileName().toString());
+            tempFile = Files.createTempFile(videoFile.getParent(), ".tvr-tag-", ext);
+            boolean ok = runProcess(MovieTagBuilder.ffmpegCommand(
+                currentToolPath(), videoFile, tempFile, movie), videoFile, MOVIE_TIMEOUT_SECONDS);
+            if (ok) {
+                Files.move(tempFile, videoFile, StandardCopyOption.REPLACE_EXISTING);
+                tempFile = null;
+            }
+            return ok;
+        } catch (IOException e) {
+            logger.log(Level.WARNING, "Failed ffmpeg movie tagging for: " + videoFile, e);
+            return false;
+        } finally {
+            if (tempFile != null) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException ignored) {
+                    // best effort
+                }
+            }
+        }
+    }
+
     private boolean runProcess(List<String> command, Path videoFile) {
-        ProcessRunner.Result result = runOp.run(command, PROCESS_TIMEOUT_SECONDS);
+        return runProcess(command, videoFile, PROCESS_TIMEOUT_SECONDS);
+    }
+
+    private boolean runProcess(List<String> command, Path videoFile, int timeoutSeconds) {
+        ProcessRunner.Result result = runOp.run(command, timeoutSeconds);
         if (!result.success()) {
             if (result.exitCode() == -1) {
                 logger.warning(currentTool() + " timed out or failed to run for: " + videoFile);

@@ -11,13 +11,16 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.tvrenamer.controller.tmdb.PosterDownloader;
 import org.tvrenamer.controller.util.ExternalToolDetector;
 import org.tvrenamer.controller.util.ProcessRunner;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.Episode;
 import org.tvrenamer.model.EpisodePlacement;
 import org.tvrenamer.model.FileEpisode;
+import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.Show;
+import org.tvrenamer.model.UserPreferences;
 
 /**
  * Tags MKV files with TV episode metadata using mkvpropedit (MKVToolNix).
@@ -67,18 +70,30 @@ public class MkvMetadataTagger implements VideoMetadataTagger {
     // Process indirection (constructor-injected), mirroring the mergers:
     // tests can now reach runMkvpropedit without spawning real binaries.
     private final org.tvrenamer.controller.util.ProcessOps.Run runOp;
+    private final PosterDownloader posters;
+
+    // Adding a cover attachment can take longer than a tags-only edit,
+    // especially on network storage.
+    private static final int MOVIE_TIMEOUT_SECONDS = 300;
 
     /** Production constructor: routes through {@link ProcessRunner}. */
     public MkvMetadataTagger() {
-        this(org.tvrenamer.controller.util.ProcessOps.REAL);
+        this(org.tvrenamer.controller.util.ProcessOps.REAL, PosterDownloader.TMDB);
     }
 
     /** Test constructor: accepts an injected process operation. */
     MkvMetadataTagger(org.tvrenamer.controller.util.ProcessOps.Run runOp) {
+        this(runOp, posterPath -> null);
+    }
+
+    /** Test constructor: injected process operation and poster source. */
+    MkvMetadataTagger(org.tvrenamer.controller.util.ProcessOps.Run runOp,
+                      PosterDownloader posters) {
         if (runOp == null) {
             throw new IllegalArgumentException("ProcessOps must not be null");
         }
         this.runOp = runOp;
+        this.posters = posters;
     }
 
     @Override
@@ -96,6 +111,10 @@ public class MkvMetadataTagger implements VideoMetadataTagger {
         if (mkvpropedit == null || mkvpropedit.isEmpty()) {
             logger.log(Level.FINE, () -> "mkvpropedit not found - skipping MKV tagging for " + videoFile);
             return true; // Not an error, just skip
+        }
+
+        if (episode.isMovie()) {
+            return tagMovie(mkvpropedit, videoFile, episode.getMovie());
         }
 
         // Validate inputs
@@ -275,6 +294,52 @@ public class MkvMetadataTagger implements VideoMetadataTagger {
             }
         }
         return result.success();
+    }
+
+    /**
+     * Tag an MKV as a movie: replace global tags, set the segment title and,
+     * if enabled, replace the cover.jpg attachment with the poster.
+     */
+    boolean tagMovie(String mkvpropedit, Path videoFile, Movie movie) {
+        if (movie == null) {
+            logger.warning("Cannot tag: no movie matched for " + videoFile);
+            return false;
+        }
+        Path tagsFile = null;
+        Path cover = null;
+        try {
+            tagsFile = Files.createTempFile("tvr-mkv-movie-tags-", ".xml");
+            Files.writeString(tagsFile, MovieTagBuilder.mkvTagsXml(movie), StandardCharsets.UTF_8);
+            if (UserPreferences.getInstance().isMovieCoverArt()) {
+                cover = posters.download(movie.posterPath());
+            }
+            List<String> cmd = MovieTagBuilder.mkvpropeditCommand(
+                mkvpropedit, videoFile, tagsFile, movie.displayName(), cover);
+            ProcessRunner.Result result = runOp.run(cmd, MOVIE_TIMEOUT_SECONDS);
+            // MKVToolNix: 0 = ok, 1 = warnings (e.g. no old cover to delete), 2 = error.
+            boolean ok = result.exitCode() == 0 || result.exitCode() == 1;
+            if (!ok) {
+                logger.warning("mkvpropedit failed (exit " + result.exitCode() + ") for: "
+                    + videoFile + "\nOutput: " + result.output());
+            }
+            return ok;
+        } catch (IOException e) {
+            logger.log(Level.WARNING, "Failed to tag MKV movie: " + videoFile, e);
+            return false;
+        } finally {
+            deleteQuietly(tagsFile);
+            deleteQuietly(cover);
+        }
+    }
+
+    private static void deleteQuietly(Path p) {
+        if (p != null) {
+            try {
+                Files.deleteIfExists(p);
+            } catch (IOException ignored) {
+                // best effort
+            }
+        }
     }
 
     /** Delegate to shared XML escaping utility. */
