@@ -151,6 +151,25 @@ class MovieRenameTest {
     }
 
     @Test
+    void staleCallbacksAfterReclassifyAreIgnored() {
+        FileEpisode ep = parsed("Solar Drift (2019).mkv");
+        ep.reparseAs(MediaKind.EPISODE);
+        // A movie lookup started before the reclassify completes afterwards.
+        ep.setMovie(movie("Solar Drift", 2019));
+        ep.setMovieLookupFailed("late failure");
+        assertFalse(ep.isMovie());
+        assertEquals(null, ep.getMovie());
+
+        FileEpisode tv = parsed("Westmark.Academy.S01E02.mkv");
+        tv.reparseAs(MediaKind.MOVIE);
+        // A show lookup started before the reclassify completes afterwards.
+        tv.setEpisodeShow(null);
+        tv.listingsFailed(new RuntimeException("late"));
+        assertTrue(tv.isMovie());
+        assertTrue(tv.getReplacementText().startsWith("Looking up movie"));
+    }
+
+    @Test
     void forcedEpisodeNeverBecomesMovie() {
         FileEpisode ep = parsed("Solar Drift (2019).mkv");
         assertTrue(ep.isMovie());

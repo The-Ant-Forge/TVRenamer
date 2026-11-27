@@ -605,6 +605,10 @@ public class FileEpisode {
      * @param m full movie details
      */
     public synchronized void setMovie(Movie m) {
+        if (!isMovie()) {
+            // Stale movie lookup for a row since reclassified as TV.
+            return;
+        }
         movie = m;
         movieCandidates = List.of();
         if (m != null) {
@@ -623,6 +627,9 @@ public class FileEpisode {
      * @param candidates ranked candidates
      */
     public synchronized void setMovieCandidates(List<MovieCandidate> candidates) {
+        if (!isMovie()) {
+            return;
+        }
         movieCandidates = List.copyOf(candidates);
         replacementText = "Select Movie...";
     }
@@ -633,6 +640,9 @@ public class FileEpisode {
      * @param message user-facing reason
      */
     public synchronized void setMovieLookupFailed(String message) {
+        if (!isMovie()) {
+            return;
+        }
         movie = null;
         seriesStatus = SeriesStatus.UNFOUND;
         replacementText = message;
@@ -934,6 +944,10 @@ public class FileEpisode {
      *             could be created/found
      */
     public synchronized void setEpisodeShow(Show show) {
+        if (isMovie()) {
+            // Stale show lookup for a row since reclassified as a movie.
+            return;
+        }
         actualShow = show;
         if (actualShow == null) {
             seriesStatus = SeriesStatus.UNFOUND;
@@ -958,6 +972,9 @@ public class FileEpisode {
      *                   the FailedShow object that represents the failure
      */
     public synchronized void setFailedShow(FailedShow failedShow) {
+        if (isMovie()) {
+            return;
+        }
         actualShow = null;
         seriesStatus = SeriesStatus.UNFOUND;
         if (failedShow.isTimeout()) {
@@ -972,6 +989,9 @@ public class FileEpisode {
      * @return the number of episode options to offer the user
      */
     public synchronized int listingsComplete() {
+        if (isMovie()) {
+            return optionCount();
+        }
         chosenEpisode = 0;
         if (actualShow == null) {
             logger.warning("error: should not get listings, do not have show!");
@@ -1021,6 +1041,9 @@ public class FileEpisode {
      *            (could be null)
      */
     public synchronized void listingsFailed(Exception err) {
+        if (isMovie()) {
+            return;
+        }
         seriesStatus = SeriesStatus.NO_LISTINGS;
         if (actualShow == null) {
             logger.warning(
