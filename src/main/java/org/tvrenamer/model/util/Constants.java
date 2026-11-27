@@ -333,6 +333,7 @@ public class Constants {
     // ---- Default values ----
 
     public static final String DEFAULT_REPLACEMENT_MASK = "%S [%sx%0e] %t";
+    public static final String DEFAULT_MOVIE_REPLACEMENT_MASK = "%T (%Y)";
     public static final String DEFAULT_SEASON_PREFIX = "Season ";
     public static final String DEFAULT_IGNORED_KEYWORD = "sample";
     public static final String DUPLICATES_DIRECTORY = "versions";

@@ -40,6 +40,12 @@ public enum UserPreference {
     // Delete sibling subtitle files after a successful merge + move.
     DELETE_SUBTITLES_AFTER_MERGE,
 
+    // Movie destination, rename mask, cover art, detection on/off.
+    MOVIE_SETTINGS,
+
+    // TMDB/OMDb credentials or certification country: cached lookups must be dropped.
+    MOVIE_API_KEYS,
+
     // Since these are only meaningful at startup, they probably should not be watched
     UPDATE_CHECK,
     @SuppressWarnings("unused")

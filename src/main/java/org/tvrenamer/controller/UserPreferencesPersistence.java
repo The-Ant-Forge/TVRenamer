@@ -52,6 +52,13 @@ public class UserPreferencesPersistence {
         "mergeSubtitles",
         "defaultSubtitleLanguage",
         "deleteSubtitlesAfterMerge",
+        "movieDetection",
+        "tmdbApiKey",
+        "omdbApiKey",
+        "movieDestDir",
+        "movieReplacementMask",
+        "movieCertificationCountry",
+        "movieCoverArt",
         "processedFileCount",
     };
 
@@ -88,6 +95,13 @@ public class UserPreferencesPersistence {
         appendElement(xml, "mergeSubtitles", prefs.isMergeSubtitles());
         appendElement(xml, "defaultSubtitleLanguage", prefs.getDefaultSubtitleLanguage());
         appendElement(xml, "deleteSubtitlesAfterMerge", prefs.isDeleteSubtitlesAfterMerge());
+        appendElement(xml, "movieDetection", prefs.isMovieDetection());
+        appendElement(xml, "tmdbApiKey", prefs.getTmdbApiKey());
+        appendElement(xml, "omdbApiKey", prefs.getOmdbApiKey());
+        appendElement(xml, "movieDestDir", prefs.getMovieDestinationDirectoryName());
+        appendElement(xml, "movieReplacementMask", prefs.getMovieReplacementMask());
+        appendElement(xml, "movieCertificationCountry", prefs.getMovieCertificationCountry());
+        appendElement(xml, "movieCoverArt", prefs.isMovieCoverArt());
         appendElement(xml, "processedFileCount", prefs.getProcessedFileCount());
 
         // ignoreKeywords list
