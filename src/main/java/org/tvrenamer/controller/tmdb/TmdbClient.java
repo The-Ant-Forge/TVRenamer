@@ -53,6 +53,11 @@ public class TmdbClient {
         return get(path.toString());
     }
 
+    /** All images (posters, backdrops, logos) for a movie, every language. */
+    public String movieImagesJson(int tmdbId) throws TVRenamerIOException {
+        return get("/movie/" + tmdbId + "/images");
+    }
+
     public String movieDetailsJson(int tmdbId) throws TVRenamerIOException {
         return get("/movie/" + tmdbId + "?append_to_response=credits,release_dates,external_ids");
     }

@@ -15,6 +15,7 @@ import org.tvrenamer.controller.tmdb.TmdbClient;
 import org.tvrenamer.controller.tmdb.TmdbMovieService;
 import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieCandidate;
+import org.tvrenamer.model.PosterOption;
 import org.tvrenamer.model.TVRenamerIOException;
 import org.tvrenamer.model.UserPreferences;
 
@@ -106,6 +107,24 @@ public final class MovieLookup {
         }
         return svc.find(query, year).ranked().stream()
             .map(MovieMatcher.Scored::candidate).toList();
+    }
+
+    /**
+     * List the posters available for a movie (used by the poster chooser).
+     * Blocks the calling thread; call it off the UI thread.
+     *
+     * @param tmdbId provider id
+     * @param currentPoster the poster in use now, listed first
+     * @return ordered posters, possibly empty
+     * @throws TVRenamerIOException on network or key failure, or no key
+     */
+    public static List<PosterOption> posters(int tmdbId, String currentPoster)
+        throws TVRenamerIOException {
+        TmdbMovieService svc = service();
+        if (svc == null) {
+            throw new TVRenamerIOException(NO_KEY_MESSAGE);
+        }
+        return svc.posters(tmdbId, currentPoster);
     }
 
     /**

@@ -1432,6 +1432,13 @@ Completes the code improvement opportunities document (all 24 items done).
     help link was broken in the packaged app.
   - The "Tag video files with episode metadata" checkbox is now "Tag video files with
     metadata", since it also covers movies.
+  - Right-click **Choose Poster...** on a matched movie row opens a grid of TMDB
+    posters (current first, then English, textless, other languages; up to 60) and
+    the pick is used as cover art when the row is tagged. `PosterChooserDialog`,
+    `TmdbImageFetcher` (path-validated, size-capped, JPEG-checked fetch shared with
+    cover download), `TmdbParser.parsePosters`.
+  - MP4 movies also get the IMDb id as `----:com.apple.iTunes:IMDB` (MKV already had
+    an `IMDB` tag).
 
 ---
 
