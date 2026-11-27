@@ -1173,6 +1173,14 @@ public class FileEpisode {
             return null;
         }
 
+        if (isMovie()) {
+            // Called from setPath() after a move: recompute from the movie mask.
+            return (movie == null)
+                ? originalBasename
+                : MovieReplacementFormatter.format(
+                    userPrefs.getMovieReplacementMask(), movie, filenameResolution);
+        }
+
         if (actualShow == null) {
             logger.severe("cannot rename without an actual Show.");
 
