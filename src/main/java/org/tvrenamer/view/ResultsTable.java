@@ -56,6 +56,7 @@ import org.tvrenamer.controller.AddEpisodeListener;
 import org.tvrenamer.controller.FilenameParser;
 import org.tvrenamer.controller.FileMover;
 import org.tvrenamer.controller.MoveRunner;
+import org.tvrenamer.controller.MovieLookup;
 import org.tvrenamer.controller.ShowInformationListener;
 import org.tvrenamer.controller.ShowListingsListener;
 import org.tvrenamer.controller.UpdateChecker;
@@ -64,6 +65,9 @@ import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.EpisodeDb;
 import org.tvrenamer.model.FailedShow;
 import org.tvrenamer.model.FileEpisode;
+import org.tvrenamer.model.MediaKind;
+import org.tvrenamer.model.Movie;
+import org.tvrenamer.model.MovieCandidate;
 import org.tvrenamer.model.Series;
 import org.tvrenamer.model.Show;
 import org.tvrenamer.model.ShowName;
@@ -102,6 +106,14 @@ public final class ResultsTable
     private static final String SELECT_SHOW_PENDING_KEY =
         "tvrenamer.selectShowPending";
 
+    // Movie rows: status text and per-row flag while a movie choice is pending.
+    private static final String STATUS_SELECT_MOVIE = "Select Movie...";
+    private static final String SELECT_MOVIE_PENDING_KEY =
+        "tvrenamer.selectMoviePending";
+    private static final String CHOOSE_MOVIE_MENU_TEXT = "Choose Movie...";
+    private static final String TREAT_AS_MOVIE_MENU_TEXT = "Treat as Movie";
+    private static final String TREAT_AS_TV_MENU_TEXT = "Treat as TV Episode";
+
     // Per-row reference to the FileEpisode, stored via setData(String, Object)
     // so it is independent of the unnamed setData(Object) used for Combo/Link widgets.
     private static final String EPISODE_DATA_KEY = "tvrenamer.episode";
@@ -129,6 +141,7 @@ public final class ResultsTable
     private static final String[] NAMED_ROW_DATA_KEYS = {
         EPISODE_DATA_KEY,
         SELECT_SHOW_PENDING_KEY,
+        SELECT_MOVIE_PENDING_KEY,
         MOVE_COMPLETED_KEY,
         PENDING_AUTO_CLEAR_KEY,
     };
@@ -764,85 +777,7 @@ public final class ResultsTable
                 }
                 continue;
             }
-            if (episode.isMovie()) {
-                // Movie lookup is not wired up yet; show the classification
-                // and keep the row out of any rename/move.
-                item.setChecked(false);
-                NEW_FILENAME_FIELD.setCellText(item, episode.getReplacementText());
-                continue;
-            }
-            synchronized (this) {
-                if (apiDeprecated) {
-                    tableItemFailed(item, episode);
-                    continue;
-                }
-            }
-
-            final String showName = episode.getFilenameShow();
-            if (StringUtils.isBlank(showName)) {
-                logger.fine("no show name found for " + episode);
-                continue;
-            }
-
-            ShowStore.mapStringToShow(
-                showName,
-                new ShowInformationListener() {
-                    @Override
-                    public void downloadSucceeded(Show show) {
-                        episode.setEpisodeShow(show);
-                        display.asyncExec(() -> {
-                            if (tableContainsTableItem(item)) {
-                                setProposedDestColumn(item, episode);
-                                STATUS_FIELD.setCellImage(item, ADDED);
-                                item.setText(
-                                    STATUS_FIELD.column.id,
-                                    EMPTY_STRING
-                                );
-                            }
-                        });
-                        if (show.isValidSeries()) {
-                            getSeriesListings(show.asSeries(), item, episode);
-                        }
-                    }
-
-                    @Override
-                    public void downloadFailed(FailedShow failedShow) {
-                        episode.setFailedShow(failedShow);
-
-                        // If the failure is due to pending show disambiguation, do not surface it
-                        // as an immediate user-visible "unable to find show" error. We'll prompt
-                        // the user in the batch disambiguation dialog and then re-run lookup.
-                        String msg = null;
-                        try {
-                            msg = failedShow.toString();
-                        } catch (Exception e) {
-                            logger.fine("Could not get failure message: " + e.getMessage());
-                        }
-                        if (
-                            msg != null &&
-                            msg
-                                .toLowerCase(Locale.ROOT)
-                                .contains("show selection required")
-                        ) {
-                            display.asyncExec(() -> {
-                                if (tableContainsTableItem(item)) {
-                                    setSelectShowPending(item);
-                                }
-                            });
-                            return;
-                        }
-
-                        tableItemFailed(item, episode);
-                    }
-
-                    @Override
-                    public void apiHasBeenDeprecated() {
-                        noteApiFailure();
-                        episode.setApiDiscontinued();
-                        tableItemFailed(item, episode);
-                    }
-                }
-            );
+            startLookup(item, episode);
         }
 
         // Parse failures are shown in-table (unchecked, with reason in status column)
@@ -859,6 +794,253 @@ public final class ResultsTable
 
         // No timer-based polling: ShowStore notifies us when pending disambiguations are enqueued.
         // We do nothing here; the listener will open the batch dialog when needed.
+    }
+
+    /**
+     * Start the provider lookup for a parsed row: movie lookup for movie
+     * rows, show lookup otherwise. Safe to call again after a re-parse.
+     */
+    // ---- Movies ----
+
+    /** Look up a movie row on TMDB and update the row with the outcome. */
+    private void startMovieLookup(final TableItem item, final FileEpisode episode) {
+        item.setData(SELECT_MOVIE_PENDING_KEY, null);
+        STATUS_FIELD.setCellImage(item, DOWNLOADING);
+        MovieLookup.lookup(
+            episode.getMovieTitle(), episode.getMovieYear(), movieListener(item, episode));
+    }
+
+    private MovieLookup.Listener movieListener(final TableItem item, final FileEpisode episode) {
+        return new MovieLookup.Listener() {
+            @Override
+            public void found(Movie movie) {
+                episode.setMovie(movie);
+                display.asyncExec(() -> {
+                    if (tableContainsTableItem(item)) {
+                        item.setData(SELECT_MOVIE_PENDING_KEY, null);
+                        setProposedDestColumn(item, episode);
+                        setTableItemStatus(item, episode.optionCount());
+                    }
+                });
+            }
+
+            @Override
+            public void needsChoice(List<MovieCandidate> candidates) {
+                episode.setMovieCandidates(candidates);
+                display.asyncExec(() -> {
+                    if (tableContainsTableItem(item)) {
+                        setSelectMoviePending(item);
+                    }
+                });
+            }
+
+            @Override
+            public void failed(String message) {
+                episode.setMovieLookupFailed(message);
+                tableItemFailed(item, episode);
+            }
+        };
+    }
+
+    private void setSelectMoviePending(final TableItem item) {
+        if (item == null || item.isDisposed()) {
+            return;
+        }
+        deleteItemControl(item);
+        item.setData(SELECT_MOVIE_PENDING_KEY, Boolean.TRUE);
+        item.setChecked(false);
+        STATUS_FIELD.setCellImage(item, ItemState.ACTION_REQUIRED.getIcon());
+        NEW_FILENAME_FIELD.setCellText(item, STATUS_SELECT_MOVIE);
+    }
+
+    /** The movie row for a table item, or null if it is not an actionable movie row. */
+    private FileEpisode movieEpisodeFor(final TableItem item) {
+        if (item == null || item.isDisposed()
+            || Boolean.TRUE.equals(item.getData(MOVE_COMPLETED_KEY))) {
+            return null;
+        }
+        Object data = item.getData(EPISODE_DATA_KEY);
+        if (data instanceof FileEpisode ep && ep.wasParsed() && ep.isMovie()) {
+            return ep;
+        }
+        return null;
+    }
+
+    /**
+     * Open the movie chooser for a row. Starts with the pending candidates
+     * if the lookup was ambiguous, otherwise with an empty list and the
+     * filename title in the search box.
+     */
+    private void chooseMovieForItem(final TableItem item) {
+        final FileEpisode ep = movieEpisodeFor(item);
+        if (ep == null) {
+            return;
+        }
+        MovieChooserDialog dialog = new MovieChooserDialog(
+            shell, themePalette, ep.getFileName(), ep.getMovieTitle(),
+            ep.getMovieYear(), ep.getMovieCandidates());
+        MovieCandidate chosen = dialog.open();
+        if (chosen == null) {
+            return;
+        }
+        STATUS_FIELD.setCellImage(item, DOWNLOADING);
+        MovieLookup.choose(ep.getMovieTitle(), ep.getMovieYear(), chosen.tmdbId(),
+            new MovieLookup.Listener() {
+                @Override
+                public void found(Movie movie) {
+                    // The choice applies to every pending row with the same title/year.
+                    display.asyncExec(() -> applyMovieChoice(ep, movie));
+                }
+
+                @Override
+                public void needsChoice(List<MovieCandidate> candidates) {
+                    // Not produced by choose().
+                }
+
+                @Override
+                public void failed(String message) {
+                    ep.setMovieLookupFailed(message);
+                    tableItemFailed(item, ep);
+                }
+            });
+    }
+
+    private void applyMovieChoice(final FileEpisode source, final Movie movie) {
+        if (swtTable.isDisposed()) {
+            return;
+        }
+        for (TableItem item : swtTable.getItems()) {
+            FileEpisode ep = movieEpisodeFor(item);
+            if (ep == null) {
+                continue;
+            }
+            boolean same = ep == source || (
+                Boolean.TRUE.equals(item.getData(SELECT_MOVIE_PENDING_KEY))
+                && ep.getMovieTitle().equalsIgnoreCase(source.getMovieTitle())
+                && java.util.Objects.equals(ep.getMovieYear(), source.getMovieYear()));
+            if (same) {
+                ep.setMovie(movie);
+                item.setData(SELECT_MOVIE_PENDING_KEY, null);
+                setProposedDestColumn(item, ep);
+                setTableItemStatus(item, ep.optionCount());
+            }
+        }
+    }
+
+    /** Re-parse the selected rows as the given kind and look them up again. */
+    private void reclassifyItems(final List<TableItem> items, final MediaKind kind) {
+        for (TableItem item : items) {
+            if (item == null || item.isDisposed()
+                || Boolean.TRUE.equals(item.getData(MOVE_COMPLETED_KEY))) {
+                continue;
+            }
+            Object data = item.getData(EPISODE_DATA_KEY);
+            if (!(data instanceof FileEpisode ep)) {
+                continue;
+            }
+            ep.reparseAs(kind);
+            item.setData(SELECT_MOVIE_PENDING_KEY, null);
+            item.setData(SELECT_SHOW_PENDING_KEY, null);
+            item.setChecked(false);
+            setProposedDestColumn(item, ep);
+            if (!ep.wasParsed()) {
+                failTableItem(item);
+                continue;
+            }
+            startLookup(item, ep);
+        }
+    }
+
+    /** Re-run lookup for movie rows that failed or are pending (e.g. after a key change). */
+    private void relookupUnmatchedMovies() {
+        if (swtTable.isDisposed()) {
+            return;
+        }
+        for (TableItem item : swtTable.getItems()) {
+            FileEpisode ep = movieEpisodeFor(item);
+            if (ep != null && ep.getMovie() == null) {
+                startMovieLookup(item, ep);
+            }
+        }
+    }
+
+    private void startLookup(final TableItem item, final FileEpisode episode) {
+        if (episode.isMovie()) {
+            startMovieLookup(item, episode);
+            return;
+        }
+        synchronized (this) {
+            if (apiDeprecated) {
+                tableItemFailed(item, episode);
+                return;
+            }
+        }
+
+        final String showName = episode.getFilenameShow();
+        if (StringUtils.isBlank(showName)) {
+            logger.fine("no show name found for " + episode);
+            return;
+        }
+
+        ShowStore.mapStringToShow(
+            showName,
+            new ShowInformationListener() {
+                @Override
+                public void downloadSucceeded(Show show) {
+                    episode.setEpisodeShow(show);
+                    display.asyncExec(() -> {
+                        if (tableContainsTableItem(item)) {
+                            setProposedDestColumn(item, episode);
+                            STATUS_FIELD.setCellImage(item, ADDED);
+                            item.setText(
+                                STATUS_FIELD.column.id,
+                                EMPTY_STRING
+                            );
+                        }
+                    });
+                    if (show.isValidSeries()) {
+                        getSeriesListings(show.asSeries(), item, episode);
+                    }
+                }
+
+                @Override
+                public void downloadFailed(FailedShow failedShow) {
+                    episode.setFailedShow(failedShow);
+
+                    // If the failure is due to pending show disambiguation, do not surface it
+                    // as an immediate user-visible "unable to find show" error. We'll prompt
+                    // the user in the batch disambiguation dialog and then re-run lookup.
+                    String msg = null;
+                    try {
+                        msg = failedShow.toString();
+                    } catch (Exception e) {
+                        logger.fine("Could not get failure message: " + e.getMessage());
+                    }
+                    if (
+                        msg != null &&
+                        msg
+                            .toLowerCase(Locale.ROOT)
+                            .contains("show selection required")
+                    ) {
+                        display.asyncExec(() -> {
+                            if (tableContainsTableItem(item)) {
+                                setSelectShowPending(item);
+                            }
+                        });
+                        return;
+                    }
+
+                    tableItemFailed(item, episode);
+                }
+
+                @Override
+                public void apiHasBeenDeprecated() {
+                    noteApiFailure();
+                    episode.setApiDiscontinued();
+                    tableItemFailed(item, episode);
+                }
+            }
+        );
     }
 
     // Guard against re-entrancy / multiple dialogs opening at once.
@@ -1369,18 +1551,53 @@ public final class ResultsTable
             }
         });
 
+        new MenuItem(menu, SWT.SEPARATOR);
+
+        final MenuItem chooseMovieItem = new MenuItem(menu, SWT.PUSH);
+        chooseMovieItem.setText(CHOOSE_MOVIE_MENU_TEXT);
+        chooseMovieItem.addListener(SWT.Selection, e -> {
+            for (TableItem item : swtTable.getSelection()) {
+                if (movieEpisodeFor(item) != null) {
+                    chooseMovieForItem(item);
+                    return;
+                }
+            }
+        });
+
+        final MenuItem treatAsMovieItem = new MenuItem(menu, SWT.PUSH);
+        treatAsMovieItem.setText(TREAT_AS_MOVIE_MENU_TEXT);
+        treatAsMovieItem.addListener(SWT.Selection, e ->
+            reclassifyItems(List.of(swtTable.getSelection()), MediaKind.MOVIE));
+
+        final MenuItem treatAsTvItem = new MenuItem(menu, SWT.PUSH);
+        treatAsTvItem.setText(TREAT_AS_TV_MENU_TEXT);
+        treatAsTvItem.addListener(SWT.Selection, e ->
+            reclassifyItems(List.of(swtTable.getSelection()), MediaKind.EPISODE));
+
         // Enable the items only when the selection has a row they can act on.
         menu.addListener(SWT.Show, e -> {
             boolean any = false;
+            boolean anyMovie = false;
+            boolean anyNonMovie = false;
             for (TableItem item : swtTable.getSelection()) {
                 if (episodeForShowChoice(item) != null) {
                     any = true;
-                    break;
+                }
+                if (Boolean.TRUE.equals(item.getData(MOVE_COMPLETED_KEY))) {
+                    continue;
+                }
+                if (movieEpisodeFor(item) != null) {
+                    anyMovie = true;
+                } else if (item.getData(EPISODE_DATA_KEY) instanceof FileEpisode) {
+                    anyNonMovie = true;
                 }
             }
             boolean idle = !chooseShowSearchRunning;
             chooseShowItem.setEnabled(any && idle);
             matchingItem.setEnabled(any);
+            chooseMovieItem.setEnabled(anyMovie);
+            treatAsMovieItem.setEnabled(anyNonMovie);
+            treatAsTvItem.setEnabled(anyMovie);
         });
 
         swtTable.setMenu(menu);
@@ -2147,7 +2364,10 @@ public final class ResultsTable
                 refreshDestinations();
                 break;
             case MOVIE_API_KEYS:
-                // Movie lookup reads the keys at lookup time; nothing cached yet.
+                // New key or rating country: drop cached results and retry
+                // movie rows that are not matched yet.
+                MovieLookup.reset();
+                relookupUnmatchedMovies();
                 break;
         }
     }
@@ -2696,6 +2916,9 @@ public final class ResultsTable
                         );
                         if (Boolean.TRUE.equals(pending)) {
                             showBatchDisambiguationDialogIfNeeded();
+                        } else if (Boolean.TRUE.equals(
+                                eventItem.getData(SELECT_MOVIE_PENDING_KEY))) {
+                            chooseMovieForItem(eventItem);
                         }
                     }
                 } catch (Exception e) {

@@ -791,12 +791,17 @@ public class UserPreferences {
     }
 
     /**
+     * Like {@link #getDestinationDirectory()}: null when move is off.
+     *
      * @return the folder movies are moved into: the movie folder if set,
-     *         otherwise the TV destination
+     *         otherwise the TV destination; null if move is not selected
      */
     public Path getMovieDestinationDirectory() {
+        if (!moveSelected) {
+            return null;
+        }
         if (movieDestDir.isBlank()) {
-            return getDestinationDirectory();
+            return destDirPath;
         }
         return Paths.get(movieDestDir);
     }

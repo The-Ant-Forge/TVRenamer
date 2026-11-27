@@ -33,6 +33,7 @@ class MoviePreferencesTest {
         prefs.setMovieReplacementMask("%T [%Y] %r");
         prefs.setMovieCertificationCountry("gb");
         prefs.setMovieCoverArt(false);
+        prefs.setMoveSelected(true);
 
         Path file = tmp.resolve("prefs.xml");
         UserPreferencesPersistence.persist(prefs, file);

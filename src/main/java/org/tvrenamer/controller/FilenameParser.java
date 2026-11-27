@@ -7,6 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.FileEpisode;
+import org.tvrenamer.model.MediaKind;
 import org.tvrenamer.model.ShowName;
 import org.tvrenamer.model.UserPreferences;
 import org.tvrenamer.model.util.Constants;
@@ -271,6 +272,21 @@ public class FilenameParser {
             return false;
         }
         String bareName = justName.toString();
+        MediaKind forced = episode.getForcedKind();
+        if (forced == MediaKind.EPISODE) {
+            return false;
+        }
+        if (forced == MediaKind.MOVIE) {
+            MovieFilenameParser.MovieNameInfo info = MovieFilenameParser.parse(bareName);
+            if (info == null || info.title().isEmpty()) {
+                // Nothing title-like survived cleaning: use the bare name as-is.
+                String base = StringUtils.removeLast(bareName, StringUtils.getExtension(bareName));
+                episode.setMovieParsed(base, null, "");
+            } else {
+                episode.setMovieParsed(info.title(), info.year(), info.resolution());
+            }
+            return true;
+        }
         if (
             !UserPreferences.getInstance().isMovieDetection() ||
             !MovieFilenameParser.hasMovieExtension(bareName) ||

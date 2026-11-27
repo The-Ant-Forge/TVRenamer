@@ -255,7 +255,11 @@ public class FileMover implements Callable<Boolean> {
 
         // Best-effort cleanup of newly created empty folders, if the destination file is not present.
         if (dest != null && Files.notExists(dest)) {
-            Path outDir = userPrefs.getDestinationDirectory();
+            // Movies go flat into their own folder (which may not be under the TV
+            // destination), so the cleanup must stop at the movie folder itself.
+            Path outDir = episode.isMovie()
+                ? userPrefs.getMovieDestinationDirectory()
+                : userPrefs.getDestinationDirectory();
             if (outDir != null) {
                 Path parent = dest.getParent();
                 while (
