@@ -44,6 +44,12 @@ public record Movie(
         producers = List.copyOf(producers);
     }
 
+    /** @return a copy with the given certification */
+    public Movie withCertification(String cert) {
+        return new Movie(tmdbId, imdbId, title, year, releaseDate, tagline, overview,
+            genres, cast, directors, producers, studio, cert, posterPath);
+    }
+
     /** @return "Title (Year)", or just the title if the year is unknown */
     public String displayName() {
         return (year == null) ? title : title + " (" + year + ")";
