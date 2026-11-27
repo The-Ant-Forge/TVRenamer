@@ -33,7 +33,7 @@ import org.tvrenamer.model.UserPreferences;
  * <p>Writes iTunes-style TV atoms for broad media manager compatibility:
  * tvsh, ©alb, tvsn, tves, tven, ©nam, ©day, stik.
  */
-public class Mp4MetadataTagger implements VideoMetadataTagger {
+public final class Mp4MetadataTagger implements VideoMetadataTagger {
 
     private static final Logger logger = Logger.getLogger(Mp4MetadataTagger.class.getName());
 
@@ -94,6 +94,10 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
     private final org.tvrenamer.controller.util.ProcessOps.Run runOp;
     private final PosterDownloader posters;
 
+    // Set by tagMovie when cover art was wanted but could not be embedded.
+    // Taggers are created per tagging call, so this is not shared between files.
+    private String coverNote;
+
     // AtomicParsley rewrites the whole file when adding artwork, and ffmpeg
     // always remuxes: allow for multi-GB movies on network storage.
     private static final int MOVIE_TIMEOUT_SECONDS = 600;
@@ -135,7 +139,11 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
         }
 
         if (episode.isMovie()) {
-            return tagMovie(videoFile, episode.getMovie());
+            boolean ok = tagMovie(videoFile, episode.getMovie());
+            if (ok && coverNote != null) {
+                episode.setTagNote(coverNote);
+            }
+            return ok;
         }
 
         // Validate inputs
@@ -314,11 +322,15 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
             logger.warning("Cannot tag: no movie matched for " + videoFile);
             return false;
         }
+        coverNote = null;
         if (currentTool() == Tool.ATOMIC_PARSLEY) {
             Path cover = null;
             try {
                 if (UserPreferences.getInstance().isMovieCoverArt()) {
                     cover = posters.download(movie.posterPath());
+                    if (cover == null) {
+                        coverNote = MkvMetadataTagger.NO_COVER_NOTE;
+                    }
                 }
                 return runProcess(MovieTagBuilder.atomicParsleyCommand(
                     currentToolPath(), videoFile, movie, cover), videoFile, MOVIE_TIMEOUT_SECONDS);
@@ -335,11 +347,18 @@ public class Mp4MetadataTagger implements VideoMetadataTagger {
         if (UserPreferences.getInstance().isMovieCoverArt()) {
             logger.info("Cover art needs AtomicParsley; tagging " + videoFile.getFileName()
                 + " with ffmpeg (text tags only)");
+            coverNote = "Tagged without cover art (needs AtomicParsley)";
+        }
+        Path name = videoFile.getFileName();
+        Path dir = videoFile.getParent();
+        if (name == null || dir == null) {
+            logger.warning("Cannot tag: no file name or folder for " + videoFile);
+            return false;
         }
         Path tempFile = null;
         try {
-            String ext = StringUtils.getExtension(videoFile.getFileName().toString());
-            tempFile = Files.createTempFile(videoFile.getParent(), ".tvr-tag-", ext);
+            String ext = StringUtils.getExtension(name.toString());
+            tempFile = Files.createTempFile(dir, ".tvr-tag-", ext);
             boolean ok = runProcess(MovieTagBuilder.ffmpegCommand(
                 currentToolPath(), videoFile, tempFile, movie), videoFile, MOVIE_TIMEOUT_SECONDS);
             if (ok) {

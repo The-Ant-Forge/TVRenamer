@@ -141,6 +141,12 @@ public class FileEpisode {
     // Search results awaiting a user choice; empty when not ambiguous.
     private List<MovieCandidate> movieCandidates = List.of();
 
+    // Short user-facing note about the last tagging attempt when it did not
+    // fully succeed ("Not tagged: ...", "Tagged without cover art ..."); null
+    // when tagging succeeded or was not relevant. Written by the move worker,
+    // read on the UI thread.
+    private volatile String tagNote = null;
+
     // These integers are meant to represent the indices into the Show's catalog
     // that "we"
     // (the combination of the program and the user) think is right. In many cases,
@@ -554,6 +560,16 @@ public class FileEpisode {
         parseFailureReason = null;
         replacementText = "Looking up movie: " + movieTitle +
             (year == null ? "" : " (" + year + ")");
+    }
+
+    /** @return a note about the last tagging attempt, or null if nothing to report */
+    public String getTagNote() {
+        return tagNote;
+    }
+
+    /** @param note a short note about the last tagging attempt, or null to clear */
+    public void setTagNote(String note) {
+        tagNote = note;
     }
 
     /** @return the user's kind override, or null for automatic classification */

@@ -2626,6 +2626,18 @@ public final class ResultsTable
                 STATUS_FIELD.setCellImage(item, COMPLETED);
             }
 
+            // The rename/move succeeded but tagging did not fully happen: say so
+            // on the row, and keep the row even if rows are auto-cleared.
+            final String tagNote = episode.getTagNote();
+            if (tagNote != null && item != null && !item.isDisposed()) {
+                deleteItemControl(item);
+                NEW_FILENAME_FIELD.setCellText(item,
+                    tagNote + "  |  " + episode.getReplacementText());
+                updateTableItemAfterMove(item);
+                updateClearCompletedButtonEnabled();
+                return;
+            }
+
             if (prefs.isDeleteRowAfterMove()) {
                 if (prefs.isMergeSubtitles()) {
                     // Defer auto-clear until the post-batch subtitle merge has had

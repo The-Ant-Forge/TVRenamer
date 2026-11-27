@@ -123,6 +123,23 @@ class MovieTaggingTest {
     }
 
     @Test
+    void missingPosterLeavesARowNote(@TempDir Path tmp) throws Exception {
+        prefs.setMovieCoverArt(true);
+        MkvMetadataTagger.setToolPathForTesting("mkvpropedit");
+        try {
+            Path file = Files.writeString(tmp.resolve("Solar.Drift.2019.mkv"), "x");
+            org.tvrenamer.model.FileEpisode ep = new org.tvrenamer.model.FileEpisode(file);
+            ep.setMovie(MOVIE);
+            MkvMetadataTagger tagger = new MkvMetadataTagger(
+                (cmd, timeout) -> new ProcessRunner.Result(true, 0, ""), posterPath -> null);
+            assertTrue(tagger.tagFile(file, ep));
+            assertEquals(MkvMetadataTagger.NO_COVER_NOTE, ep.getTagNote());
+        } finally {
+            MkvMetadataTagger.resetDetectionForTesting();
+        }
+    }
+
+    @Test
     void coverSkippedWhenDisabled(@TempDir Path tmp) {
         prefs.setMovieCoverArt(false);
         List<List<String>> calls = new ArrayList<>();

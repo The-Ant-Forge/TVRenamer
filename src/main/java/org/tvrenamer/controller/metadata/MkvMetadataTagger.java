@@ -33,7 +33,7 @@ import org.tvrenamer.model.UserPreferences;
  * - Target 60 (Season): Season number
  * - Target 50 (Episode): Episode title, number, air date
  */
-public class MkvMetadataTagger implements VideoMetadataTagger {
+public final class MkvMetadataTagger implements VideoMetadataTagger {
 
     private static final Logger logger = Logger.getLogger(MkvMetadataTagger.class.getName());
 
@@ -71,6 +71,12 @@ public class MkvMetadataTagger implements VideoMetadataTagger {
     // tests can now reach runMkvpropedit without spawning real binaries.
     private final org.tvrenamer.controller.util.ProcessOps.Run runOp;
     private final PosterDownloader posters;
+
+    static final String NO_COVER_NOTE = "Tagged without cover art (poster unavailable)";
+
+    // Set by tagMovie when cover art was wanted but could not be embedded.
+    // Taggers are created per tagging call, so this is not shared between files.
+    private String coverNote;
 
     // Adding a cover attachment can take longer than a tags-only edit,
     // especially on network storage.
@@ -114,7 +120,11 @@ public class MkvMetadataTagger implements VideoMetadataTagger {
         }
 
         if (episode.isMovie()) {
-            return tagMovie(mkvpropedit, videoFile, episode.getMovie());
+            boolean ok = tagMovie(mkvpropedit, videoFile, episode.getMovie());
+            if (ok && coverNote != null) {
+                episode.setTagNote(coverNote);
+            }
+            return ok;
         }
 
         // Validate inputs
@@ -310,8 +320,12 @@ public class MkvMetadataTagger implements VideoMetadataTagger {
         try {
             tagsFile = Files.createTempFile("tvr-mkv-movie-tags-", ".xml");
             Files.writeString(tagsFile, MovieTagBuilder.mkvTagsXml(movie), StandardCharsets.UTF_8);
+            coverNote = null;
             if (UserPreferences.getInstance().isMovieCoverArt()) {
                 cover = posters.download(movie.posterPath());
+                if (cover == null) {
+                    coverNote = NO_COVER_NOTE;
+                }
             }
             List<String> cmd = MovieTagBuilder.mkvpropeditCommand(
                 mkvpropedit, videoFile, tagsFile, movie.displayName(), cover);
