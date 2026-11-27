@@ -812,11 +812,13 @@ public final class ResultsTable
 
     private MovieLookup.Listener movieListener(final TableItem item, final FileEpisode episode) {
         return new MovieLookup.Listener() {
+            // Each callback re-checks isMovie(): the row may have been
+            // reclassified as TV while this lookup was in flight.
             @Override
             public void found(Movie movie) {
                 episode.setMovie(movie);
                 display.asyncExec(() -> {
-                    if (tableContainsTableItem(item)) {
+                    if (tableContainsTableItem(item) && episode.isMovie()) {
                         item.setData(SELECT_MOVIE_PENDING_KEY, null);
                         setProposedDestColumn(item, episode);
                         setTableItemStatus(item, episode.optionCount());
@@ -828,7 +830,7 @@ public final class ResultsTable
             public void needsChoice(List<MovieCandidate> candidates) {
                 episode.setMovieCandidates(candidates);
                 display.asyncExec(() -> {
-                    if (tableContainsTableItem(item)) {
+                    if (tableContainsTableItem(item) && episode.isMovie()) {
                         setSelectMoviePending(item);
                     }
                 });
@@ -836,8 +838,10 @@ public final class ResultsTable
 
             @Override
             public void failed(String message) {
-                episode.setMovieLookupFailed(message);
-                tableItemFailed(item, episode);
+                if (episode.isMovie()) {
+                    episode.setMovieLookupFailed(message);
+                    tableItemFailed(item, episode);
+                }
             }
         };
     }
