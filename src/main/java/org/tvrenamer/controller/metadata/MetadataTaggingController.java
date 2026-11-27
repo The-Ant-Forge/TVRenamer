@@ -102,6 +102,31 @@ public class MetadataTaggingController {
     }
 
     /**
+     * @param extension a file extension such as ".mkv"
+     * @return true if some tagger handles this format (tool installed or not)
+     */
+    public boolean supportsExtension(String extension) {
+        for (VideoMetadataTagger tagger : taggers) {
+            if (tagger.supportsExtension(extension)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param extension the file extension that could not be tagged
+     * @return which tool to install, for a user-facing note
+     */
+    public static String missingToolDescription(String extension) {
+        String ext = (extension == null) ? "" : extension.toLowerCase(java.util.Locale.ROOT);
+        if (ext.equals(".mkv") || ext.equals(".webm")) {
+            return "mkvpropedit (MKVToolNix) not found";
+        }
+        return "AtomicParsley or ffmpeg not found";
+    }
+
+    /**
      * Get a summary of available tagging tools, for display in UI.
      * Example: "MP4: AtomicParsley, MKV: mkvpropedit"
      *

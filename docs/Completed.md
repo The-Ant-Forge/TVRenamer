@@ -1439,6 +1439,14 @@ Completes the code improvement opportunities document (all 24 items done).
     cover download), `TmdbParser.parsePosters`.
   - MP4 movies also get the IMDb id as `----:com.apple.iTunes:IMDB` (MKV already had
     an `IMDB` tag).
+  - Tagging no longer fails silently. A row whose file was moved but not fully tagged
+    shows a note before the new name ("Not tagged: tagging is off" for movie rows,
+    "Not tagged: <tool> not found", "Tagging failed", "Tagged without cover art") and
+    is not auto-cleared. TV rows get no note when tagging is simply off. Prompted by a
+    movie that went through while tagging was off and looked like a success.
+    `FileEpisode.tagNote`, `FileMover.tagFileIfEnabled`,
+    `MetadataTaggingController.missingToolDescription`, `ResultsTable.finishMove`.
+    The two taggers are now `final`.
 
 ---
 
