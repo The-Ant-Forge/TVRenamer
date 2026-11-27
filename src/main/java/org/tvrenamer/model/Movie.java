@@ -50,6 +50,12 @@ public record Movie(
             genres, cast, directors, producers, studio, cert, posterPath);
     }
 
+    /** @return a copy with the given poster path */
+    public Movie withPosterPath(String path) {
+        return new Movie(tmdbId, imdbId, title, year, releaseDate, tagline, overview,
+            genres, cast, directors, producers, studio, certification, path);
+    }
+
     /** @return "Title (Year)", or just the title if the year is unknown */
     public String displayName() {
         return (year == null) ? title : title + " (" + year + ")";

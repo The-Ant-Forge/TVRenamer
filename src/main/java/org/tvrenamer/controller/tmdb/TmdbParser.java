@@ -6,9 +6,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieCandidate;
+import org.tvrenamer.model.PosterOption;
 
 /** Pure JSON to model parsing for TMDB movie responses. No I/O. */
 public final class TmdbParser {
@@ -126,6 +128,54 @@ public final class TmdbParser {
             certification(root, certificationCountry),
             str(root, "poster_path")
         );
+    }
+
+    /**
+     * Parse the posters from a /movie/{id}/images response and order them for
+     * choosing: the movie's current poster first, then posters in
+     * {@code preferredLanguage}, then textless ones, then the rest; each
+     * group by vote average, highest first.
+     *
+     * @param json response body
+     * @param currentPoster the poster path in use now (may be blank)
+     * @param preferredLanguage ISO 639-1 code to list first, e.g. "en"
+     * @return ordered posters; empty on malformed input
+     */
+    public static List<PosterOption> parsePosters(
+        String json, String currentPoster, String preferredLanguage
+    ) {
+        List<PosterOption> out = new ArrayList<>();
+        JsonObject root = asObject(json);
+        if (root == null) {
+            return out;
+        }
+        for (JsonObject p : objects(root, "posters")) {
+            String path = str(p, "file_path");
+            if (path.isEmpty()) {
+                continue;
+            }
+            Integer w = intOrNull(p, "width");
+            Integer h = intOrNull(p, "height");
+            out.add(new PosterOption(path, str(p, "iso_639_1"),
+                w == null ? 0 : w, h == null ? 0 : h, dbl(p, "vote_average")));
+        }
+        out.sort(Comparator
+            .comparingInt((PosterOption p) -> posterGroup(p, currentPoster, preferredLanguage))
+            .thenComparing(Comparator.comparingDouble(PosterOption::voteAverage).reversed()));
+        return out;
+    }
+
+    private static int posterGroup(PosterOption p, String current, String lang) {
+        if (p.filePath().equals(current)) {
+            return 0;
+        }
+        if (p.language().equalsIgnoreCase(lang)) {
+            return 1;
+        }
+        if (p.language().isEmpty()) {
+            return 2;
+        }
+        return 3;
     }
 
     /**

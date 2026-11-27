@@ -78,6 +78,7 @@ MKV also gets:
 
 **MP4 (AtomicParsley):**
 - title, artist (cast), genre, date, description (tagline), long description (overview)
+- IMDb id as the freeform atom `----:com.apple.iTunes:IMDB`
 - `stik` = Movie
 - iTunes content rating (`mpaa|<cert>|<code>|`)
 - cover artwork, which replaces existing artwork

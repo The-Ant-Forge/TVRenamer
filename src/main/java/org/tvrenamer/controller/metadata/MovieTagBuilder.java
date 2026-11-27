@@ -110,6 +110,14 @@ final class MovieTagBuilder {
         cmd.add("--stik");
         cmd.add("Movie");
         add(cmd, "--contentRating", m.certification());
+        if (m.imdbId() != null && m.imdbId().matches("tt\\d+")) {
+            // Freeform iTunes atom ----:com.apple.iTunes:IMDB, the usual home
+            // for an IMDb id in MP4 files.
+            cmd.add("--rDNSatom");
+            cmd.add(m.imdbId());
+            cmd.add("name=IMDB");
+            cmd.add("domain=com.apple.iTunes");
+        }
         if (cover != null) {
             cmd.add("--artwork");
             cmd.add("REMOVE_ALL");

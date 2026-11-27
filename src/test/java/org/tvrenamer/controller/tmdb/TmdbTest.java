@@ -152,6 +152,56 @@ class TmdbTest {
         assertNull(TmdbParser.parseDetails("{\"id\":1}", "US"));
     }
 
+    static final String IMAGES_JSON = """
+        {"id":501,"backdrops":[{"file_path":"/bd.jpg","iso_639_1":null}],
+         "posters":[
+           {"file_path":"/de.jpg","iso_639_1":"de","width":1000,"height":1500,"vote_average":9.0},
+           {"file_path":"/en_low.jpg","iso_639_1":"en","width":1000,"height":1500,"vote_average":2.0},
+           {"file_path":"/clean.jpg","iso_639_1":null,"width":2000,"height":3000,"vote_average":7.0},
+           {"file_path":"/sd.jpg","iso_639_1":"en","width":2000,"height":3000,"vote_average":1.0},
+           {"file_path":"/en_high.jpg","iso_639_1":"en","width":2000,"height":3000,"vote_average":5.0},
+           {"iso_639_1":"en"}
+         ]}
+        """;
+
+    @Test
+    void postersOrderedCurrentThenLanguageThenTextlessThenOthers() {
+        List<org.tvrenamer.model.PosterOption> p =
+            TmdbParser.parsePosters(IMAGES_JSON, "/sd.jpg", "en");
+        assertEquals(
+            List.of("/sd.jpg", "/en_high.jpg", "/en_low.jpg", "/clean.jpg", "/de.jpg"),
+            p.stream().map(org.tvrenamer.model.PosterOption::filePath).toList());
+        assertEquals("No text", p.get(3).languageLabel());
+        assertTrue(TmdbParser.parsePosters("nope", "", "en").isEmpty());
+    }
+
+    @Test
+    void imagesUrl() throws Exception {
+        FakeTransport t = new FakeTransport();
+        t.queue.add(new TvdbHttpResponse(200, IMAGES_JSON));
+        new TmdbClient(t, V3_KEY, 0).movieImagesJson(501);
+        assertTrue(t.urls.get(0).startsWith("https://api.themoviedb.org/3/movie/501/images?api_key="));
+    }
+
+    @Test
+    void imagePathValidation() {
+        assertTrue(TmdbImageFetcher.isValidPath("/k9NeWFZCC7XKDdh9HK8cZBqZmHD.jpg"));
+        assertFalse(TmdbImageFetcher.isValidPath("/../x.jpg"));
+        assertFalse(TmdbImageFetcher.isValidPath("//evil.example/x.jpg"));
+        assertFalse(TmdbImageFetcher.isValidPath("/x.png"));
+        assertFalse(TmdbImageFetcher.isValidPath(null));
+        assertTrue(TmdbImageFetcher.isJpeg(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}));
+        assertFalse(TmdbImageFetcher.isJpeg("<html>".getBytes()));
+    }
+
+    @Test
+    void withPosterPathKeepsEverythingElse() {
+        Movie m = TmdbParser.parseDetails(DETAILS_JSON, "US");
+        Movie p = m.withPosterPath("/clean.jpg");
+        assertEquals("/clean.jpg", p.posterPath());
+        assertEquals(m.withPosterPath(m.posterPath()), m);
+    }
+
     // ---- matcher ----
 
     @Test

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieCandidate;
+import org.tvrenamer.model.PosterOption;
 import org.tvrenamer.model.TVRenamerIOException;
 
 /**
@@ -65,6 +66,16 @@ public class TmdbMovieService {
         }
         detailsCache.put(tmdbId, movie);
         return movie;
+    }
+
+    /**
+     * @param tmdbId provider id
+     * @param currentPoster the poster in use now, listed first
+     * @return the movie's posters, ordered for choosing
+     * @throws TVRenamerIOException on network or auth failure
+     */
+    public List<PosterOption> posters(int tmdbId, String currentPoster) throws TVRenamerIOException {
+        return TmdbParser.parsePosters(client.movieImagesJson(tmdbId), currentPoster, "en");
     }
 
     private List<MovieCandidate> search(String title, Integer year) throws TVRenamerIOException {

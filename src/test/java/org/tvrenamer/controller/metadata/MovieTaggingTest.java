@@ -86,6 +86,9 @@ class MovieTaggingTest {
         assertEquals("2019-06-14", cmd.get(cmd.indexOf("--year") + 1));
         assertEquals("Solar Drift: Part <2> (2019)", cmd.get(cmd.indexOf("--title") + 1),
             "values are passed as separate arguments, unescaped");
+        int rdns = cmd.indexOf("--rDNSatom");
+        assertEquals(List.of("tt9000001", "name=IMDB", "domain=com.apple.iTunes"),
+            cmd.subList(rdns + 1, rdns + 4));
         int removeAll = cmd.indexOf("REMOVE_ALL");
         assertTrue(removeAll > 0 && cmd.lastIndexOf("--artwork") > removeAll);
         assertEquals("c.jpg", cmd.get(cmd.size() - 1));

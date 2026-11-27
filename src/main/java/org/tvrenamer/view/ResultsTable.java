@@ -111,6 +111,7 @@ public final class ResultsTable
     private static final String SELECT_MOVIE_PENDING_KEY =
         "tvrenamer.selectMoviePending";
     private static final String CHOOSE_MOVIE_MENU_TEXT = "Choose Movie...";
+    private static final String CHOOSE_POSTER_MENU_TEXT = "Choose Poster...";
     private static final String TREAT_AS_MOVIE_MENU_TEXT = "Treat as Movie";
     private static final String TREAT_AS_TV_MENU_TEXT = "Treat as TV Episode";
 
@@ -909,6 +910,24 @@ public final class ResultsTable
             });
     }
 
+    /**
+     * Let the user pick the cover poster for a matched movie row. The choice
+     * is stored on the row's movie and used when the row is tagged.
+     */
+    private void choosePosterForItem(final TableItem item, final FileEpisode ep) {
+        Movie current = ep.getMovie();
+        if (current == null) {
+            return;
+        }
+        String chosen = new PosterChooserDialog(shell, themePalette, current).open();
+        if (chosen == null || chosen.equals(current.posterPath())) {
+            return;
+        }
+        // The proposed name does not depend on the poster, so the row text and
+        // its tick state are left as the user had them.
+        ep.setMovie(current.withPosterPath(chosen));
+    }
+
     private void applyMovieChoice(final FileEpisode source, final Movie movie) {
         if (swtTable.isDisposed()) {
             return;
@@ -1568,6 +1587,18 @@ public final class ResultsTable
             }
         });
 
+        final MenuItem choosePosterItem = new MenuItem(menu, SWT.PUSH);
+        choosePosterItem.setText(CHOOSE_POSTER_MENU_TEXT);
+        choosePosterItem.addListener(SWT.Selection, e -> {
+            for (TableItem item : swtTable.getSelection()) {
+                FileEpisode ep = movieEpisodeFor(item);
+                if (ep != null && ep.getMovie() != null) {
+                    choosePosterForItem(item, ep);
+                    return;
+                }
+            }
+        });
+
         final MenuItem treatAsMovieItem = new MenuItem(menu, SWT.PUSH);
         treatAsMovieItem.setText(TREAT_AS_MOVIE_MENU_TEXT);
         treatAsMovieItem.addListener(SWT.Selection, e ->
@@ -1582,6 +1613,7 @@ public final class ResultsTable
         menu.addListener(SWT.Show, e -> {
             boolean any = false;
             boolean anyMovie = false;
+            boolean anyMatchedMovie = false;
             boolean anyNonMovie = false;
             for (TableItem item : swtTable.getSelection()) {
                 if (episodeForShowChoice(item) != null) {
@@ -1590,8 +1622,12 @@ public final class ResultsTable
                 if (Boolean.TRUE.equals(item.getData(MOVE_COMPLETED_KEY))) {
                     continue;
                 }
-                if (movieEpisodeFor(item) != null) {
+                FileEpisode movieEp = movieEpisodeFor(item);
+                if (movieEp != null) {
                     anyMovie = true;
+                    if (movieEp.getMovie() != null) {
+                        anyMatchedMovie = true;
+                    }
                 } else if (item.getData(EPISODE_DATA_KEY) instanceof FileEpisode) {
                     anyNonMovie = true;
                 }
@@ -1600,6 +1636,7 @@ public final class ResultsTable
             chooseShowItem.setEnabled(any && idle);
             matchingItem.setEnabled(any);
             chooseMovieItem.setEnabled(anyMovie);
+            choosePosterItem.setEnabled(anyMatchedMovie);
             treatAsMovieItem.setEnabled(anyNonMovie);
             treatAsTvItem.setEnabled(anyMovie);
         });
