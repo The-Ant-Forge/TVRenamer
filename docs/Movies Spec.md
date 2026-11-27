@@ -1,6 +1,6 @@
 # Movies Spec
 
-Status: in progress on branch `feature/movies`.
+Status: implemented on branch `feature/movies` (not yet merged).
 
 ## Goal
 
@@ -9,7 +9,8 @@ Name and tag movie files in TVRenamer, the way an external movie tagger does tod
 ## Decisions
 
 - **Mixed batches, auto-classified.** TV episodes and movies can be dropped together. Each file is classified on its own row, and the user can override any row (treat as movie / treat as TV).
-- **Provider: TMDB only.** Uses the user's own TMDB API key (v3 key or v4 read token), entered in Preferences. Unofficial keyless proxies are not used.
+- **Provider: TMDB.** Uses the user's own TMDB API key (v3 key or v4 read token), entered in Preferences > Movies. Unofficial keyless proxies are not used. An optional OMDb key supplies the US age rating when TMDB has none (only when the rating country is US).
+- **Settings live on their own Movies tab** in Preferences.
 - **Destination: flat.** `<Movies folder>\Title (Year).ext`, with no per-movie folder.
 - **Re-tagging overwrites.** Existing tags and cover art are replaced.
 
@@ -36,7 +37,7 @@ Title extraction:
 - Dot- and underscore-separated names become spaced. Names that already contain spaces keep their dots (`Mr. Ember`).
 - Without a year, the title is cut at the first unambiguous release token (resolution, `bluray`, `web-dl`, `x264`, and so on). Ambiguous words such as "web" or "extended" are not used, because they occur in real titles.
 
-Code: `controller/MovieFilenameParser`, and `FilenameParser.classifyAsMovie`.
+Code: `controller/MovieFilenameParser`, and `FilenameParser.classifyAsMovie`. The row menu (Treat as Movie / Treat as TV Episode) forces a kind and re-parses.
 
 ## Lookup (TMDB)
 

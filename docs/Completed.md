@@ -1399,6 +1399,40 @@ Completes the code improvement opportunities document (all 24 items done).
   - The dialog still lists at most 5 results per show.
   - Replaced a real show name in the "Query string" tooltip example.
 
+### 77) Movies: classify, match on TMDB, rename, move and tag
+- **Why:** Movies were named and tagged in a separate tool. TVRenamer already had the
+  table, rename/move runner and tagging tools, so movies now go through the same flow,
+  mixed in one batch with TV episodes.
+- **Where:** `MovieFilenameParser`, `FilenameParser.classifyAsMovie`, `controller/tmdb/`
+  (`TmdbClient`, `TmdbParser`, `MovieMatcher`, `TmdbMovieService`, `PosterDownloader`),
+  `controller/omdb/OmdbClient`, `MovieLookup`, `model/` (`MediaKind`, `Movie`,
+  `MovieCandidate`, `MovieReplacementFormatter`, movie state on `FileEpisode`),
+  `metadata/MovieTagBuilder` plus movie branches in `MkvMetadataTagger` and
+  `Mp4MetadataTagger`, `view/MoviesPreferencesTab`, `view/MovieChooserDialog`,
+  `ResultsTable` (movie lookup, Select Movie, row menu), `help/movies.html`,
+  `docs/Movies Spec.md`.
+- **What we did:**
+  - `.mkv`/`.mp4` files with no strong episode marker become movies when they carry a
+    clean release year or match no TV pattern. Loose-pattern TV names without a year
+    are unchanged. Row menu: Treat as Movie / Treat as TV Episode re-parse the row.
+  - TMDB search (with year, then without), ranking by title, year and popularity; a
+    clear exact match is picked automatically, otherwise the row shows Select Movie...
+    and a chooser with search. Choices apply to matching pending rows for the session.
+  - New Movies preferences tab: detection on/off, TMDB key (v3 key or v4 token), OMDb
+    key (US rating fallback), movie folder, rename mask (`%T (%Y)`), rating country,
+    cover art. Keys are validated online and never written to error messages.
+  - Movies rename via the movie mask and move flat into the movie folder.
+  - Tagging writes the same field set as common movie taggers: MKV global tags at
+    target 50 plus a replaced `cover.jpg` attachment; MP4 iTunes atoms with
+    `stik=Movie`, content rating and replaced artwork (ffmpeg fallback: text only).
+- **Notes:**
+  - mkvpropedit exits 1 when there was no old cover to delete; that is treated as
+    success.
+  - Fixed in passing: `HelpLauncher` did not extract `subtitle-merge.html`, so that
+    help link was broken in the packaged app.
+  - The "Tag video files with episode metadata" checkbox is now "Tag video files with
+    metadata", since it also covers movies.
+
 ---
 
 ## Related records

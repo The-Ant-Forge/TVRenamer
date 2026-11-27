@@ -32,6 +32,8 @@ public class HelpLauncher extends SelectionAdapter {
         "preferences.html",
         "show-matching.html",
         "metadata-tagging.html",
+        "movies.html",
+        "subtitle-merge.html",
         "troubleshooting.html",
         "style.css"
     };

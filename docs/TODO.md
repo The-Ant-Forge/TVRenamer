@@ -41,6 +41,18 @@ different shows arrive in different orders; add a per-episode fallback for parti
 orderings; and check what season numbers v4 returns for Absolute.
 **Effort:** Medium (global dropdown) to Large (per-show override)
 
+### Movies follow-ups (deferred from the first version)
+**Context:** Movie support shipped on `feature/movies` (see `docs/Movies Spec.md`).
+- **Persist movie choices** across sessions (today a chosen movie is remembered only until
+  exit), likely as `title|year -> tmdb id` beside the show disambiguations.
+- **Poster thumbnails** in the Choose Movie dialog.
+- **Per-movie folder** option (`Movies\Title (Year)\Title (Year).ext`).
+- **Collections** (TMDB `belongs_to_collection`) as a tag or folder.
+- **Skip extras/samples**: files under a size threshold or named like sample/extras are
+  still classified as movies; consider reusing the ignore keywords plus a size floor.
+- **Live tuning** of `MovieMatcher` ranking weights against a real library.
+**Effort:** Small to Medium each
+
 ---
 
 ## Code Reliability & Maintenance
