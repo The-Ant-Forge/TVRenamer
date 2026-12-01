@@ -1447,6 +1447,14 @@ Completes the code improvement opportunities document (all 24 items done).
     `FileEpisode.tagNote`, `FileMover.tagFileIfEnabled`,
     `MetadataTaggingController.missingToolDescription`, `ResultsTable.finishMove`.
     The two taggers are now `final`.
+  - MKV re-tagging removes every existing cover attachment, not just `cover.jpg`.
+    Files from another tool carried a `cover.png`, so they ended up with two covers.
+    The tagger now lists attachments with the `mkvmerge` beside `mkvpropedit`
+    (`mkvmerge -J`) and deletes each `cover.*`, `small_cover.*`, `cover_land.*` and
+    `small_cover_land.*` before adding the poster. If the listing fails it falls back
+    to deleting `cover.jpg` only. MP4 already removed all artwork. The preference now
+    reads "Embed poster as cover art (overwrites previous)".
+    `MovieTagBuilder.coverAttachmentNames`, `MkvMetadataTagger.existingCoverNames`.
 
 ---
 

@@ -42,7 +42,7 @@
     <p>The default <code>%T (%Y)</code> gives <code>Solar Drift (2019).mkv</code>. Movies are moved flat into the movie folder, with no subfolders. Empty brackets left by a missing year or resolution are removed.</p>
 
     <h2>Tagging</h2>
-    <p>When <strong>Tag video files with metadata</strong> is on (General tab), movies are tagged with title, cast, director, producer, studio, genre, release date, tagline, synopsis, age rating and IMDb id, plus the poster as cover art (turn off with <strong>Embed poster as cover art</strong>). Existing tags and cover art are replaced.</p>
+    <p>When <strong>Tag video files with metadata</strong> is on (General tab), movies are tagged with title, cast, director, producer, studio, genre, release date, tagline, synopsis, age rating and IMDb id, plus the poster as cover art (turn off with <strong>Embed poster as cover art (overwrites previous)</strong>). Existing tags and cover art are replaced: in MKV files any existing cover attachment (such as cover.png or cover.jpg) is removed before the poster is added, and in MP4 files all existing artwork is removed. If the poster cannot be downloaded, the existing cover is left in place.</p>
     <p>If a file is renamed or moved but not fully tagged, its row keeps a note in front of the new name, for example <em>Not tagged: tagging is off</em>, <em>Not tagged: mkvpropedit (MKVToolNix) not found</em>, <em>Tagging failed</em> or <em>Tagged without cover art</em>. Rows with a note are not cleared automatically, so you can see them.</p>
     <ul>
         <li><strong>MKV</strong> needs mkvpropedit (MKVToolNix). The poster is stored as a <code>cover.jpg</code> attachment.</li>

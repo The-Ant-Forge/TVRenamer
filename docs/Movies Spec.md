@@ -74,7 +74,7 @@ The certification comes from the US entry in `release_dates`: the first non-empt
 
 MKV also gets:
 - the segment title `Title (Year)`
-- a `cover.jpg` attachment, which replaces any existing cover.
+- a `cover.jpg` attachment. Any existing cover attachment (`cover.*`, `small_cover.*`, `cover_land.*`, `small_cover_land.*`, found with `mkvmerge -J`) is deleted first. If the poster download fails, the existing cover is kept.
 
 **MP4 (AtomicParsley):**
 - title, artist (cast), genre, date, description (tagline), long description (overview)

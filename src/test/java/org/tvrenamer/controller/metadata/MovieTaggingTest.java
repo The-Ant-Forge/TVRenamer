@@ -106,12 +106,75 @@ class MovieTaggingTest {
             },
             posterPath -> cover);
         assertTrue(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), MOVIE));
-        assertEquals(1, calls.size());
-        assertTrue(calls.get(0).contains(cover.toString()));
+        assertEquals(2, calls.size(), "attachment listing, then mkvpropedit");
+        assertEquals(List.of("mkvmerge", "-J"), calls.get(0).subList(0, 2));
+        List<String> edit = calls.get(1);
+        assertTrue(edit.contains(cover.toString()));
+        // Listing failed, so fall back to deleting cover.jpg only.
+        assertEquals("name:cover.jpg", edit.get(edit.indexOf("--delete-attachment") + 1));
         assertFalse(Files.exists(cover), "downloaded cover is deleted afterwards");
-        String tagsArg = calls.get(0).get(calls.get(0).indexOf("--tags") + 1);
+        String tagsArg = edit.get(edit.indexOf("--tags") + 1);
         assertFalse(Files.exists(Path.of(tagsArg.substring("global:".length()))),
             "tags XML is deleted afterwards");
+    }
+
+    @Test
+    void coverAttachmentNamesPicksAllCoverVariants() {
+        String json = "{\"attachments\":["
+            + "{\"file_name\":\"cover.png\",\"id\":1},"
+            + "{\"file_name\":\"Cover.JPG\",\"id\":2},"
+            + "{\"file_name\":\"small_cover_land.jpg\",\"id\":3},"
+            + "{\"file_name\":\"cover.png\",\"id\":4},"
+            + "{\"file_name\":\"font.ttf\",\"id\":5},"
+            + "{\"file_name\":\"discover.png\",\"id\":6},"
+            + "{\"file_name\":\"cover.jpg.bak.txt\",\"id\":7}],\"tracks\":[]}";
+        assertEquals(List.of("cover.png", "Cover.JPG", "small_cover_land.jpg"),
+            MovieTagBuilder.coverAttachmentNames(json));
+        assertEquals(List.of(), MovieTagBuilder.coverAttachmentNames("{\"tracks\":[]}"));
+        assertEquals(null, MovieTagBuilder.coverAttachmentNames("not json"));
+        assertEquals(null, MovieTagBuilder.coverAttachmentNames(""));
+    }
+
+    @Test
+    void mkvTaggerDeletesEveryExistingCover(@TempDir Path tmp) throws Exception {
+        prefs.setMovieCoverArt(true);
+        Path cover = Files.writeString(tmp.resolve("poster.jpg"), "jpeg");
+        List<List<String>> calls = new ArrayList<>();
+        MkvMetadataTagger tagger = new MkvMetadataTagger(
+            (cmd, timeout) -> {
+                calls.add(cmd);
+                String out = cmd.contains("-J")
+                    ? "{\"attachments\":[{\"file_name\":\"cover.png\"},{\"file_name\":\"cover.jpg\"}]}"
+                    : "";
+                return new ProcessRunner.Result(true, 0, out);
+            },
+            posterPath -> cover);
+        assertTrue(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), MOVIE));
+        List<String> edit = calls.get(1);
+        List<String> deleted = new ArrayList<>();
+        for (int i = 0; i < edit.size(); i++) {
+            if (edit.get(i).equals("--delete-attachment")) {
+                deleted.add(edit.get(i + 1));
+            }
+        }
+        assertEquals(List.of("name:cover.png", "name:cover.jpg"), deleted);
+        assertTrue(edit.lastIndexOf("--delete-attachment") < edit.indexOf("--add-attachment"));
+    }
+
+    @Test
+    void mkvTaggerAddsCoverWithoutDeletesWhenNoneExist(@TempDir Path tmp) throws Exception {
+        prefs.setMovieCoverArt(true);
+        Path cover = Files.writeString(tmp.resolve("poster.jpg"), "jpeg");
+        List<List<String>> calls = new ArrayList<>();
+        MkvMetadataTagger tagger = new MkvMetadataTagger(
+            (cmd, timeout) -> {
+                calls.add(cmd);
+                return new ProcessRunner.Result(true, 0, "{\"attachments\":[]}");
+            },
+            posterPath -> cover);
+        assertTrue(tagger.tagMovie("mkvpropedit", tmp.resolve("a.mkv"), MOVIE));
+        assertFalse(calls.get(1).contains("--delete-attachment"));
+        assertTrue(calls.get(1).contains("--add-attachment"));
     }
 
     @Test
