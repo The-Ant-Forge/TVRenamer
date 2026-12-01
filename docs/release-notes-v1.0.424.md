@@ -40,6 +40,28 @@ With **Tag video files with metadata** on (General tab), movies are tagged with 
 - **Rating country** (Movies tab, default US) picks which country's age rating is written. An optional OMDb key fills in the US rating when TMDB has none.
 - **Embed poster as cover art (overwrites previous)** turns the cover off if you prefer to keep your own.
 
+### Installing the tagging tools
+
+Tagging uses two free tools. TVRenamer does not include them, so install the ones you need:
+
+| Tool | Needed for | winget (Windows) | Manual download |
+|---|---|---|---|
+| MKVToolNix | MKV files | `winget install MoritzBunkus.MKVToolNix` | [mkvtoolnix.download](https://mkvtoolnix.download/) |
+| AtomicParsley | MP4 files (and MP4 cover art) | `winget install wez.atomicparsley` | `AtomicParsleyWindows.zip` from [github.com/wez/atomicparsley/releases](https://github.com/wez/atomicparsley/releases) |
+
+Run the winget commands in a Command Prompt or PowerShell window. With winget, or with the default install folders below, no PATH change is needed:
+
+- MKVToolNix installer: keep the default folder, `C:\Program Files\MKVToolNix`.
+- AtomicParsley download: extract `AtomicParsley.exe` into `C:\Program Files\AtomicParsley\`.
+
+If you put a tool anywhere else, add its folder to your PATH:
+
+1. Press the Windows key, type **environment variables** and choose **Edit environment variables for your account**.
+2. Select **Path**, click **Edit...**, then **New**, and paste the folder that contains the tool.
+3. Click **OK** on both windows.
+
+TVRenamer checks for tools when it starts, so close and reopen it after installing. To confirm a tool is found, open a new Command Prompt and run `mkvpropedit --version` or `AtomicParsley --version`. The Movies and Metadata Tagging help pages have the same steps.
+
 ### Choose Poster
 
 Right-click a matched movie row and pick **Choose Poster...** to choose from all of TMDB's posters for that film. The current poster is shown first, then English posters, then posters without text, then other languages. Click one and press **Use Poster** (or double-click it); it is used when the row is tagged.

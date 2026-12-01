@@ -33,11 +33,17 @@
         <li>Most modern media players</li>
     </ul>
 
-    <h4>Installing AtomicParsley (recommended)</h4>
+    <h4 id="install-atomicparsley">Installing AtomicParsley (recommended)</h4>
+    <p><strong>Windows, easiest:</strong> open a Command Prompt or PowerShell window and run:</p>
+    <pre><code>winget install wez.atomicparsley</code></pre>
+    <p>winget adds AtomicParsley to your PATH for you. Close and reopen TVRenamer afterwards.</p>
+    <p><strong>Windows, manual download:</strong></p>
     <ol>
-        <li><strong>Windows:</strong> Download from <a href="https://github.com/wez/atomicparsley/releases" target="_blank">github.com/wez/atomicparsley</a> and place the <code>.exe</code> somewhere in your PATH or alongside TVRenamer</li>
-        <li><strong>macOS:</strong> <code>brew install atomicparsley</code></li>
+        <li>Download <code>AtomicParsleyWindows.zip</code> from the latest release at <a href="https://github.com/wez/atomicparsley/releases" target="_blank">github.com/wez/atomicparsley/releases</a>.</li>
+        <li>Extract <code>AtomicParsley.exe</code> into <code>C:\Program Files\AtomicParsley\</code>. TVRenamer looks there automatically, so no PATH change is needed.</li>
+        <li>If you put it anywhere else, add that folder to your PATH (see <a href="#add-to-path">Adding a folder to your PATH</a>).</li>
     </ol>
+    <p><strong>macOS:</strong> <code>brew install atomicparsley</code></p>
 
     <h4>Using ffmpeg instead</h4>
     <p>If AtomicParsley is not found, TVRenamer falls back to ffmpeg (which must be in your PATH). ffmpeg is a valid alternative, but AtomicParsley is preferred: it edits the metadata in place, while ffmpeg writes a complete new copy of the file (keeping every video, audio and subtitle track) and then replaces the original. With ffmpeg, tagging takes longer and needs free space for a second copy of each file.</p>
@@ -46,13 +52,25 @@
     <h3>MKV / WebM</h3>
     <p><strong>Requires MKVToolNix</strong> - Free, open-source software.</p>
 
-    <h4>Installing MKVToolNix</h4>
+    <h4 id="install-mkvtoolnix">Installing MKVToolNix</h4>
+    <p><strong>Windows, easiest:</strong> open a Command Prompt or PowerShell window and run:</p>
+    <pre><code>winget install MoritzBunkus.MKVToolNix</code></pre>
+    <p><strong>Windows, manual download:</strong></p>
     <ol>
-        <li>Download from <a href="https://mkvtoolnix.download/" target="_blank">mkvtoolnix.download</a></li>
-        <li>Install using the Windows installer</li>
-        <li>Default location: <code>C:\Program Files\MKVToolNix</code></li>
+        <li>Download the Windows installer from <a href="https://mkvtoolnix.download/" target="_blank">mkvtoolnix.download</a>.</li>
+        <li>Run it and keep the default location, <code>C:\Program Files\MKVToolNix</code>.</li>
     </ol>
-    <p>TVRenamer automatically detects MKVToolNix if installed in the default location or if <code>mkvpropedit</code> is in your PATH.</p>
+    <p>TVRenamer looks in the default location automatically, so no PATH change is needed. If you install it elsewhere, or use the portable version, add its folder (the one containing <code>mkvpropedit.exe</code> and <code>mkvmerge.exe</code>) to your PATH. Close and reopen TVRenamer afterwards.</p>
+    <p><strong>macOS:</strong> <code>brew install mkvtoolnix</code></p>
+
+    <h4 id="add-to-path">Adding a folder to your PATH (Windows)</h4>
+    <ol>
+        <li>Press the Windows key, type <strong>environment variables</strong> and choose <strong>Edit environment variables for your account</strong>.</li>
+        <li>Select <strong>Path</strong> in the top list and click <strong>Edit...</strong>.</li>
+        <li>Click <strong>New</strong>, paste the folder that contains the tool (for example <code>C:\Tools\AtomicParsley</code>), then click <strong>OK</strong> on both windows.</li>
+        <li>Close and reopen TVRenamer. It checks for tools when it starts.</li>
+    </ol>
+    <p>To check a tool is found, open a <em>new</em> Command Prompt and run <code>mkvpropedit --version</code> or <code>AtomicParsley --version</code>. If it prints a version, TVRenamer will find it too.</p>
 
     <div class="note">
         <strong>Note:</strong> If the required external tool is not installed for a format, those files are silently skipped (not an error).

@@ -50,6 +50,17 @@
     </ul>
     <p>The <strong>Rating country</strong> picks which country's age rating is written (default US).</p>
 
+    <h3>Installing the tagging tools</h3>
+    <p>Both tools are free. On Windows the quickest way is winget, from a Command Prompt or PowerShell window:</p>
+    <pre><code>winget install MoritzBunkus.MKVToolNix
+winget install wez.atomicparsley</code></pre>
+    <ul>
+        <li><strong>MKVToolNix</strong> (for MKV): or download the installer from <a href="https://mkvtoolnix.download/" target="_blank">mkvtoolnix.download</a> and keep the default folder, <code>C:\Program Files\MKVToolNix</code>. TVRenamer finds it there without any PATH change.</li>
+        <li><strong>AtomicParsley</strong> (for MP4): or download <code>AtomicParsleyWindows.zip</code> from <a href="https://github.com/wez/atomicparsley/releases" target="_blank">github.com/wez/atomicparsley/releases</a> and extract <code>AtomicParsley.exe</code> into <code>C:\Program Files\AtomicParsley\</code>, which TVRenamer also checks.</li>
+    </ul>
+    <p>If you put either tool in a different folder, add that folder to your PATH: press the Windows key, type <strong>environment variables</strong>, choose <strong>Edit environment variables for your account</strong>, select <strong>Path</strong>, click <strong>Edit...</strong>, then <strong>New</strong>, paste the folder and click <strong>OK</strong> twice.</p>
+    <p>TVRenamer checks for tools when it starts, so close and reopen it after installing. To confirm a tool is found, open a new Command Prompt and run <code>mkvpropedit --version</code> or <code>AtomicParsley --version</code>. See <a href="metadata-tagging.html">Metadata Tagging</a> for more.</p>
+
     <h2>Choosing a poster</h2>
     <p>By default the cover is TMDB's main poster. To use a different one, right-click a matched movie row and choose <strong>Choose Poster...</strong>. The current poster is shown first, then English posters, then posters without text, then other languages. Click one and press <strong>Use Poster</strong> (or double-click it). The choice is used when that row is tagged.</p>
 
