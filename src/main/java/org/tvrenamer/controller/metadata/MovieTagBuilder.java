@@ -1,8 +1,14 @@
 package org.tvrenamer.controller.metadata;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.Movie;
 
@@ -65,14 +71,63 @@ final class MovieTagBuilder {
     }
 
     /**
+     * Matroska cover-art attachment names (cover, small_cover, cover_land,
+     * small_cover_land) with any image extension, e.g. a cover.png left by
+     * another tool.
+     */
+    private static final Pattern COVER_NAME =
+        Pattern.compile("(?i)(small_)?cover(_land)?\\.[a-z0-9]+");
+
+    /**
+     * Names of the cover-art attachments listed in {@code mkvmerge -J}
+     * output, without duplicates.
+     *
+     * @return the names, or null when the output cannot be parsed (the caller
+     *         then falls back to deleting cover.jpg only)
+     */
+    static List<String> coverAttachmentNames(String identifyJson) {
+        if (identifyJson == null || identifyJson.isBlank()) {
+            return null;
+        }
+        try {
+            JsonObject root = JsonParser.parseString(identifyJson).getAsJsonObject();
+            Set<String> names = new LinkedHashSet<>();
+            JsonElement attachments = root.get("attachments");
+            if (attachments != null && attachments.isJsonArray()) {
+                for (JsonElement a : attachments.getAsJsonArray()) {
+                    JsonElement name = a.isJsonObject() ? a.getAsJsonObject().get("file_name") : null;
+                    if (name != null && name.isJsonPrimitive()
+                            && COVER_NAME.matcher(name.getAsString()).matches()) {
+                        names.add(name.getAsString());
+                    }
+                }
+            }
+            return new ArrayList<>(names);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Same as the six-argument form, deleting only an existing cover.jpg. */
+    static List<String> mkvpropeditCommand(String tool, Path video, Path tagsXml,
+                                           String segmentTitle, Path cover) {
+        return mkvpropeditCommand(tool, video, tagsXml, segmentTitle, cover, null);
+    }
+
+    /**
      * mkvpropedit command: replace global tags, set the segment title, and
-     * (when a cover is given) replace any existing cover.jpg attachment.
+     * (when a cover is given) delete the existing cover attachments and add
+     * the new cover.jpg.
      *
      * <p>Attachment options must precede {@code --add-attachment}. Deleting a
      * cover that does not exist is only a warning (exit code 1).
+     *
+     * @param oldCovers attachment names to delete; null when unknown, which
+     *                  deletes cover.jpg only
      */
     static List<String> mkvpropeditCommand(String tool, Path video, Path tagsXml,
-                                           String segmentTitle, Path cover) {
+                                           String segmentTitle, Path cover,
+                                           List<String> oldCovers) {
         List<String> cmd = new ArrayList<>();
         cmd.add(tool);
         cmd.add(video.toString());
@@ -83,8 +138,10 @@ final class MovieTagBuilder {
         cmd.add("--set");
         cmd.add("title=" + segmentTitle);
         if (cover != null) {
-            cmd.add("--delete-attachment");
-            cmd.add("name:" + MKV_COVER_NAME);
+            for (String old : oldCovers == null ? List.of(MKV_COVER_NAME) : oldCovers) {
+                cmd.add("--delete-attachment");
+                cmd.add("name:" + old);
+            }
             cmd.add("--attachment-name");
             cmd.add(MKV_COVER_NAME);
             cmd.add("--attachment-mime-type");

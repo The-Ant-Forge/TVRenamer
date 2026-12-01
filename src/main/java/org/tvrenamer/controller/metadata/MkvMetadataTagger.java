@@ -308,7 +308,7 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
 
     /**
      * Tag an MKV as a movie: replace global tags, set the segment title and,
-     * if enabled, replace the cover.jpg attachment with the poster.
+     * if enabled, replace any existing cover attachments with the poster.
      */
     boolean tagMovie(String mkvpropedit, Path videoFile, Movie movie) {
         if (movie == null) {
@@ -327,8 +327,9 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
                     coverNote = NO_COVER_NOTE;
                 }
             }
+            List<String> oldCovers = cover == null ? null : existingCoverNames(mkvpropedit, videoFile);
             List<String> cmd = MovieTagBuilder.mkvpropeditCommand(
-                mkvpropedit, videoFile, tagsFile, movie.displayName(), cover);
+                mkvpropedit, videoFile, tagsFile, movie.displayName(), cover, oldCovers);
             ProcessRunner.Result result = runOp.run(cmd, MOVIE_TIMEOUT_SECONDS);
             // MKVToolNix: 0 = ok, 1 = warnings (e.g. no old cover to delete), 2 = error.
             boolean ok = result.exitCode() == 0 || result.exitCode() == 1;
@@ -344,6 +345,41 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
             deleteQuietly(tagsFile);
             deleteQuietly(cover);
         }
+    }
+
+    /**
+     * Names of the cover-art attachments already in the file (cover.png from
+     * another tool, an old cover.jpg, ...), so they can all be replaced.
+     * Uses the mkvmerge that ships beside mkvpropedit.
+     *
+     * @return the names, or null when they could not be listed
+     */
+    private List<String> existingCoverNames(String mkvpropedit, Path videoFile) {
+        List<String> cmd = List.of(mkvmergeBeside(mkvpropedit), "-J", videoFile.toString());
+        try {
+            ProcessRunner.Result result = runOp.run(cmd, PROCESS_TIMEOUT_SECONDS);
+            if (result == null || !result.success()) {
+                return null;
+            }
+            return MovieTagBuilder.coverAttachmentNames(result.output());
+        } catch (RuntimeException e) {
+            logger.log(Level.FINE, "Could not list attachments of " + videoFile, e);
+            return null;
+        }
+    }
+
+    /** mkvmerge in the same folder as mkvpropedit, else plain "mkvmerge" (PATH). */
+    static String mkvmergeBeside(String mkvpropedit) {
+        Path parent = Path.of(mkvpropedit).getParent();
+        if (parent != null) {
+            String exe = mkvpropedit.toLowerCase(Locale.ROOT).endsWith(".exe")
+                ? "mkvmerge.exe" : "mkvmerge";
+            Path sibling = parent.resolve(exe);
+            if (Files.isRegularFile(sibling)) {
+                return sibling.toString();
+            }
+        }
+        return "mkvmerge";
     }
 
     private static void deleteQuietly(Path p) {

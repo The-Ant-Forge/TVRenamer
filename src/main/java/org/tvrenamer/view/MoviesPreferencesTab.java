@@ -118,7 +118,7 @@ final class MoviesPreferencesTab {
             "Movies are tagged when \"Tag video files with metadata\" is on (General tab).");
         Composite tagging = grid(root, 2);
         coverArtCheckbox = new Button(tagging, SWT.CHECK);
-        coverArtCheckbox.setText("Embed poster as cover art");
+        coverArtCheckbox.setText("Embed poster as cover art (overwrites previous)");
         coverArtCheckbox.setSelection(prefs.isMovieCoverArt());
         coverArtCheckbox.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false, 2, 1));
         label(tagging, "Rating country:");
