@@ -1,0 +1,44 @@
+package org.tvrenamer.model;
+
+import org.tvrenamer.controller.util.StringUtils;
+
+/**
+ * Builds a movie's new file basename from the user's movie mask.
+ *
+ * <p>Tokens: {@code %T} title, {@code %Y} year, {@code %r} resolution.
+ * When the year or resolution is unknown, its token is removed along with
+ * any brackets left empty around it ("Title ()" becomes "Title").
+ */
+public final class MovieReplacementFormatter {
+
+    public static final String TITLE_TOKEN = "%T";
+    public static final String YEAR_TOKEN = "%Y";
+    public static final String RESOLUTION_TOKEN = "%r";
+
+    private MovieReplacementFormatter() {}
+
+    /**
+     * @param mask the movie rename mask, e.g. "%T (%Y)"
+     * @param movie the matched movie
+     * @param resolution filename resolution such as "1080p", or ""
+     * @return a filename-safe basename (no extension)
+     */
+    public static String format(String mask, Movie movie, String resolution) {
+        String year = (movie.year() == null) ? "" : String.valueOf(movie.year());
+        String res = (resolution == null) ? "" : resolution;
+        String s = mask
+            .replace(TITLE_TOKEN, movie.title())
+            .replace(YEAR_TOKEN, year)
+            .replace(RESOLUTION_TOKEN, res);
+        // Tidy up after empty tokens: "()" / "[]" / "{}" and doubled spaces.
+        s = s.replaceAll("\\(\\s*\\)|\\[\\s*]|\\{\\s*}", "")
+             .replaceAll("\\s{2,}", " ")
+             .trim();
+        if (s.isEmpty()) {
+            s = movie.title();
+        }
+        // Titles may contain ':' '?' '/' etc. (replaced), and the whole name is
+        // a single path component (hardened against "..", reserved names).
+        return StringUtils.sanitisePathComponent(StringUtils.sanitiseTitle(s));
+    }
+}

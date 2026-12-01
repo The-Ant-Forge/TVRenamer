@@ -250,6 +250,7 @@ class PreferencesDialog extends Dialog {
     private Combo themeModeCombo;
     private Button preferDvdOrderCheckbox;
     private ThemePalette themePalette;
+    private MoviesPreferencesTab moviesTab;
 
     // TV data provider selection (v1 vs. v4) + v4 API key validation.
     private Combo providerCombo;
@@ -333,6 +334,8 @@ class PreferencesDialog extends Dialog {
 
         createGeneralTab();
         createRenameTab();
+        moviesTab = new MoviesPreferencesTab(preferencesShell, themePalette);
+        moviesTab.create(tabFolder, prefs);
         createOverridesTab();
 
         // Best-effort: re-apply after tab creation so children created inside tab composites
@@ -2486,6 +2489,10 @@ class PreferencesDialog extends Dialog {
 
         TitleLanguage titleLang = TitleLanguage.fromString(titleLanguageCombo.getText());
         prefs.setTitleLanguage(titleLang == null ? TitleLanguage.ENGLISH : titleLang);
+
+        if (moviesTab != null) {
+            moviesTab.save(prefs);
+        }
 
         // Show name overrides (exact match, case-insensitive)
         // Note: column 0 is the status icon column; values are in columns 1 and 2.

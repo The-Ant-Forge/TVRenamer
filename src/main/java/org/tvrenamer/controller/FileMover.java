@@ -32,6 +32,11 @@ public class FileMover implements Callable<Boolean> {
     private final FileEpisode episode;
     private org.tvrenamer.model.WorkPlan workPlan = null;
     private boolean tagWasAttempted = false;
+
+    static final String TAG_NOTE_DISABLED =
+        "Not tagged: tagging is off (Preferences > General)";
+    static final String TAG_NOTE_FAILED =
+        "Tagging failed (run with debug logging for details)";
     /**
      * Set when the source-side subtitle merge has consumed this file (deleting
      * its source .srt because delete-after-merge is enabled).  When true, this
@@ -255,7 +260,11 @@ public class FileMover implements Callable<Boolean> {
 
         // Best-effort cleanup of newly created empty folders, if the destination file is not present.
         if (dest != null && Files.notExists(dest)) {
-            Path outDir = userPrefs.getDestinationDirectory();
+            // Movies go flat into their own folder (which may not be under the TV
+            // destination), so the cleanup must stop at the movie folder itself.
+            Path outDir = episode.isMovie()
+                ? userPrefs.getMovieDestinationDirectory()
+                : userPrefs.getDestinationDirectory();
             if (outDir != null) {
                 Path parent = dest.getParent();
                 while (
@@ -406,7 +415,15 @@ public class FileMover implements Callable<Boolean> {
      * @param videoFile the file to tag
      */
     private void tagFileIfEnabled(final Path videoFile) {
+        episode.setTagNote(null);
+        Path videoName = videoFile.getFileName();
+        String extension = (videoName == null) ? "" : StringUtils.getExtension(videoName.toString());
         if (!userPrefs.isTagVideoMetadata()) {
+            // Movies are usually tagged on purpose, so say why one was not.
+            // TV rows stay quiet: many users leave episode tagging off.
+            if (episode.isMovie() && new MetadataTaggingController().supportsExtension(extension)) {
+                episode.setTagNote(TAG_NOTE_DISABLED);
+            }
             return;
         }
         tagWasAttempted = true;
@@ -415,6 +432,12 @@ public class FileMover implements Callable<Boolean> {
             MetadataTaggingController.TaggingResult result = taggingController.tagIfEnabled(videoFile, episode);
             if (!result.isOk()) {
                 logger.warning("Failed to tag metadata for: " + videoFile);
+            }
+            if (result == MetadataTaggingController.TaggingResult.NO_TOOL) {
+                episode.setTagNote("Not tagged: "
+                    + MetadataTaggingController.missingToolDescription(extension));
+            } else if (result == MetadataTaggingController.TaggingResult.FAILED) {
+                episode.setTagNote(TAG_NOTE_FAILED);
             }
             // Only tick when a predicted tag unit was consumed.  UNSUPPORTED
             // (e.g. .srt files) and DISABLED produce no tag work and were
@@ -430,6 +453,7 @@ public class FileMover implements Callable<Boolean> {
             }
         } catch (Exception e) {
             logger.log(Level.WARNING, "Exception during metadata tagging for: " + videoFile, e);
+            episode.setTagNote(TAG_NOTE_FAILED);
             // Tag op finished even if it failed — tick so the bar can still reach 100%.
             tick();
         }

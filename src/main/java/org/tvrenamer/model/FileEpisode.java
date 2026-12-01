@@ -129,6 +129,24 @@ public class FileEpisode {
 
     private String filenameResolution = "";
 
+    // Movie classification. Movie rows carry a filename-derived title and
+    // optional year instead of a show name and episode placement.
+    private MediaKind mediaKind = MediaKind.EPISODE;
+    private String movieTitle = "";
+    private Integer movieYear = null;
+    // User override from the row menu; null means "classify automatically".
+    private MediaKind forcedKind = null;
+    // The matched movie (full details), or null until lookup/choice completes.
+    private Movie movie = null;
+    // Search results awaiting a user choice; empty when not ambiguous.
+    private List<MovieCandidate> movieCandidates = List.of();
+
+    // Short user-facing note about the last tagging attempt when it did not
+    // fully succeed ("Not tagged: ...", "Tagged without cover art ..."); null
+    // when tagging succeeded or was not relevant. Written by the move worker,
+    // read on the UI thread.
+    private volatile String tagNote = null;
+
     // These integers are meant to represent the indices into the Show's catalog
     // that "we"
     // (the combination of the program and the user) think is right. In many cases,
@@ -508,6 +526,144 @@ public class FileEpisode {
         return (parseStatus == ParseStatus.PARSED);
     }
 
+    public MediaKind getMediaKind() {
+        return mediaKind;
+    }
+
+    public boolean isMovie() {
+        return mediaKind == MediaKind.MOVIE;
+    }
+
+    /** @return the filename-derived movie title, or "" for episodes */
+    public String getMovieTitle() {
+        return movieTitle;
+    }
+
+    /** @return the filename-derived release year, or null if none */
+    public Integer getMovieYear() {
+        return movieYear;
+    }
+
+    /**
+     * Mark this file as a parsed movie candidate.
+     *
+     * @param title the filename-derived title (non-blank)
+     * @param year the filename-derived year, or null
+     * @param resolution the filename resolution token, or ""
+     */
+    public void setMovieParsed(String title, Integer year, String resolution) {
+        mediaKind = MediaKind.MOVIE;
+        movieTitle = (title == null) ? "" : title;
+        movieYear = year;
+        setFilenameResolution(resolution);
+        parseStatus = ParseStatus.PARSED;
+        parseFailureReason = null;
+        replacementText = "Looking up movie: " + movieTitle +
+            (year == null ? "" : " (" + year + ")");
+    }
+
+    /** @return a note about the last tagging attempt, or null if nothing to report */
+    public String getTagNote() {
+        return tagNote;
+    }
+
+    /** @param note a short note about the last tagging attempt, or null to clear */
+    public void setTagNote(String note) {
+        tagNote = note;
+    }
+
+    /** @return the user's kind override, or null for automatic classification */
+    public MediaKind getForcedKind() {
+        return forcedKind;
+    }
+
+    /**
+     * Clear everything learned from parsing and lookup, record a kind
+     * override, and re-parse the filename. Used by the row menu's
+     * "Treat as Movie" / "Treat as TV Episode".
+     *
+     * @param kind the kind to force, or null for automatic
+     */
+    public synchronized void reparseAs(MediaKind kind) {
+        forcedKind = kind;
+        mediaKind = MediaKind.EPISODE;
+        movieTitle = "";
+        movieYear = null;
+        movie = null;
+        movieCandidates = List.of();
+        actualShow = null;
+        actualEpisodes = null;
+        chosenEpisode = 0;
+        placement = null;
+        multiEpisodeStart = null;
+        multiEpisodeEnd = null;
+        filenameShow = "";
+        extractedFilenameShow = null;
+        filenameResolution = "";
+        pinnedSeriesIdAtMatch = null;
+        parseStatus = ParseStatus.UNPARSED;
+        seriesStatus = SeriesStatus.NOT_STARTED;
+        parseFailureReason = null;
+        replacementOptions = null;
+        baseForRename = null;
+        replacementText = ADDED_PLACEHOLDER_FILENAME;
+        FilenameParser.parseFilename(this);
+    }
+
+    /** @return the matched movie, or null if not matched yet */
+    public synchronized Movie getMovie() {
+        return movie;
+    }
+
+    /**
+     * Record the matched movie and compute the proposed destination.
+     *
+     * @param m full movie details
+     */
+    public synchronized void setMovie(Movie m) {
+        if (!isMovie()) {
+            // Stale movie lookup for a row since reclassified as TV.
+            return;
+        }
+        movie = m;
+        movieCandidates = List.of();
+        if (m != null) {
+            buildReplacementTextOptions();
+        }
+    }
+
+    /** @return candidates awaiting the user's choice (possibly empty) */
+    public synchronized List<MovieCandidate> getMovieCandidates() {
+        return movieCandidates;
+    }
+
+    /**
+     * Record that the search was ambiguous and the user must choose.
+     *
+     * @param candidates ranked candidates
+     */
+    public synchronized void setMovieCandidates(List<MovieCandidate> candidates) {
+        if (!isMovie()) {
+            return;
+        }
+        movieCandidates = List.copyOf(candidates);
+        replacementText = "Select Movie...";
+    }
+
+    /**
+     * Record a failed movie lookup.
+     *
+     * @param message user-facing reason
+     */
+    public synchronized void setMovieLookupFailed(String message) {
+        if (!isMovie()) {
+            return;
+        }
+        movie = null;
+        seriesStatus = SeriesStatus.UNFOUND;
+        replacementText = message;
+    }
+
     /**
      * Returns the number of options found for this FileEpisode.
      * <p>
@@ -804,6 +960,10 @@ public class FileEpisode {
      *             could be created/found
      */
     public synchronized void setEpisodeShow(Show show) {
+        if (isMovie()) {
+            // Stale show lookup for a row since reclassified as a movie.
+            return;
+        }
         actualShow = show;
         if (actualShow == null) {
             seriesStatus = SeriesStatus.UNFOUND;
@@ -828,6 +988,9 @@ public class FileEpisode {
      *                   the FailedShow object that represents the failure
      */
     public synchronized void setFailedShow(FailedShow failedShow) {
+        if (isMovie()) {
+            return;
+        }
         actualShow = null;
         seriesStatus = SeriesStatus.UNFOUND;
         if (failedShow.isTimeout()) {
@@ -842,6 +1005,9 @@ public class FileEpisode {
      * @return the number of episode options to offer the user
      */
     public synchronized int listingsComplete() {
+        if (isMovie()) {
+            return optionCount();
+        }
         chosenEpisode = 0;
         if (actualShow == null) {
             logger.warning("error: should not get listings, do not have show!");
@@ -891,6 +1057,9 @@ public class FileEpisode {
      *            (could be null)
      */
     public synchronized void listingsFailed(Exception err) {
+        if (isMovie()) {
+            return;
+        }
         seriesStatus = SeriesStatus.NO_LISTINGS;
         if (actualShow == null) {
             logger.warning(
@@ -918,6 +1087,11 @@ public class FileEpisode {
      *         we've gathered, and the user's preferences
      */
     public synchronized Path getMoveToPath() {
+        if (isMovie()) {
+            // Movies go flat into the movie folder: no show or season subfolder.
+            Path movieDir = userPrefs.getMovieDestinationDirectory();
+            return (movieDir == null) ? pathObj.toAbsolutePath().getParent() : movieDir;
+        }
         Path destPath = userPrefs.getDestinationDirectory();
         if (destPath == null) {
             return pathObj.toAbsolutePath().getParent();
@@ -1013,6 +1187,14 @@ public class FileEpisode {
     String getRenamedBasename(final int n) {
         if (!userPrefs.isRenameSelected()) {
             return null;
+        }
+
+        if (isMovie()) {
+            // Called from setPath() after a move: recompute from the movie mask.
+            return (movie == null)
+                ? originalBasename
+                : MovieReplacementFormatter.format(
+                    userPrefs.getMovieReplacementMask(), movie, filenameResolution);
         }
 
         if (actualShow == null) {
@@ -1280,6 +1462,10 @@ public class FileEpisode {
     private synchronized void buildReplacementTextOptions() {
         seriesStatus = SeriesStatus.GOT_LISTINGS;
         replacementOptions = new LinkedList<>();
+        if (isMovie()) {
+            buildMovieReplacementText();
+            return;
+        }
         if (userPrefs.isRenameSelected()) {
             for (int i = 0; i < actualEpisodes.size(); i++) {
                 String newBasename = getRenamedBasename(i);
@@ -1306,6 +1492,23 @@ public class FileEpisode {
             replacementOptions.add(fileNameString);
         }
         replacementText = replacementOptions.get(chosenEpisode);
+    }
+
+    /**
+     * Movie version of {@link #buildReplacementTextOptions()}: a single
+     * option built from the movie mask, in the flat movie folder.
+     */
+    private void buildMovieReplacementText() {
+        chosenEpisode = 0;
+        String name = fileNameString;
+        if (userPrefs.isRenameSelected() && movie != null) {
+            baseForRename = MovieReplacementFormatter.format(
+                userPrefs.getMovieReplacementMask(), movie, filenameResolution);
+            name = baseForRename + filenameSuffix;
+        }
+        replacementOptions.add(
+            userPrefs.isMoveSelected() ? getMoveToFile(name) : name);
+        replacementText = replacementOptions.get(0);
     }
 
     /**
