@@ -13,20 +13,22 @@
 
     <p>Open preferences via the <strong>Preferences</strong> menu or <kbd>Ctrl+P</kbd>.</p>
 
-    <h2>File Handling</h2>
+    <p>Settings are grouped by task. Where a task applies to both, each tab has a
+    <strong>TV Episodes</strong> section and a <strong>Movies</strong> section.</p>
 
-    <h3>Destination Directory</h3>
-    <p>Where renamed files are moved to. Leave empty to rename files in place.</p>
-    <ul>
-        <li>Can be a local path or network share (UNC path like <code>\\NAS\media</code>)</li>
-        <li>Subdirectories are created automatically based on your rename format</li>
-    </ul>
+    <h2>General tab</h2>
 
-    <h3>Move Enabled</h3>
-    <p>Whether to move files to the destination directory. If unchecked, files are renamed in their current location.</p>
+    <h3>Recursively Add Shows in Subdirectories</h3>
+    <p>When adding a folder (by drag and drop, <strong>Add Folder</strong>, or the preload folder),
+    scan it and all its subfolders. On by default. With it off, folders are not added at all;
+    only individually chosen files are.</p>
 
-    <h3>Rename Enabled</h3>
-    <p>Whether to rename files. You can move files without renaming them by unchecking this.</p>
+    <h3>Ignore Files Containing</h3>
+    <p>Comma-separated list of keywords. Files whose path or name contains any of these words will be
+    skipped entirely and not renamed. Matching is case-insensitive.</p>
+    <p>Example: <code>sample,proof,extras</code> would skip files like "show.s01e01.sample.mkv" or
+    "show.s01e01.extras.mkv".</p>
+    <p>The default value is <code>sample</code>, which filters out sample/preview files.</p>
 
     <h3>Always Overwrite</h3>
     <p>When a file with the same name exists at the destination:</p>
@@ -34,27 +36,6 @@
         <li><strong>Unchecked</strong> - Create versioned copies: <code>file (1).mkv</code>, <code>file (2).mkv</code></li>
         <li><strong>Checked</strong> - Overwrite existing files</li>
     </ul>
-
-    <h3>Recursively Add Shows in Subdirectories</h3>
-    <p>When adding a folder (by drag and drop, <strong>Add Folder</strong>, or the preload folder),
-    scan it and all its subfolders. On by default. With it off, folders are not added at all;
-    only individually chosen files are.</p>
-
-    <h3>Remove Emptied Directories</h3>
-    <p>After moving files out of a folder, delete the folder if it is left empty.
-    Only the folder the file was in is removed; its parent folders (such as your
-    download folder) are always kept, even if they end up empty.</p>
-
-    <h3>Set File Modification Time to Now</h3>
-    <p>After moving or renaming, set the file's "last modified" timestamp to the
-    current time. When unchecked (the default), TVRenamer preserves the file's
-    original modification time, which is useful for sorting by date in file
-    managers and media servers.</p>
-
-    <h3>Delete Row After Move</h3>
-    <p>Automatically remove a file's row from the table once it has been
-    successfully processed. When unchecked, completed rows remain (with a green
-    check icon) until you press <em>Clear Completed</em>.</p>
 
     <h3>Cleanup Duplicates</h3>
     <p>After moving a video file, optionally scan for other video files that represent the same episode:</p>
@@ -67,32 +48,77 @@
             does not trigger the duplicate scan</li>
     </ul>
 
-    <h2>Rename Format</h2>
+    <h3>Delete Row After Move</h3>
+    <p>Automatically remove a file's row from the table once it has been
+    successfully processed. When unchecked, completed rows remain (with a green
+    check icon) until you press <em>Clear Completed</em>.</p>
 
-    <h3>Rename Format String</h3>
-    <p>Template for renamed filenames. See <a href="renaming.html">Renaming Files</a> for available tokens.</p>
+    <h3>Set File Modification Time to Now</h3>
+    <p>After moving or renaming, set the file's "last modified" timestamp to the
+    current time. When unchecked (the default), TVRenamer preserves the file's
+    original modification time, which is useful for sorting by date in file
+    managers and media servers.</p>
+
+    <h3>Theme</h3>
+    <ul>
+        <li><strong>Light</strong> - Light background, dark text</li>
+        <li><strong>Dark</strong> - Dark background, light text</li>
+        <li><strong>Auto</strong> - Follow system setting</li>
+    </ul>
+
+    <div class="note">
+        <strong>Note:</strong> Theme changes require restarting TVRenamer to take effect.
+    </div>
+
+    <h3>Check for Updates</h3>
+    <p>On startup, check whether a newer TVRenamer release is available and show
+    a notification link if so. No update is ever installed automatically.</p>
+
+    <h2>Renaming tab</h2>
+
+    <h3>Enable Renaming</h3>
+    <p>Whether to rename files, both TV episodes and movies. Turn it off to move files
+    without renaming them. With renaming and moving both off, the main window's button
+    becomes <strong>Dry Run</strong>.</p>
+
+    <h3>TV Rename Format</h3>
+    <p>Template for renamed episode files. Click a token to insert it at the cursor, or drag
+    it into the field. The <strong>Preview</strong> line shows the result for a sample episode.
+    See <a href="renaming.html">Renaming Files</a> for what each token means.</p>
     <p>Default: <code>%S S%0sE%0e %t</code></p>
+
+    <h3>Movie Rename Format</h3>
+    <p>Template for renamed movie files, with the same click-or-drag tokens and preview:
+    <code>%T</code> title, <code>%Y</code> year, <code>%D</code> director and
+    <code>%r</code> resolution. Default: <code>%T (%Y)</code>.
+    See <a href="movies.html">Movies</a> for details and the <strong>Support Plex editions</strong> option.</p>
+
+    <h2>Moving tab</h2>
+
+    <h3>Enable Moving</h3>
+    <p>Whether to move files to the folders below. If unchecked, files are renamed where they are.</p>
+
+    <h3>TV Directory</h3>
+    <p>Where episode files are moved to, in a folder per show (and per season, see below).</p>
+    <ul>
+        <li>Can be a local path or network share (UNC path like <code>\\NAS\media</code>)</li>
+        <li>Subdirectories are created automatically</li>
+    </ul>
 
     <h3>Season Prefix</h3>
     <p>Text used for the per-season subdirectory name (e.g. <code>Season </code>
     produces <code>Season 1</code>, <code>Season 2</code>, &hellip;). Leave empty
     to put all episodes directly in the show's directory.</p>
 
-    <h3>Drag and Drop Tokens</h3>
-    <p>Drag tokens from the list into the format field to insert them.</p>
+    <h3>Movie Directory</h3>
+    <p>Where movie files are moved to, flat with no subfolders. Leave blank to use the TV directory.</p>
 
-    <h2>Episode Ordering</h2>
+    <h3>Remove Emptied Directories</h3>
+    <p>After moving files out of a folder, delete the folder if it is left empty.
+    Only the folder the file was in is removed; its parent folders (such as your
+    download folder) are always kept, even if they end up empty.</p>
 
-    <h3>Prefer DVD Episode Order If Present</h3>
-    <ul>
-        <li><strong>Unchecked</strong> (default) - Aired order: original broadcast order, recommended for most uses</li>
-        <li><strong>Checked</strong> - DVD/BluRay release order where the provider has one (some shows reorder episodes); aired order otherwise</li>
-    </ul>
-    <p>Only used when <strong>TheTVDB (v4)</strong> is selected; the setting is disabled for
-    <strong>TVMaze</strong>, which TVRenamer always reads in aired order. Changing it refreshes
-    shows already in the table, so their rows are re-matched in the new order.</p>
-
-    <h2>Data Provider</h2>
+    <h2>Data Sources tab</h2>
 
     <h3>TV Data Provider</h3>
     <p>Which metadata source TVRenamer uses to search for shows and download episode listings:</p>
@@ -126,20 +152,27 @@
     again in the new language and their rows re-matched, so existing rows pick up the new titles
     too, not just files added afterwards.</p>
 
+    <h3>Prefer DVD Episode Order If Present</h3>
+    <ul>
+        <li><strong>Unchecked</strong> (default) - Aired order: original broadcast order, recommended for most uses</li>
+        <li><strong>Checked</strong> - DVD/BluRay release order where the provider has one (some shows reorder episodes); aired order otherwise</li>
+    </ul>
+    <p>Only used when <strong>TheTVDB (v4)</strong> is selected; the setting is disabled for
+    <strong>TVMaze</strong>, which TVRenamer always reads in aired order. Changing it refreshes
+    shows already in the table, so their rows are re-matched in the new order.</p>
+
     <div class="tip">
         <strong>Tip:</strong> If a show you know exists consistently returns "No info", try
         switching providers &mdash; see <a href="troubleshooting.html">Troubleshooting</a>.
     </div>
 
-    <h2>Preload Folder</h2>
 
-    <h3>Enable Preload</h3>
-    <p>Automatically scan a folder for video files when TVRenamer starts.</p>
+    <h3>Movies</h3>
+    <p><strong>Treat .mkv/.mp4 files with no episode number as movies</strong> turns movie
+    detection on or off. The <strong>TMDB key</strong> is needed to look movies up; the
+    <strong>OMDb key</strong> is optional. See <a href="movies.html">Movies</a> for setup.</p>
 
-    <h3>Preload Folder Path</h3>
-    <p>The folder to scan. Useful for your download directory.</p>
-
-    <h2>Metadata Tagging</h2>
+    <h2>Tagging tab</h2>
 
     <h3>Tag Video Files</h3>
     <p>Embed TV metadata directly into video files after renaming:</p>
@@ -166,7 +199,9 @@
 
     <p>See <a href="metadata-tagging.html">Metadata Tagging</a> for more details.</p>
 
-    <h2>Subtitles</h2>
+    <h3>Movies</h3>
+    <p><strong>Embed poster as cover art</strong> and <strong>Rating country</strong> apply
+    to movies, and only while tagging is on. See <a href="movies.html#tagging">Movies</a>.</p>
 
     <h3>Merge Sibling Subtitle Files</h3>
     <p>Automatically embed subtitle files (<code>.srt</code>, <code>.ass</code>,
@@ -190,13 +225,7 @@
     <p>See <a href="subtitle-merge.html">Subtitle Merging</a> for full details,
     including how subtitles are paired with episodes and per-file progress.</p>
 
-    <h2>Updates</h2>
-
-    <h3>Check for Updates</h3>
-    <p>On startup, check whether a newer TVRenamer release is available and show
-    a notification link if so. No update is ever installed automatically.</p>
-
-    <h2>Show Matching</h2>
+    <h2>Matching tab</h2>
 
     <h3>Show Overrides</h3>
     <p>Map extracted show names to different search terms. Useful when:</p>
@@ -214,25 +243,13 @@
     <p>When multiple shows match a query, TVRenamer prompts you to choose. Your selection is remembered for future lookups.
     You can also choose a show at any time by right-clicking a row and picking <em>Choose Show...</em>.</p>
 
-    <h2>Appearance</h2>
+    <h2>Preload Folder</h2>
 
-    <h3>Theme</h3>
-    <ul>
-        <li><strong>Light</strong> - Light background, dark text</li>
-        <li><strong>Dark</strong> - Dark background, light text</li>
-        <li><strong>Auto</strong> - Follow system setting</li>
-    </ul>
+    <h3>Enable Preload</h3>
+    <p>Automatically scan a folder for video files when TVRenamer starts.</p>
 
-    <div class="note">
-        <strong>Note:</strong> Theme changes require restarting TVRenamer to take effect.
-    </div>
-
-    <h2>Ignore Keywords</h2>
-    <p>Comma-separated list of keywords. Files whose path or name contains any of these words will be
-    skipped entirely and not renamed. Matching is case-insensitive.</p>
-    <p>Example: <code>sample,proof,extras</code> would skip files like "show.s01e01.sample.mkv" or
-    "show.s01e01.extras.mkv".</p>
-    <p>The default value is <code>sample</code>, which filters out sample/preview files.</p>
+    <h3>Preload Folder Path</h3>
+    <p>The folder to scan. Useful for your download directory.</p>
 
     <hr>
     <p><a href="index.html">&larr; Back to Help Index</a></p>

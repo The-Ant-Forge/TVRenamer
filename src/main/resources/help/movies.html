@@ -16,9 +16,9 @@
     <h2>Setting up</h2>
     <ol>
         <li>Get a free API key from <a href="https://www.themoviedb.org/" target="_blank">TMDB</a> (account settings &rarr; API). Either the v3 API key or the v4 read access token works.</li>
-        <li>Open <strong>Preferences &rarr; Movies</strong>, paste the key into <strong>TMDB key</strong> and click <strong>Validate</strong>.</li>
+        <li>Open <strong>Preferences &rarr; Data Sources</strong>, paste the key into <strong>TMDB key</strong> and click <strong>Validate</strong>.</li>
         <li>Optionally add an <a href="https://www.omdbapi.com/" target="_blank">OMDb</a> key. It is only used to fill in the US age rating when TMDB has none.</li>
-        <li>Choose a <strong>Movie folder</strong> (leave blank to use the TV destination) and a <strong>File name format</strong>.</li>
+        <li>Choose a <strong>Movie Directory</strong> on the <strong>Moving</strong> tab (leave blank to use the TV directory) and a movie <strong>Rename Format</strong> on the <strong>Renaming</strong> tab.</li>
     </ol>
 
     <h2>How files are classified</h2>
@@ -27,31 +27,32 @@
         <li>has a release year with nothing episode-like after it, e.g. <code>Solar.Drift.2019.1080p.mkv</code>, or</li>
         <li>matches no TV pattern at all, e.g. <code>Solar Drift.mkv</code>.</li>
     </ul>
-    <p>Right-click a row and use <strong>Treat as Movie</strong> or <strong>Treat as TV Episode</strong> to correct a wrong guess. Turn movie detection off entirely with the checkbox at the top of the Movies tab.</p>
+    <p>Right-click a row and use <strong>Treat as Movie</strong> or <strong>Treat as TV Episode</strong> to correct a wrong guess. Turn movie detection off entirely with the checkbox in the Movies section of the Data Sources tab.</p>
 
     <h2>Matching</h2>
     <p>The title and year from the filename are searched on TMDB. If one result clearly matches (same title, year within one), it is used automatically. Otherwise the row shows <strong>Select Movie...</strong>; click it to pick from the results, or search for a different title. Your choice also applies to other pending rows with the same title and year, and is remembered until TVRenamer closes. Right-click &rarr; <strong>Choose Movie...</strong> re-opens the chooser for a matched row.</p>
 
-    <h2>File name format</h2>
+    <h2>Rename format</h2>
     <table>
         <tr><th>Token</th><th>Meaning</th><th>Example</th></tr>
         <tr><td><code>%T</code></td><td>Movie title</td><td>Solar Drift</td></tr>
         <tr><td><code>%Y</code></td><td>Release year</td><td>2019</td></tr>
+        <tr><td><code>%D</code></td><td>Director (the first one listed)</td><td>Ada Marsh</td></tr>
         <tr><td><code>%r</code></td><td>Resolution from the filename</td><td>1080p</td></tr>
     </table>
-    <p>The default <code>%T (%Y)</code> gives <code>Solar Drift (2019).mkv</code>. Movies are moved flat into the movie folder, with no subfolders. Empty brackets left by a missing year or resolution are removed.</p>
+    <p>The default <code>%T (%Y)</code> gives <code>Solar Drift (2019).mkv</code>. Movies are moved flat into the movie folder, with no subfolders. Empty brackets and dangling <code> - </code> separators left by a missing year, director or resolution are removed, so <code>%D - %T (%Y)</code> gives <code>Solar Drift (2019).mkv</code> when no director is known.</p>
 
     <h2>Editions (Plex)</h2>
     <p>Plex can show several versions of one film when each file name carries an edition tag, for example <code>Solar Drift (2019) {edition-Director's Cut}.mkv</code>.</p>
     <ul>
         <li><strong>Existing tags are always kept.</strong> A file already named <code>... {edition-Black &amp; Chrome}.mkv</code> keeps that tag when renamed, whatever the setting below. Common mistakes are repaired: <code>{editon-...}</code>, <code>{edtion-...}</code>, <code>[edition-...}</code>, <code>{edition-...)</code> and a lone <code>Remastered}</code> are all rewritten as <code>{edition-...}</code>.</li>
-        <li><strong>Support Plex editions</strong> (Movies tab) adds a tag when the original name contains an edition keyword after the year: Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX, Special Edition, Colorized or Remastered. Spellings are normalised, so <code>Directors.Cut</code> becomes <code>Director's Cut</code>, <code>Remaster</code> becomes <code>Remastered</code> and <code>Colourised</code> becomes <code>Colorized</code>.</li>
+        <li><strong>Support Plex editions</strong> (Renaming tab) adds a tag when the original name contains an edition keyword after the year: Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX, Special Edition, Colorized or Remastered. Spellings are normalised, so <code>Directors.Cut</code> becomes <code>Director's Cut</code>, <code>Remaster</code> becomes <code>Remastered</code> and <code>Colourised</code> becomes <code>Colorized</code>.</li>
         <li>Several keywords are combined in a fixed order with Remastered last, e.g. <code>{edition-Unrated, Extended, Remastered}</code>.</li>
         <li>Keywords before the year are treated as part of the title, so a film whose title ends in "Uncut" is not given an edition. When there is no year, edition words at the end of the name are left out of the TMDB search.</li>
     </ul>
 
-    <h2>Tagging</h2>
-    <p>When <strong>Tag video files with metadata</strong> is on (General tab), movies are tagged with title, cast, director, producer, studio, genre, release date, tagline, synopsis, age rating and IMDb id, plus the poster as cover art (turn off with <strong>Embed poster as cover art (overwrites previous)</strong>). Existing tags and cover art are replaced: in MKV files any existing cover attachment (such as cover.png or cover.jpg) is removed before the poster is added, and in MP4 files all existing artwork is removed. If the poster cannot be downloaded, the existing cover is left in place.</p>
+    <h2 id="tagging">Tagging</h2>
+    <p>When <strong>Tag video files with metadata</strong> is on (Tagging tab), movies are tagged with title, cast, director, producer, studio, genre, release date, tagline, synopsis, age rating and IMDb id, plus the poster as cover art (turn off with <strong>Embed poster as cover art (overwrites previous)</strong>). Existing tags and cover art are replaced: in MKV files any existing cover attachment (such as cover.png or cover.jpg) is removed before the poster is added, and in MP4 files all existing artwork is removed. If the poster cannot be downloaded, the existing cover is left in place.</p>
     <p>If a file is renamed or moved but not fully tagged, its row keeps a note in front of the new name, for example <em>Not tagged: tagging is off</em>, <em>Not tagged: mkvpropedit (MKVToolNix) not found</em>, <em>Tagging failed</em> or <em>Tagged without cover art</em>. Rows with a note are not cleared automatically, so you can see them.</p>
     <ul>
         <li><strong>MKV</strong> needs mkvpropedit (MKVToolNix). The poster is stored as a <code>cover.jpg</code> attachment.</li>

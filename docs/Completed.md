@@ -1482,6 +1482,29 @@ Completes the code improvement opportunities document (all 24 items done).
   - Dry run over a 6,000-file library: all 506 existing tags read, 7 malformed tags
     repaired, 3 files gained an edition from keywords, no false positives.
 
+### 79) Preferences grouped by task; movie rename format beside the TV one
+- **Why:** The tabs mixed two groupings: Movies and Matching by content type,
+  Renaming by task, and General held app-wide settings next to TV-only ones. Movie
+  users read past TV settings, and the TV and movie data sources lived on different
+  tabs. Users wanted the TV and movie rename formats side by side.
+- **Where:** `PreferencesDialog` (one `create*Tab` per tab, `initializeControls`),
+  `MoviePreferenceSections` (was `MoviesPreferencesTab`), new `TokenPills`,
+  `MovieReplacementFormatter` (`%D`), `Constants`, help pages. Design and plan in
+  `docs/superpowers/specs|plans/2026-12-03-preferences-reorg*`.
+- **What we did:**
+  - Tabs: General (adding files, file handling, application), Renaming, Moving,
+    Data Sources, Tagging, Matching. Each task tab has a TV Episodes section and a
+    Movies section where both apply. Prefs keys unchanged, so no migration.
+  - "Enable renaming" / "Enable moving" sit at the top of their tabs and also grey
+    out the movie fields; tagging greys out movie cover art and rating country.
+    "Remove emptied directories" now follows Enable moving too.
+  - The movie format has clickable/draggable token pills and a preview produced by
+    the real formatter. Pills wrap instead of stacking one per line.
+  - New `%D` director token (first director). A missing value also removes a
+    dangling or doubled ` - ` separator, not just empty brackets.
+  - Kept one rename switch for TV and movies: separate ones would leave the main
+    window's Rename/Full/Dry Run button unable to describe a mixed batch.
+
 ---
 
 ## Related records
