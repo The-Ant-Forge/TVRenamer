@@ -126,8 +126,11 @@ public class Constants {
 
     public static final String GENERAL_LABEL = "General";
     public static final String RENAMING_LABEL = "Renaming";
-    public static final String MOVE_SELECTED_TEXT = "Move Enabled";
-    public static final String RENAME_SELECTED_TEXT = "Rename Enabled";
+    public static final String MOVING_LABEL = "Moving";
+    public static final String DATA_SOURCES_LABEL = "Data Sources";
+    public static final String TAGGING_LABEL = "Tagging";
+    public static final String MOVE_SELECTED_TEXT = "Enable moving";
+    public static final String RENAME_SELECTED_TEXT = "Enable renaming";
     public static final String DEST_DIR_TEXT = "TV Directory";
     public static final String DEST_DIR_BUTTON_TEXT = "Select directory";
     public static final String DIR_DIALOG_TEXT =
@@ -194,13 +197,12 @@ public class Constants {
         "(show name, season, episode, title) to supported video\n" +
         "files after moving. This enables media players to display\n" +
         "episode information. Movies get movie metadata and\n" +
-        "cover art (see the Movies tab).\n\n" +
+        "cover art (options below).\n\n" +
         "Supported formats:\n" +
         "• MP4/M4V/MOV - Requires AtomicParsley or ffmpeg\n" +
         "• MKV/WebM - Requires MKVToolNix (mkvpropedit)\n\n" +
         "If the required tool is not installed, those files\n" +
         "are silently skipped.";
-    public static final String RENAME_TOKEN_TEXT = "Rename Tokens";
     public static final String RENAME_FORMAT_TEXT = "Rename Format";
     public static final String RENAME_SELECTED_TOOLTIP =
         "Whether the 'rename' functionality is enabled.\n" +
@@ -233,8 +235,8 @@ public class Constants {
     public static final String RENAME_TOKEN_TOOLTIP =
         " - These are the possible tokens to make up the\n" +
         "   'Rename Format' below.\n" +
-        " - You can drag and drop tokens to the 'Rename Format'\n" +
-        "   text box below.";
+        " - Click a token to insert it at the cursor, or drag\n" +
+        "   it into the 'Rename Format' text box.";
     public static final String RENAME_FORMAT_TOOLTIP =
         "The result of the rename, with the " +
         "tokens being replaced by the meaning above";

@@ -13,15 +13,6 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.dnd.DND;
-import org.eclipse.swt.dnd.DragSource;
-import org.eclipse.swt.dnd.DragSourceEvent;
-import org.eclipse.swt.dnd.DragSourceListener;
-import org.eclipse.swt.dnd.DropTarget;
-import org.eclipse.swt.dnd.DropTargetEvent;
-import org.eclipse.swt.dnd.DropTargetListener;
-import org.eclipse.swt.dnd.TextTransfer;
-import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.events.VerifyEvent;
@@ -68,151 +59,7 @@ class PreferencesDialog extends Dialog {
     );
     private static final UserPreferences prefs = UserPreferences.getInstance();
 
-    private static final int DND_OPERATIONS = DND.DROP_MOVE;
     private static final char DOUBLE_QUOTE = '"';
-
-    private static class PreferencesDropTargetListener
-        implements DropTargetListener
-    {
-
-        private final Text targetText;
-
-        public PreferencesDropTargetListener(Text targetText) {
-            this.targetText = targetText;
-        }
-
-        @Override
-        public void drop(DropTargetEvent event) {
-            String data = (String) event.data;
-            if (data == null) {
-                return;
-            }
-
-            // Insert at caret/selection position (not just append).
-            // This makes drag/drop behave like a normal text editor insertion.
-            int selectionStart;
-            int selectionEnd;
-            try {
-                org.eclipse.swt.graphics.Point sel = targetText.getSelection();
-                selectionStart = sel.x;
-                selectionEnd = sel.y;
-            } catch (Exception ignored) {
-                // Best-effort fallback: append if we can't read selection.
-                targetText.append(data);
-                return;
-            }
-
-            String current = targetText.getText();
-            if (current == null) {
-                current = "";
-            }
-
-            // Clamp defensively
-            if (selectionStart < 0) {
-                selectionStart = 0;
-            }
-            if (selectionEnd < selectionStart) {
-                selectionEnd = selectionStart;
-            }
-            if (selectionStart > current.length()) {
-                selectionStart = current.length();
-            }
-            if (selectionEnd > current.length()) {
-                selectionEnd = current.length();
-            }
-
-            String before = current.substring(0, selectionStart);
-            String after = current.substring(selectionEnd);
-
-            String newValue = before + data + after;
-            targetText.setText(newValue);
-
-            // Move caret to just after inserted text
-            int newCaret = selectionStart + data.length();
-            targetText.setSelection(newCaret);
-        }
-
-        @Override
-        public void dragEnter(DropTargetEvent event) {
-            // no-op
-        }
-
-        @Override
-        public void dragLeave(DropTargetEvent event) {
-            // no-op
-        }
-
-        @Override
-        public void dragOperationChanged(DropTargetEvent event) {
-            // no-op
-        }
-
-        @Override
-        public void dragOver(DropTargetEvent event) {
-            // Move caret to track mouse position during drag, showing where drop will occur.
-            // Convert display coordinates to widget-relative coordinates.
-            org.eclipse.swt.graphics.Point displayPoint =
-                new org.eclipse.swt.graphics.Point(event.x, event.y);
-            org.eclipse.swt.graphics.Point widgetPoint =
-                targetText.toControl(displayPoint);
-
-            // Use getCaretOffsetAtLocation to find text position under mouse.
-            // If the point is outside the text bounds, this may throw or return -1.
-            try {
-                int offset = getTextOffsetAtLocation(targetText, widgetPoint);
-                if (offset >= 0) {
-                    targetText.setFocus();
-                    targetText.setSelection(offset);
-                }
-            } catch (Exception ignored) {
-                // Best-effort: if we can't determine position, don't update caret
-            }
-        }
-
-        /**
-         * Calculate text offset at a given widget-relative point.
-         * SWT Text doesn't have getCaretOffsetAtLocation, so we approximate.
-         */
-        private int getTextOffsetAtLocation(Text text, org.eclipse.swt.graphics.Point point) {
-            String content = text.getText();
-            if (content == null || content.isEmpty()) {
-                return 0;
-            }
-
-            // Use text extent to estimate character position.
-            // This is an approximation assuming monospace-ish font.
-            org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(text);
-            try {
-                int avgCharWidth = (int) gc.getFontMetrics().getAverageCharacterWidth();
-                if (avgCharWidth <= 0) {
-                    avgCharWidth = 8; // fallback
-                }
-
-                // Account for text widget internal padding (approximately 4 pixels on each side)
-                int adjustedX = point.x - 4;
-                if (adjustedX < 0) {
-                    adjustedX = 0;
-                }
-
-                int estimatedOffset = adjustedX / avgCharWidth;
-                // Clamp to valid range
-                if (estimatedOffset < 0) {
-                    estimatedOffset = 0;
-                }
-                if (estimatedOffset > content.length()) {
-                    estimatedOffset = content.length();
-                }
-                return estimatedOffset;
-            } finally {
-                gc.dispose();
-            }
-        }
-
-        @Override
-        public void dropAccept(DropTargetEvent event) {
-            // no-op
-        }
-    }
 
     // Preview label for rename format
     private Label renameFormatPreviewLabel;
@@ -234,7 +81,7 @@ class PreferencesDialog extends Dialog {
     private Button cleanupDuplicatesCheckbox;
     private Button tagVideoMetadataCheckbox;
 
-    // Subtitle merge controls (see "Subtitles" section in the General tab).
+    // Subtitle merge controls (see the "Subtitles" section of the Tagging tab).
     private Button mergeSubtitlesCheckbox;
     private Combo subtitleLanguageCombo;
     private Button deleteSubtitlesAfterMergeCheckbox;
@@ -250,7 +97,7 @@ class PreferencesDialog extends Dialog {
     private Combo themeModeCombo;
     private Button preferDvdOrderCheckbox;
     private ThemePalette themePalette;
-    private MoviesPreferencesTab moviesTab;
+    private MoviePreferenceSections movieSections;
 
     // TV data provider selection (v1 vs. v4) + v4 API key validation.
     private Combo providerCombo;
@@ -336,11 +183,16 @@ class PreferencesDialog extends Dialog {
         // but we should still ensure the contained controls inherit our palette.
         ThemeManager.applyPalette(tabFolder, themePalette);
 
+        // Tabs are grouped by task; each task tab has a TV section and a
+        // Movies section where both apply.
+        movieSections = new MoviePreferenceSections(preferencesShell, themePalette, prefs);
         createGeneralTab();
         createRenameTab();
-        moviesTab = new MoviesPreferencesTab(preferencesShell, themePalette);
-        moviesTab.create(tabFolder, prefs);
+        createMovingTab();
+        createDataSourcesTab();
+        createTaggingTab();
         createOverridesTab();
+        initializeControls();
 
         // Best-effort: re-apply after tab creation so children created inside tab composites
         // are definitely themed (checkbox text, text fields, combos, lists, etc).
@@ -391,12 +243,12 @@ class PreferencesDialog extends Dialog {
         return textObj;
     }
 
-    /** Bold font for section headers on the General tab; disposed with the dialog. */
+    /** Bold font for section headers on every tab; disposed with the dialog. */
     private org.eclipse.swt.graphics.Font sectionHeaderFont;
 
     /**
      * Add a bold, slightly-larger section header spanning the full width of the
-     * single-column General tab. Groups related controls without a heavy
+     * single-column tab page. Groups related controls without a heavy
      * titled-border box. Extra space is reserved above the header so consecutive
      * sections are visually separated.
      */
@@ -669,7 +521,7 @@ class PreferencesDialog extends Dialog {
      * Build the season-prefix controls into a two-column-equal row: the label and
      * (narrow) prefix field occupy a nested cell in the left column, and the
      * leading-zero checkbox takes the right column so it aligns with the other
-     * right-side checkboxes on the General tab.
+     * right-side checkboxes on the Moving tab.
      *
      * @param seasonRow a two-column-equal composite
      * @param labelW    shared label width so the prefix field lines up with the
@@ -708,160 +560,216 @@ class PreferencesDialog extends Dialog {
         );
     }
 
-    private void populateGeneralTab(final Composite generalGroup) {
-        // The General tab is a single column of full-width sections (see
-        // createGeneralTab). Each section is either a form sub-grid (label +
-        // control rows) or a two-column block of related checkboxes.
+    // Wrap width for the token pills: about the dialog's content width, so
+    // pills flow onto several lines instead of widening the dialog.
+    private static final int PILL_WRAP_WIDTH = 620;
 
-        // Shared label column width. Every label-bearing row (destination, season,
-        // ignore, provider, title language, default subtitle language, theme) gives
-        // its leading label this exact width so the fields and combos line up in a
-        // single vertical column, even though each row lives in a separate
-        // composite. GridLayout only aligns columns within one grid, so equal label
-        // widths are what make the controls share a left edge across sections.
-        //
-        // The width is measured from the actual label strings (plus a little
-        // padding) rather than hard-coded, so it never clips the longest label and
-        // never over-pads the short ones regardless of font or DPI.
-        int labelW;
-        final org.eclipse.swt.graphics.GC labelGc = new org.eclipse.swt.graphics.GC(generalGroup);
+    private static final String PREVIEW_TEXT = "Preview";
+    private static final String SUBTITLE_LANGUAGE_TEXT = "Default language";
+    private static final String TV_SECTION = "TV Episodes";
+    private static final String MOVIES_SECTION = "Movies";
+
+    // TV rename tokens, in the order their pills are shown.
+    private static final ReplacementToken[] TV_TOKENS = {
+        SHOW_NAME,
+        SEASON_NUM,
+        SEASON_NUM_LEADING_ZERO,
+        EPISODE_NUM,
+        EPISODE_NUM_LEADING_ZERO,
+        EPISODE_TITLE,
+        EPISODE_TITLE_NO_SPACES,
+        EPISODE_RESOLUTION,
+        DATE_DAY_NUM,
+        DATE_DAY_NUMLZ,
+        DATE_MONTH_NUM,
+        DATE_MONTH_NUMLZ,
+        DATE_YEAR_MIN,
+        DATE_YEAR_FULL
+    };
+
+    /**
+     * Width for the leading labels of one tab, measured from the actual
+     * strings (plus a little padding) so it never clips the longest label
+     * regardless of font or DPI. Every label-bearing row on the tab uses it,
+     * so fields line up in one column even though each row is a separate
+     * composite (GridLayout only aligns columns within one grid).
+     */
+    private static int labelWidth(final Composite page, final String... labels) {
+        final org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(page);
         try {
-            final String[] generalLabels = {
-                DEST_DIR_TEXT, SEASON_PREFIX_TEXT, IGNORE_LABEL_TEXT,
-                PROVIDER_LABEL_TEXT, TITLE_LANGUAGE_LABEL_TEXT, "Default language",
-                THEME_MODE_TEXT
-            };
             int widest = 0;
-            for (final String s : generalLabels) {
-                widest = Math.max(widest, labelGc.textExtent(s).x);
+            for (final String s : labels) {
+                widest = Math.max(widest, gc.textExtent(s).x);
             }
-            labelW = widest + 8; // small trailing pad before the control
+            return widest + 8; // small trailing pad before the control
         } finally {
-            labelGc.dispose();
+            gc.dispose();
         }
+    }
 
-        // --- General ---
-        createSectionHeader("General", generalGroup);
+    private static Label createFormLabel(final Composite parent, final String text,
+                                         final String tooltip, final int width) {
+        final Label label = new Label(parent, SWT.NONE);
+        label.setText(text);
+        label.setToolTipText(tooltip);
+        final GridData gd = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        gd.widthHint = width;
+        label.setLayoutData(gd);
+        return label;
+    }
 
-        // Move/rename as a two-column row so "Rename Enabled" lines up with the
-        // right-hand column of the File handling section below.
-        final Composite moveRenameRow = createSectionContent(generalGroup, 2, true);
-        moveSelectedCheckbox = createCheckbox(
-            MOVE_SELECTED_TEXT, MOVE_SELECTED_TOOLTIP, true, moveRenameRow, GridData.BEGINNING, 1);
-        renameSelectedCheckbox = createCheckbox(
-            RENAME_SELECTED_TEXT, RENAME_SELECTED_TOOLTIP, true, moveRenameRow, GridData.BEGINNING, 1);
+    /**
+     * Create a tab whose page is a single column of full-width sections; each
+     * section supplies its own sub-grid (see createSubForm/createSectionHeader).
+     */
+    private Composite createTabPage(final String label) {
+        final TabItem item = new TabItem(tabFolder, SWT.NULL);
+        item.setText(label);
+        final Composite page = new Composite(tabFolder, SWT.NONE);
+        page.setLayout(new GridLayout(1, false));
+        ThemeManager.applyPalette(page, themePalette);
+        item.setControl(page);
+        return page;
+    }
 
-        // Destination row (label + field + browse button).
-        final Composite destForm = createSubForm(generalGroup, 3, false);
-        Label destLabel = new Label(destForm, SWT.NONE);
-        destLabel.setText(DEST_DIR_TEXT);
-        destLabel.setToolTipText(DEST_DIR_TOOLTIP);
-        GridData destLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
-        destLabelData.widthHint = labelW;
-        destLabel.setLayoutData(destLabelData);
-        destDirText = createText(prefs.getDestinationDirectoryName(), destForm, false);
-        destDirButton = createDestDirButton(destForm);
+    private void createGeneralTab() {
+        final Composite page = createTabPage(GENERAL_LABEL);
+        page.setToolTipText(GENERAL_TOOLTIP);
+        final int labelW = labelWidth(page, IGNORE_LABEL_TEXT, THEME_MODE_TEXT);
 
-        // Season prefix as a two-column row so the leading-zero checkbox lands in
-        // the right-hand column (aligned with the other right-side checkboxes).
-        final Composite seasonRow = createSubForm(generalGroup, 2, true);
-        createSeasonPrefixControls(seasonRow, labelW);
-
-        // Ignore-keywords row.
-        final Composite ignoreForm = createSubForm(generalGroup, 2, false);
-        Label ignoreLabel = new Label(ignoreForm, SWT.NONE);
-        ignoreLabel.setText(IGNORE_LABEL_TEXT);
-        ignoreLabel.setToolTipText(IGNORE_LABEL_TOOLTIP);
-        GridData ignoreLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
-        ignoreLabelData.widthHint = labelW;
-        ignoreLabel.setLayoutData(ignoreLabelData);
+        // --- Adding files ---
+        createSectionHeader("Adding Files", page);
+        final Composite addForm = createSectionContent(page, 1, false);
+        recurseFoldersCheckbox = createCheckbox(
+            RECURSE_FOLDERS_TEXT, RECURSE_FOLDERS_TOOLTIP,
+            prefs.isRecursivelyAddFolders(), addForm, GridData.BEGINNING, 1);
+        final Composite ignoreForm = createSubForm(page, 2, false);
+        createFormLabel(ignoreForm, IGNORE_LABEL_TEXT, IGNORE_LABEL_TOOLTIP, labelW);
         ignoreWordsText = createText(prefs.getIgnoredKeywordsString(), ignoreForm, false);
 
         // --- File handling (two-column checkboxes) ---
-        createSectionHeader("File Handling", generalGroup);
-        final Composite fileChecks = createSectionContent(generalGroup, 2, true);
-        recurseFoldersCheckbox = createCheckbox(
-            RECURSE_FOLDERS_TEXT, RECURSE_FOLDERS_TOOLTIP,
-            prefs.isRecursivelyAddFolders(), fileChecks, GridData.BEGINNING, 1);
-        rmdirEmptyCheckbox = createCheckbox(
-            REMOVE_EMPTIED_TEXT, REMOVE_EMPTIED_TOOLTIP,
-            prefs.isRemoveEmptiedDirectories(), fileChecks, GridData.BEGINNING, 1);
-        deleteRowsCheckbox = createCheckbox(
-            DELETE_ROWS_TEXT, DELETE_ROWS_TOOLTIP,
-            prefs.isDeleteRowAfterMove(), fileChecks, GridData.BEGINNING, 1);
+        createSectionHeader("File Handling", page);
+        final Composite fileChecks = createSectionContent(page, 2, true);
         overwriteDestinationCheckbox = createCheckbox(
             OVERWRITE_DEST_TEXT, OVERWRITE_DEST_TOOLTIP,
             prefs.isAlwaysOverwriteDestination(), fileChecks, GridData.BEGINNING, 1);
         cleanupDuplicatesCheckbox = createCheckbox(
             CLEANUP_DUPLICATES_TEXT, CLEANUP_DUPLICATES_TOOLTIP,
             prefs.isCleanupDuplicateVideoFiles(), fileChecks, GridData.BEGINNING, 1);
+        deleteRowsCheckbox = createCheckbox(
+            DELETE_ROWS_TEXT, DELETE_ROWS_TOOLTIP,
+            prefs.isDeleteRowAfterMove(), fileChecks, GridData.BEGINNING, 1);
         setMtimeToNowCheckbox = createCheckbox(
             "Set file modification time to now after move/rename",
             "If checked, TVRenamer will set the destination file's modification time to the current time after moving/renaming.\nIf unchecked (default), TVRenamer will preserve the original modification time.",
             !prefs.isPreserveFileModificationTime(), fileChecks, GridData.BEGINNING, 1);
 
-        // --- Metadata & subtitles ---
-        createSectionHeader("Metadata and Subtitles", generalGroup);
-        // Single-column container: full-width master checkboxes, then a
-        // two-column row for the language combo + delete-after checkbox, then the
-        // tool-status line.
-        final Composite metaForm = createSectionContent(generalGroup, 1, false);
-        tagVideoMetadataCheckbox = createCheckbox(
-            TAG_VIDEO_METADATA_TEXT, TAG_VIDEO_METADATA_TOOLTIP,
-            prefs.isTagVideoMetadata(), metaForm, GridData.BEGINNING, 1);
+        // --- Application ---
+        createSectionHeader("Application", page);
+        final Composite appForm = createSectionContent(page, 3, false);
+        createFormLabel(appForm, THEME_MODE_TEXT, THEME_MODE_TOOLTIP, labelW);
+        themeModeCombo = new Combo(appForm, SWT.DROP_DOWN | SWT.READ_ONLY);
+        final GridData themeComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        themeComboData.widthHint = 140;
+        themeModeCombo.setLayoutData(themeComboData);
+        themeModeCombo.setToolTipText(THEME_MODE_TOOLTIP);
+        for (ThemeMode mode : ThemeMode.values()) {
+            themeModeCombo.add(mode.toString());
+        }
+        // Restart note shares the theme row (label + combo + note).
+        final Label themeRestartLabel = new Label(appForm, SWT.NONE);
+        themeRestartLabel.setText(THEME_MODE_RESTART_NOTE);
+        final GridData themeRestartData = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+        themeRestartData.horizontalIndent = 12;
+        themeRestartLabel.setLayoutData(themeRestartData);
 
-        mergeSubtitlesCheckbox = createCheckbox(
-            "Merge sibling subtitle files into renamed media",
-            "When renaming/moving a media file, locate any sibling subtitle file with the matching base name and merge it into the media container as a soft subtitle track. Requires MP4Box (GPAC) for MP4/M4V and mkvmerge (MKVToolNix) for MKV.",
-            prefs.isMergeSubtitles(), metaForm, GridData.BEGINNING, 1);
+        final Composite appChecks = createSubForm(page, 1, false);
+        checkForUpdatesCheckbox = createCheckbox(
+            CHECK_UPDATES_TEXT, CHECK_UPDATES_TOOLTIP,
+            prefs.checkForUpdates(), appChecks, GridData.BEGINNING, 1);
+    }
 
-        // Language label + combo in the left cell, delete-after checkbox in the
-        // right cell, so the checkbox aligns with the File-handling right column.
-        final Composite subtitleRow = createSubForm(metaForm, 2, true);
-        final Composite subtitleLangCell = createSubForm(subtitleRow, 2, false);
-        Label subtitleLanguageLabel = new Label(subtitleLangCell, SWT.NONE);
-        subtitleLanguageLabel.setText("Default language");
-        subtitleLanguageLabel.setToolTipText(
-            "Language used for subtitle files whose filename has no language tag.");
-        GridData subtitleLanguageLabelData =
-            new GridData(SWT.BEGINNING, SWT.CENTER, false, false, 1, 1);
-        subtitleLanguageLabelData.widthHint = labelW;
-        subtitleLanguageLabel.setLayoutData(subtitleLanguageLabelData);
+    private void createRenameTab() {
+        final Composite page = createTabPage(RENAMING_LABEL);
+        renameSelectedCheckbox = createCheckbox(
+            RENAME_SELECTED_TEXT, RENAME_SELECTED_TOOLTIP,
+            prefs.isRenameSelected(), page, GridData.BEGINNING, 1);
+        // Top of the page: do not let it grab the spare height.
+        renameSelectedCheckbox.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+        final int labelW = labelWidth(page, RENAME_FORMAT_TEXT, PREVIEW_TEXT);
 
-        subtitleLanguageCombo = new Combo(subtitleLangCell, SWT.DROP_DOWN | SWT.READ_ONLY);
-        GridData subtitleLangComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false, 1, 1);
-        subtitleLangComboData.widthHint = 140;
-        subtitleLanguageCombo.setLayoutData(subtitleLangComboData);
-        subtitleLanguageCombo.setToolTipText(
-            "Language used for subtitle files whose filename has no language tag.");
-        for (Language lang : SubtitleLanguages.ALL) {
-            subtitleLanguageCombo.add(lang.displayName());
+        // --- TV ---
+        createSectionHeader(TV_SECTION, page);
+        final Composite pills = TokenPills.createContainer(page, PILL_WRAP_WIDTH);
+        pills.setToolTipText(RENAME_TOKEN_TOOLTIP);
+
+        final Composite formatRow = createSubForm(page, 2, false);
+        createFormLabel(formatRow, RENAME_FORMAT_TEXT, RENAME_FORMAT_TOOLTIP, labelW);
+        replacementStringText = createText(prefs.getRenameReplacementString(), formatRow, false);
+        TokenPills.makeDropTarget(replacementStringText);
+        for (ReplacementToken token : TV_TOKENS) {
+            TokenPills.add(pills, token.toString(), token.getToken(), replacementStringText);
         }
 
-        deleteSubtitlesAfterMergeCheckbox = createCheckbox(
-            "Delete subtitle files after successful merge",
-            "Once a subtitle file has been merged into the media container and the rename has succeeded, delete the original sibling subtitle file.",
-            prefs.isDeleteSubtitlesAfterMerge(), subtitleRow, GridData.BEGINNING, 1);
+        final Composite previewRow = createSubForm(page, 2, false);
+        createFormLabel(previewRow, PREVIEW_TEXT, null, labelW);
+        renameFormatPreviewLabel = new Label(previewRow, SWT.NONE);
+        renameFormatPreviewLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        replacementStringText.addModifyListener(e -> updateRenameFormatPreview());
+        updateRenameFormatPreview();
 
-        Label subtitleToolStatusLabel = new Label(metaForm, SWT.NONE);
-        subtitleToolStatusLabel.setLayoutData(
-            new GridData(SWT.BEGINNING, SWT.CENTER, true, false, 1, 1));
-        subtitleToolStatusLabel.setText(new SubtitleMergeController().getToolSummary());
+        // --- Movies ---
+        createSectionHeader(MOVIES_SECTION, page);
+        movieSections.createRenaming(page, labelW, PILL_WRAP_WIDTH);
+    }
 
-        // --- Data provider ---
-        createSectionHeader("Data Provider", generalGroup);
+    private void createMovingTab() {
+        final Composite page = createTabPage(MOVING_LABEL);
+        moveSelectedCheckbox = createCheckbox(
+            MOVE_SELECTED_TEXT, MOVE_SELECTED_TOOLTIP,
+            prefs.isMoveSelected(), page, GridData.BEGINNING, 1);
+        // Top of the page: do not let it grab the spare height.
+        moveSelectedCheckbox.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+        final int labelW = labelWidth(page, DEST_DIR_TEXT, SEASON_PREFIX_TEXT,
+            MoviePreferenceSections.MOVIE_FOLDER_TEXT);
 
+        // --- TV ---
+        createSectionHeader(TV_SECTION, page);
+        final Composite destForm = createSectionContent(page, 3, false);
+        createFormLabel(destForm, DEST_DIR_TEXT, DEST_DIR_TOOLTIP, labelW);
+        destDirText = createText(prefs.getDestinationDirectoryName(), destForm, false);
+        destDirButton = createDestDirButton(destForm);
+
+        // Season prefix as a two-column row so the leading-zero checkbox lands
+        // in the right-hand column.
+        final Composite seasonRow = createSubForm(page, 2, true);
+        createSeasonPrefixControls(seasonRow, labelW);
+
+        // --- Movies ---
+        createSectionHeader(MOVIES_SECTION, page);
+        movieSections.createFolder(page, labelW);
+
+        // --- After moving ---
+        createSectionHeader("After Moving", page);
+        final Composite afterForm = createSectionContent(page, 1, false);
+        rmdirEmptyCheckbox = createCheckbox(
+            REMOVE_EMPTIED_TEXT, REMOVE_EMPTIED_TOOLTIP,
+            prefs.isRemoveEmptiedDirectories(), afterForm, GridData.BEGINNING, 1);
+    }
+
+    private void createDataSourcesTab() {
+        final Composite page = createTabPage(DATA_SOURCES_LABEL);
+        final int labelW = labelWidth(page, PROVIDER_LABEL_TEXT, TITLE_LANGUAGE_LABEL_TEXT,
+            MoviePreferenceSections.TMDB_KEY_TEXT, MoviePreferenceSections.OMDB_KEY_TEXT);
+
+        // --- TV ---
+        createSectionHeader(TV_SECTION, page);
         // Provider dropdown + API key + Validate button all on one line, each
         // sized to its content rather than stretched across the whole row.
-        final Composite providerRow = createSectionContent(generalGroup, 5, false);
-        Label providerLabel = new Label(providerRow, SWT.NONE);
-        providerLabel.setText(PROVIDER_LABEL_TEXT);
-        providerLabel.setToolTipText(PROVIDER_TOOLTIP);
-        GridData providerLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
-        providerLabelData.widthHint = labelW;
-        providerLabel.setLayoutData(providerLabelData);
+        final Composite providerRow = createSectionContent(page, 5, false);
+        createFormLabel(providerRow, PROVIDER_LABEL_TEXT, PROVIDER_TOOLTIP, labelW);
         providerCombo = new Combo(providerRow, SWT.DROP_DOWN | SWT.READ_ONLY);
-        GridData providerComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        final GridData providerComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
         providerComboData.widthHint = 140;
         providerCombo.setLayoutData(providerComboData);
         providerCombo.setToolTipText(PROVIDER_TOOLTIP);
@@ -869,17 +777,17 @@ class PreferencesDialog extends Dialog {
             providerCombo.add(t.toString());
         }
 
-        Label v4KeyLabel = new Label(providerRow, SWT.NONE);
+        final Label v4KeyLabel = new Label(providerRow, SWT.NONE);
         v4KeyLabel.setText("v4 API key:");
         v4KeyLabel.setToolTipText(TVDB_V4_KEY_TOOLTIP);
-        GridData v4KeyLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        final GridData v4KeyLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
         v4KeyLabelData.horizontalIndent = 12;
         v4KeyLabel.setLayoutData(v4KeyLabelData);
 
         tvdbV4KeyText = new Text(providerRow, SWT.BORDER);
         tvdbV4KeyText.setText(prefs.getTvdbV4ApiKey());
         tvdbV4KeyText.setTextLimit(99);
-        GridData v4KeyData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        final GridData v4KeyData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
         v4KeyData.widthHint = 210; // fits a UUID key without stretching the row
         tvdbV4KeyText.setLayoutData(v4KeyData);
 
@@ -890,8 +798,8 @@ class PreferencesDialog extends Dialog {
         // FILL (not BEGINNING) so the label occupies the row width even though it is
         // created empty; otherwise GridLayout sizes it to its ~0-width empty preferred
         // size at open time and a message set later by setText(...) is clipped to nothing.
-        tvdbV4ValidateStatus = new Label(generalGroup, SWT.NONE);
-        GridData validateStatusData = new GridData(SWT.FILL, SWT.CENTER, true, false, 1, 1);
+        tvdbV4ValidateStatus = new Label(page, SWT.NONE);
+        final GridData validateStatusData = new GridData(SWT.FILL, SWT.CENTER, true, false);
         // Excluded from layout while empty so it reserves no vertical gap; set
         // visible again by setTvdbV4ValidateStatus(...) when a result is shown.
         validateStatusData.exclude = true;
@@ -903,19 +811,13 @@ class PreferencesDialog extends Dialog {
         tvdbV4KeyText.addListener(SWT.Modify, e -> resetTvdbV4KeyValidationTint());
         providerCombo.addListener(SWT.Selection, e -> updateProviderControlsEnabled());
 
-        // Remaining v4-only settings: title-language label + combo in the left
-        // cell, Prefer-DVD checkbox in the right cell (aligned with the other
-        // right-column checkboxes; combo aligned with the provider combo above).
-        final Composite titleRow = createSubForm(generalGroup, 2, true);
+        // Title-language label + combo in the left cell, Prefer-DVD checkbox in
+        // the right cell (combo aligned with the provider combo above).
+        final Composite titleRow = createSubForm(page, 2, true);
         final Composite titleLangCell = createSubForm(titleRow, 2, false);
-        Label titleLanguageLabel = new Label(titleLangCell, SWT.NONE);
-        titleLanguageLabel.setText(TITLE_LANGUAGE_LABEL_TEXT);
-        titleLanguageLabel.setToolTipText(TITLE_LANGUAGE_TOOLTIP);
-        GridData titleLanguageLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
-        titleLanguageLabelData.widthHint = labelW;
-        titleLanguageLabel.setLayoutData(titleLanguageLabelData);
+        createFormLabel(titleLangCell, TITLE_LANGUAGE_LABEL_TEXT, TITLE_LANGUAGE_TOOLTIP, labelW);
         titleLanguageCombo = new Combo(titleLangCell, SWT.DROP_DOWN | SWT.READ_ONLY);
-        GridData titleComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        final GridData titleComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
         titleComboData.widthHint = 140;
         titleLanguageCombo.setLayoutData(titleComboData);
         titleLanguageCombo.setToolTipText(TITLE_LANGUAGE_TOOLTIP);
@@ -928,80 +830,108 @@ class PreferencesDialog extends Dialog {
             PREFER_DVD_ORDER_TEXT, PREFER_DVD_ORDER_TOOLTIP,
             prefs.isPreferDvdOrderIfPresent(), titleRow, GridData.BEGINNING, 1);
 
-        // --- Application ---
-        createSectionHeader("Application", generalGroup);
-        final Composite appForm = createSectionContent(generalGroup, 3, false);
-        Label themeLabel = new Label(appForm, SWT.NONE);
-        themeLabel.setText(THEME_MODE_TEXT);
-        themeLabel.setToolTipText(THEME_MODE_TOOLTIP);
-        GridData themeLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
-        themeLabelData.widthHint = labelW;
-        themeLabel.setLayoutData(themeLabelData);
-        themeModeCombo = new Combo(appForm, SWT.DROP_DOWN | SWT.READ_ONLY);
-        GridData themeComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false, 1, 1);
-        themeComboData.widthHint = 140;
-        themeModeCombo.setLayoutData(themeComboData);
-        themeModeCombo.setToolTipText(THEME_MODE_TOOLTIP);
-        for (ThemeMode mode : ThemeMode.values()) {
-            themeModeCombo.add(mode.toString());
-        }
-
-        // Restart note shares the theme row (label + combo + note).
-        Label themeRestartLabel = new Label(appForm, SWT.NONE);
-        themeRestartLabel.setText(THEME_MODE_RESTART_NOTE);
-        GridData themeRestartData = new GridData(SWT.BEGINNING, SWT.CENTER, true, false, 1, 1);
-        themeRestartData.horizontalIndent = 12;
-        themeRestartLabel.setLayoutData(themeRestartData);
-
-        final Composite appChecks = createSubForm(generalGroup, 2, true);
-        checkForUpdatesCheckbox = createCheckbox(
-            CHECK_UPDATES_TEXT, CHECK_UPDATES_TOOLTIP,
-            prefs.checkForUpdates(), appChecks, GridData.BEGINNING, 1);
+        // --- Movies ---
+        createSectionHeader(MOVIES_SECTION, page);
+        movieSections.createDataSources(page, labelW);
     }
 
-    private void initializeGeneralControls() {
-        final boolean moveIsSelected = prefs.isMoveSelected();
-        moveSelectedCheckbox.setSelection(moveIsSelected);
-        toggleEnableControls(
-            moveIsSelected,
-            destDirText,
-            destDirButton,
-            seasonPrefixText,
-            seasonPrefixLeadingZeroCheckbox
-        );
-        moveSelectedCheckbox.addSelectionListener(
-            new SelectionAdapter() {
-                @Override
-                public void widgetSelected(SelectionEvent e) {
-                    toggleEnableControls(
-                        moveSelectedCheckbox.getSelection(),
-                        destDirText,
-                        destDirButton,
-                        seasonPrefixText,
-                        seasonPrefixLeadingZeroCheckbox
-                    );
-                }
-            }
-        );
+    private void createTaggingTab() {
+        final Composite page = createTabPage(TAGGING_LABEL);
+        final int labelW = labelWidth(page, SUBTITLE_LANGUAGE_TEXT,
+            MoviePreferenceSections.RATING_COUNTRY_TEXT);
 
-        boolean renameIsSelected = prefs.isRenameSelected();
-        renameSelectedCheckbox.setSelection(renameIsSelected);
+        // --- Metadata ---
+        createSectionHeader("Metadata", page);
+        final Composite metaForm = createSectionContent(page, 1, false);
+        tagVideoMetadataCheckbox = createCheckbox(
+            TAG_VIDEO_METADATA_TEXT, TAG_VIDEO_METADATA_TOOLTIP,
+            prefs.isTagVideoMetadata(), metaForm, GridData.BEGINNING, 1);
+
+        // --- Movies ---
+        createSectionHeader(MOVIES_SECTION, page);
+        movieSections.createTagging(page, labelW);
+
+        // --- Subtitles ---
+        createSectionHeader("Subtitles", page);
+        final Composite subForm = createSectionContent(page, 1, false);
+        mergeSubtitlesCheckbox = createCheckbox(
+            "Merge sibling subtitle files into renamed media",
+            "When renaming/moving a media file, locate any sibling subtitle file with the matching base name and merge it into the media container as a soft subtitle track. Requires MP4Box (GPAC) for MP4/M4V and mkvmerge (MKVToolNix) for MKV.",
+            prefs.isMergeSubtitles(), subForm, GridData.BEGINNING, 1);
+
+        // Language label + combo in the left cell, delete-after checkbox in the
+        // right cell.
+        final Composite subtitleRow = createSubForm(subForm, 2, true);
+        final Composite subtitleLangCell = createSubForm(subtitleRow, 2, false);
+        final String languageTip =
+            "Language used for subtitle files whose filename has no language tag.";
+        createFormLabel(subtitleLangCell, SUBTITLE_LANGUAGE_TEXT, languageTip, labelW);
+        subtitleLanguageCombo = new Combo(subtitleLangCell, SWT.DROP_DOWN | SWT.READ_ONLY);
+        final GridData subtitleLangComboData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        subtitleLangComboData.widthHint = 140;
+        subtitleLanguageCombo.setLayoutData(subtitleLangComboData);
+        subtitleLanguageCombo.setToolTipText(languageTip);
+        for (Language lang : SubtitleLanguages.ALL) {
+            subtitleLanguageCombo.add(lang.displayName());
+        }
+
+        deleteSubtitlesAfterMergeCheckbox = createCheckbox(
+            "Delete subtitle files after successful merge",
+            "Once a subtitle file has been merged into the media container and the rename has succeeded, delete the original sibling subtitle file.",
+            prefs.isDeleteSubtitlesAfterMerge(), subtitleRow, GridData.BEGINNING, 1);
+
+        final Label subtitleToolStatusLabel = new Label(subForm, SWT.NONE);
+        subtitleToolStatusLabel.setLayoutData(
+            new GridData(SWT.BEGINNING, SWT.CENTER, true, false));
+        subtitleToolStatusLabel.setText(new SubtitleMergeController().getToolSummary());
+    }
+
+    /**
+     * Set initial selections and wire the enable/disable dependencies between
+     * controls. Runs once every tab exists, because some dependencies cross
+     * sections (the movie controls follow the TV-side master checkboxes).
+     */
+    private void initializeControls() {
+        // Folder controls only matter while moving is on.
+        final Runnable applyMove = () -> {
+            final boolean on = moveSelectedCheckbox.getSelection();
+            toggleEnableControls(on, destDirText, destDirButton, seasonPrefixText,
+                seasonPrefixLeadingZeroCheckbox, rmdirEmptyCheckbox);
+            movieSections.setMoveEnabled(on);
+        };
+        applyMove.run();
+        moveSelectedCheckbox.addListener(SWT.Selection, e -> applyMove.run());
+
+        // Format fields only matter while renaming is on.
+        final Runnable applyRename = () -> {
+            final boolean on = renameSelectedCheckbox.getSelection();
+            replacementStringText.setEnabled(on);
+            movieSections.setRenameEnabled(on);
+        };
+        applyRename.run();
+        renameSelectedCheckbox.addListener(SWT.Selection, e -> applyRename.run());
+
+        // Movie tagging options only matter while tagging is on.
+        final Runnable applyTagging = () ->
+            movieSections.setTaggingEnabled(tagVideoMetadataCheckbox.getSelection());
+        applyTagging.run();
+        tagVideoMetadataCheckbox.addListener(SWT.Selection, e -> applyTagging.run());
 
         ThemeMode selectedTheme = prefs.getThemeMode();
         if (selectedTheme == null) {
             selectedTheme = ThemeMode.LIGHT;
         }
-        int themeIndex = themeModeCombo.indexOf(selectedTheme.toString());
+        final int themeIndex = themeModeCombo.indexOf(selectedTheme.toString());
         if (themeIndex >= 0) {
             themeModeCombo.select(themeIndex);
         } else if (themeModeCombo.getItemCount() > 0) {
             themeModeCombo.select(0);
         }
 
-        int provIdx = providerCombo.indexOf(prefs.getEpisodeDataProvider().toString());
+        final int provIdx = providerCombo.indexOf(prefs.getEpisodeDataProvider().toString());
         providerCombo.select(provIdx >= 0 ? provIdx : 0);
 
-        int langIdx = titleLanguageCombo.indexOf(prefs.getTitleLanguage().toString());
+        final int langIdx = titleLanguageCombo.indexOf(prefs.getTitleLanguage().toString());
         titleLanguageCombo.select(langIdx >= 0 ? langIdx : 0);
 
         updateProviderControlsEnabled();
@@ -1367,142 +1297,6 @@ class PreferencesDialog extends Dialog {
         });
     }
 
-    private void createGeneralTab() {
-        final TabItem item = new TabItem(tabFolder, SWT.NULL);
-        item.setText(GENERAL_LABEL);
-
-        final Composite generalGroup = new Composite(tabFolder, SWT.NONE);
-
-        // Single column of full-width sections; each section supplies its own
-        // sub-grid (see populateGeneralTab / createSubForm / createSectionHeader).
-        generalGroup.setLayout(new GridLayout(1, false));
-
-        generalGroup.setLayoutData(
-            new GridData(SWT.FILL, SWT.CENTER, true, true, 3, 1)
-        );
-
-        generalGroup.setToolTipText(GENERAL_TOOLTIP);
-        ThemeManager.applyPalette(generalGroup, themePalette);
-
-        populateGeneralTab(generalGroup);
-        initializeGeneralControls();
-
-        item.setControl(generalGroup);
-    }
-
-    // Light blue color for token pills (works in both light and dark modes)
-    private static final int PILL_BG_RED = 200;
-    private static final int PILL_BG_GREEN = 220;
-    private static final int PILL_BG_BLUE = 255;
-
-    // Darker blue for active/dragging border
-    private static final int PILL_ACTIVE_RED = 100;
-    private static final int PILL_ACTIVE_GREEN = 150;
-    private static final int PILL_ACTIVE_BLUE = 220;
-
-    private void createRenameTab() {
-        TabItem item = new TabItem(tabFolder, SWT.NULL);
-        item.setText(RENAMING_LABEL);
-
-        Composite replacementGroup = new Composite(tabFolder, SWT.NONE);
-
-        // Use 1-column layout so title is above tokens, format row below
-        replacementGroup.setLayout(new GridLayout(1, false));
-
-        replacementGroup.setLayoutData(
-            new GridData(SWT.FILL, SWT.CENTER, true, true, 1, 1)
-        );
-        ThemeManager.applyPalette(replacementGroup, themePalette);
-
-        // Title label above tokens
-        Label renameTokensLabel = new Label(replacementGroup, SWT.NONE);
-        renameTokensLabel.setText(RENAME_TOKEN_TEXT);
-        renameTokensLabel.setToolTipText(RENAME_TOKEN_TOOLTIP);
-        ThemeManager.applyPalette(renameTokensLabel, themePalette);
-
-        // Container for pill-styled tokens (vertical stack, one per line)
-        Composite tokensContainer = new Composite(replacementGroup, SWT.NONE);
-        org.eclipse.swt.layout.RowLayout tokenLayout =
-            new org.eclipse.swt.layout.RowLayout(SWT.VERTICAL);
-        tokenLayout.spacing = 4;
-        tokenLayout.marginTop = 4;
-        tokenLayout.marginBottom = 8;
-        tokensContainer.setLayout(tokenLayout);
-        tokensContainer.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        ThemeManager.applyPalette(tokensContainer, themePalette);
-
-        // Create pill-styled draggable token labels
-        ReplacementToken[] tokens = {
-            SHOW_NAME,
-            SEASON_NUM,
-            SEASON_NUM_LEADING_ZERO,
-            EPISODE_NUM,
-            EPISODE_NUM_LEADING_ZERO,
-            EPISODE_TITLE,
-            EPISODE_TITLE_NO_SPACES,
-            EPISODE_RESOLUTION,
-            DATE_DAY_NUM,
-            DATE_DAY_NUMLZ,
-            DATE_MONTH_NUM,
-            DATE_MONTH_NUMLZ,
-            DATE_YEAR_MIN,
-            DATE_YEAR_FULL
-        };
-
-        for (ReplacementToken token : tokens) {
-            createTokenPill(tokensContainer, token);
-        }
-
-        // Rename Format row (label + text field side by side)
-        Composite formatRow = new Composite(replacementGroup, SWT.NONE);
-        formatRow.setLayout(new GridLayout(2, false));
-        formatRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        ThemeManager.applyPalette(formatRow, themePalette);
-
-        Label episodeTitleLabel = new Label(formatRow, SWT.NONE);
-        episodeTitleLabel.setText(RENAME_FORMAT_TEXT);
-        episodeTitleLabel.setToolTipText(RENAME_FORMAT_TOOLTIP);
-        ThemeManager.applyPalette(episodeTitleLabel, themePalette);
-
-        replacementStringText = createText(
-            prefs.getRenameReplacementString(),
-            formatRow,
-            true
-        );
-
-        createDropTarget(replacementStringText);
-
-        // Preview row (label + preview text side by side)
-        Composite previewRow = new Composite(replacementGroup, SWT.NONE);
-        previewRow.setLayout(new GridLayout(2, false));
-        previewRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        ThemeManager.applyPalette(previewRow, themePalette);
-
-        Label previewLabel = new Label(previewRow, SWT.NONE);
-        previewLabel.setText("Preview:");
-        ThemeManager.applyPalette(previewLabel, themePalette);
-
-        renameFormatPreviewLabel = new Label(previewRow, SWT.NONE);
-        renameFormatPreviewLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        ThemeManager.applyPalette(renameFormatPreviewLabel, themePalette);
-
-        // Update preview when format changes
-        replacementStringText.addModifyListener(e -> updateRenameFormatPreview());
-
-        // Initial preview
-        updateRenameFormatPreview();
-
-        item.setControl(replacementGroup);
-    }
-
-    // Rounded corner radius for token pills
-    private static final int PILL_CORNER_RADIUS = 6; // 3px radius = 6px arc diameter
-    private static final int PILL_PADDING_X = 8;
-    private static final int PILL_PADDING_Y = 4;
-
-    // Key for storing dragging state in widget data
-    private static final String DRAGGING_KEY = "dragging";
-
     // Sample data for rename format preview
     private static final String PREVIEW_SHOW_NAME = "Rover";
     private static final int PREVIEW_SEASON = 2;
@@ -1556,143 +1350,6 @@ class PreferencesDialog extends Dialog {
         if (parent != null && !parent.isDisposed()) {
             parent.layout(true);
         }
-    }
-
-    /**
-     * Create a pill-styled token label that can be dragged or clicked to insert.
-     * Uses Canvas with custom painting for reliable background color on Windows.
-     */
-    private void createTokenPill(Composite parent, ReplacementToken token) {
-        String text = token.toString();
-        String tokenString = token.getToken();
-
-        // Use Canvas for complete control over painting
-        org.eclipse.swt.widgets.Canvas pill =
-            new org.eclipse.swt.widgets.Canvas(parent, SWT.DOUBLE_BUFFERED);
-
-        // Light blue color for background
-        org.eclipse.swt.graphics.Color pillBg = new org.eclipse.swt.graphics.Color(
-            parent.getDisplay(), PILL_BG_RED, PILL_BG_GREEN, PILL_BG_BLUE
-        );
-        // Darker blue for active/dragging border
-        org.eclipse.swt.graphics.Color pillActive = new org.eclipse.swt.graphics.Color(
-            parent.getDisplay(), PILL_ACTIVE_RED, PILL_ACTIVE_GREEN, PILL_ACTIVE_BLUE
-        );
-        pill.addDisposeListener(e -> {
-            pillBg.dispose();
-            pillActive.dispose();
-        });
-
-        // Initialize dragging state
-        pill.setData(DRAGGING_KEY, Boolean.FALSE);
-
-        // Calculate size based on text extent
-        org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(pill);
-        org.eclipse.swt.graphics.Point textSize = gc.textExtent(text);
-        gc.dispose();
-
-        int width = textSize.x + (PILL_PADDING_X * 2);
-        int height = textSize.y + (PILL_PADDING_Y * 2);
-
-        // Set size via RowData for RowLayout
-        pill.setLayoutData(new org.eclipse.swt.layout.RowData(width, height));
-
-        // Custom paint: rounded rectangle background + text
-        pill.addPaintListener(e -> {
-            org.eclipse.swt.graphics.Rectangle bounds = pill.getClientArea();
-            e.gc.setAntialias(SWT.ON);
-
-            boolean isDragging = Boolean.TRUE.equals(pill.getData(DRAGGING_KEY));
-
-            // Fill rounded rectangle with light blue
-            e.gc.setBackground(pillBg);
-            e.gc.fillRoundRectangle(0, 0, bounds.width, bounds.height,
-                PILL_CORNER_RADIUS, PILL_CORNER_RADIUS);
-
-            // Draw border - darker blue when dragging, same as bg otherwise
-            e.gc.setForeground(isDragging ? pillActive : pillBg);
-            e.gc.drawRoundRectangle(0, 0, bounds.width - 1, bounds.height - 1,
-                PILL_CORNER_RADIUS, PILL_CORNER_RADIUS);
-            if (isDragging) {
-                // Draw a second border for thickness
-                e.gc.drawRoundRectangle(1, 1, bounds.width - 3, bounds.height - 3,
-                    PILL_CORNER_RADIUS, PILL_CORNER_RADIUS);
-            }
-
-            // Draw text centered
-            e.gc.setForeground(parent.getDisplay().getSystemColor(SWT.COLOR_BLACK));
-            org.eclipse.swt.graphics.Point ts = e.gc.textExtent(text);
-            int tx = (bounds.width - ts.x) / 2;
-            int ty = (bounds.height - ts.y) / 2;
-            e.gc.drawText(text, tx, ty, true);
-        });
-
-        pill.setCursor(parent.getDisplay().getSystemCursor(SWT.CURSOR_HAND));
-
-        // Click to insert at caret position
-        pill.addListener(SWT.MouseUp, event -> {
-            if (replacementStringText != null && !replacementStringText.isDisposed()) {
-                insertTokenAtCaret(tokenString);
-            }
-        });
-
-        // Set up drag source for this pill with visual feedback
-        createTokenDragSource(pill, tokenString);
-    }
-
-    /**
-     * Insert token text at current caret position in replacementStringText.
-     */
-    private void insertTokenAtCaret(String tokenText) {
-        replacementStringText.setFocus();
-        org.eclipse.swt.graphics.Point sel = replacementStringText.getSelection();
-        String current = replacementStringText.getText();
-        if (current == null) {
-            current = "";
-        }
-
-        int start = sel.x;
-        int end = sel.y;
-        if (start < 0) start = 0;
-        if (end < start) end = start;
-        if (start > current.length()) start = current.length();
-        if (end > current.length()) end = current.length();
-
-        String newValue = current.substring(0, start) + tokenText + current.substring(end);
-        replacementStringText.setText(newValue);
-        replacementStringText.setSelection(start + tokenText.length());
-    }
-
-    /**
-     * Create a drag source for a single token pill/label with visual feedback.
-     */
-    private void createTokenDragSource(Control control, String tokenText) {
-        Transfer[] types = new Transfer[] { TextTransfer.getInstance() };
-        DragSource dragSource = new DragSource(control, DND_OPERATIONS);
-        dragSource.setTransfer(types);
-        dragSource.addDragListener(new DragSourceListener() {
-            @Override
-            public void dragStart(DragSourceEvent event) {
-                event.doit = true;
-                // Set dragging state and redraw for visual feedback
-                control.setData(DRAGGING_KEY, Boolean.TRUE);
-                control.redraw();
-            }
-
-            @Override
-            public void dragSetData(DragSourceEvent event) {
-                if (TextTransfer.getInstance().isSupportedType(event.dataType)) {
-                    event.data = tokenText;
-                }
-            }
-
-            @Override
-            public void dragFinished(DragSourceEvent event) {
-                // Clear dragging state and redraw
-                control.setData(DRAGGING_KEY, Boolean.FALSE);
-                control.redraw();
-            }
-        });
     }
 
     private void createOverridesTab() {
@@ -2296,15 +1953,6 @@ class PreferencesDialog extends Dialog {
         return rows;
     }
 
-    private void createDropTarget(final Text targetText) {
-        Transfer[] types = new Transfer[] { TextTransfer.getInstance() };
-        DropTarget dropTarget = new DropTarget(targetText, DND_OPERATIONS);
-        dropTarget.setTransfer(types);
-        dropTarget.addDropListener(
-            new PreferencesDropTargetListener(targetText)
-        );
-    }
-
     private void createActionButtonGroup() {
         Composite bottomButtonsComposite = new Composite(
             preferencesShell,
@@ -2495,8 +2143,8 @@ class PreferencesDialog extends Dialog {
         TitleLanguage titleLang = TitleLanguage.fromString(titleLanguageCombo.getText());
         prefs.setTitleLanguage(titleLang == null ? TitleLanguage.ENGLISH : titleLang);
 
-        if (moviesTab != null) {
-            moviesTab.save(prefs);
+        if (movieSections != null) {
+            movieSections.save(prefs);
         }
 
         // Show name overrides (exact match, case-insensitive)
@@ -2947,7 +2595,7 @@ class PreferencesDialog extends Dialog {
 
         preferencesShell.pack();
 
-        // Widen the dialog a little so the General tab's two-column sections have
+        // Widen the dialog a little so the tabs' two-column sections have
         // room to sit side-by-side; only grow, never shrink below the packed size.
         final org.eclipse.swt.graphics.Point packed = preferencesShell.getSize();
         final int minWidth = 680;
