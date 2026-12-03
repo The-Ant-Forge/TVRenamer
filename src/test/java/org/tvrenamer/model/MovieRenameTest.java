@@ -21,6 +21,7 @@ class MovieRenameTest {
     private String savedMask;
     private String savedMovieDir;
     private String savedDestDir;
+    private boolean savedPlexEditions;
 
     static Movie movie(String title, Integer year) {
         return new Movie(501, "tt9000001", title, year, "2019-06-14", "", "",
@@ -34,6 +35,7 @@ class MovieRenameTest {
         savedMask = prefs.getMovieReplacementMask();
         savedMovieDir = prefs.getMovieDestinationDirectoryName();
         savedDestDir = prefs.getDestinationDirectoryName();
+        savedPlexEditions = prefs.isMoviePlexEditions();
     }
 
     @AfterEach
@@ -43,6 +45,7 @@ class MovieRenameTest {
         prefs.setMovieReplacementMask(savedMask);
         prefs.setMovieDestinationDirectory(savedMovieDir);
         prefs.setDestinationDirectory(savedDestDir);
+        prefs.setMoviePlexEditions(savedPlexEditions);
     }
 
     private static FileEpisode parsed(String path) {
@@ -79,6 +82,65 @@ class MovieRenameTest {
         assertFalse(out.contains("/"), out);
         assertFalse(out.contains("?"), out);
         assertTrue(out.endsWith("(2021)"), out);
+    }
+
+    @Test
+    void editionIsAppendedAsPlexTag() {
+        assertEquals("Solar Drift (2019) {edition-Director's Cut}",
+            MovieReplacementFormatter.format(
+                "%T (%Y)", movie("Solar Drift", 2019), "", "Director's Cut"));
+        assertEquals("Solar Drift (2019)",
+            MovieReplacementFormatter.format("%T (%Y)", movie("Solar Drift", 2019), "", ""));
+    }
+
+    // ---- editions through FileEpisode ----
+
+    @Test
+    void existingEditionTagIsKeptWithOptionOff() {
+        prefs.setRenameSelected(true);
+        prefs.setMoveSelected(false);
+        prefs.setMovieReplacementMask("%T (%Y)");
+        prefs.setMoviePlexEditions(false);
+        FileEpisode ep = parsed("Solar Drift (2019) {edition-Black & Chrome}.mkv");
+        ep.setMovie(movie("Solar Drift", 2019));
+        assertEquals("Solar Drift (2019) {edition-Black & Chrome}.mkv", ep.getReplacementText());
+    }
+
+    @Test
+    void malformedEditionTagIsRepaired() {
+        prefs.setRenameSelected(true);
+        prefs.setMoveSelected(false);
+        prefs.setMovieReplacementMask("%T (%Y)");
+        prefs.setMoviePlexEditions(false);
+        FileEpisode ep = parsed("Solar Drift (2019) {editon-Unrated}.mkv");
+        ep.setMovie(movie("Solar Drift", 2019));
+        assertEquals("Solar Drift (2019) {edition-Unrated}.mkv", ep.getReplacementText());
+    }
+
+    @Test
+    void detectedEditionNeedsTheOption() {
+        prefs.setRenameSelected(true);
+        prefs.setMoveSelected(false);
+        prefs.setMovieReplacementMask("%T (%Y)");
+        FileEpisode ep = parsed("Solar.Drift.2019.Directors.Cut.1080p.mkv");
+        ep.setMovie(movie("Solar Drift", 2019));
+
+        prefs.setMoviePlexEditions(false);
+        ep.refreshReplacement();
+        assertEquals("Solar Drift (2019).mkv", ep.getReplacementText());
+
+        prefs.setMoviePlexEditions(true);
+        ep.refreshReplacement();
+        assertEquals("Solar Drift (2019) {edition-Director's Cut}.mkv", ep.getReplacementText());
+    }
+
+    @Test
+    void reparseClearsEdition() {
+        prefs.setMoviePlexEditions(true);
+        FileEpisode ep = parsed("Solar Drift (2019) {edition-Criterion}.mkv");
+        assertEquals("Criterion", ep.getMovieEdition());
+        ep.reparseAs(MediaKind.EPISODE);
+        assertEquals("", ep.getMovieEdition());
     }
 
     @Test

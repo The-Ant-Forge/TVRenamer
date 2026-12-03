@@ -134,6 +134,11 @@ public class FileEpisode {
     private MediaKind mediaKind = MediaKind.EPISODE;
     private String movieTitle = "";
     private Integer movieYear = null;
+    // Plex edition from an existing {edition-X} tag in the filename (always kept),
+    // and edition keywords found in the filename (used only when the Plex
+    // editions option is on). Both "" when absent.
+    private String movieTaggedEdition = "";
+    private String movieDetectedEdition = "";
     // User override from the row menu; null means "classify automatically".
     private MediaKind forcedKind = null;
     // The matched movie (full details), or null until lookup/choice completes.
@@ -562,6 +567,28 @@ public class FileEpisode {
             (year == null ? "" : " (" + year + ")");
     }
 
+    /**
+     * Record the editions found in the filename.
+     *
+     * @param tagged the value of an existing edition tag, or ""
+     * @param detected editions found as release keywords, or ""
+     */
+    public void setMovieEditions(String tagged, String detected) {
+        movieTaggedEdition = (tagged == null) ? "" : tagged;
+        movieDetectedEdition = (detected == null) ? "" : detected;
+    }
+
+    /**
+     * @return the Plex edition to put in the new name: an existing tag always,
+     *     otherwise detected keywords when the option is on; "" for none
+     */
+    public String getMovieEdition() {
+        if (!movieTaggedEdition.isEmpty()) {
+            return movieTaggedEdition;
+        }
+        return userPrefs.isMoviePlexEditions() ? movieDetectedEdition : "";
+    }
+
     /** @return a note about the last tagging attempt, or null if nothing to report */
     public String getTagNote() {
         return tagNote;
@@ -589,6 +616,8 @@ public class FileEpisode {
         mediaKind = MediaKind.EPISODE;
         movieTitle = "";
         movieYear = null;
+        movieTaggedEdition = "";
+        movieDetectedEdition = "";
         movie = null;
         movieCandidates = List.of();
         actualShow = null;
@@ -1194,7 +1223,8 @@ public class FileEpisode {
             return (movie == null)
                 ? originalBasename
                 : MovieReplacementFormatter.format(
-                    userPrefs.getMovieReplacementMask(), movie, filenameResolution);
+                    userPrefs.getMovieReplacementMask(), movie, filenameResolution,
+                    getMovieEdition());
         }
 
         if (actualShow == null) {
@@ -1503,7 +1533,8 @@ public class FileEpisode {
         String name = fileNameString;
         if (userPrefs.isRenameSelected() && movie != null) {
             baseForRename = MovieReplacementFormatter.format(
-                userPrefs.getMovieReplacementMask(), movie, filenameResolution);
+                userPrefs.getMovieReplacementMask(), movie, filenameResolution,
+                getMovieEdition());
             name = baseForRename + filenameSuffix;
         }
         replacementOptions.add(

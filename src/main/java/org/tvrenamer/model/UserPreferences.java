@@ -101,6 +101,9 @@ public class UserPreferences {
     private String movieCertificationCountry = "US";
     // Embed the poster as cover art when tagging movies.
     private boolean movieCoverArt = true;
+    // Add a Plex {edition-X} tag for edition keywords found in the filename
+    // (Director's Cut, Remastered...). Existing edition tags are always kept.
+    private boolean moviePlexEditions = false;
 
     // Fun metric: count of files successfully processed (renamed and/or moved).
     // Persisted in prefs.xml. This should only be incremented once per successfully
@@ -374,6 +377,10 @@ public class UserPreferences {
         val = scalars.get("movieCoverArt");
         if (val != null) {
             p.movieCoverArt = Boolean.parseBoolean(val);
+        }
+        val = scalars.get("moviePlexEditions");
+        if (val != null) {
+            p.moviePlexEditions = Boolean.parseBoolean(val);
         }
 
         val = scalars.get("processedFileCount");
@@ -852,6 +859,18 @@ public class UserPreferences {
     public void setMovieCoverArt(boolean enabled) {
         if (valuesAreDifferent(this.movieCoverArt, enabled)) {
             this.movieCoverArt = enabled;
+            preferenceChanged(UserPreference.MOVIE_SETTINGS);
+        }
+    }
+
+    /** @return true if edition keywords in movie filenames become Plex edition tags */
+    public boolean isMoviePlexEditions() {
+        return moviePlexEditions;
+    }
+
+    public void setMoviePlexEditions(boolean enabled) {
+        if (valuesAreDifferent(this.moviePlexEditions, enabled)) {
+            this.moviePlexEditions = enabled;
             preferenceChanged(UserPreference.MOVIE_SETTINGS);
         }
     }

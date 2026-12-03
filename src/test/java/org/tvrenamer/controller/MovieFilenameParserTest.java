@@ -94,6 +94,103 @@ class MovieFilenameParserTest {
         assertFalse(MovieFilenameParser.hasMovieExtension(null));
     }
 
+    // --- Editions ---
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {
+            // Well-formed tags are kept verbatim, including free-text values.
+            "Solar Drift (2019) {edition-Director's Cut}.mkv|Solar Drift|Director's Cut",
+            "Solar Drift (2019) {edition-Black & Chrome}.mkv|Solar Drift|Black & Chrome",
+            "Solar Drift (2019) {edition-Criterion, Remastered}.mp4|Solar Drift|Criterion, Remastered",
+            "Solar Drift {edition-Unrated}.mkv|Solar Drift|Unrated",
+            // Malformed tags are read leniently so they can be rewritten correctly.
+            "Solar Drift (2019) {editon-Unrated}.mkv|Solar Drift|Unrated",
+            "Solar Drift (2019) {edtion-Criterion}.mkv|Solar Drift|Criterion",
+            "Solar Drift (2019) {edtition-Criterion}.mkv|Solar Drift|Criterion",
+            "Solar Drift (2019) [edition-Unrated}.mkv|Solar Drift|Unrated",
+            "Solar Drift (2019) {edition-Ultimate, Uncut).mkv|Solar Drift|Ultimate, Uncut",
+            "Solar Drift Part III (1990) {edition-Remastered}).mp4|Solar Drift Part III|Remastered",
+            "Solar Drift (1970) Remastered}.mp4|Solar Drift|Remastered",
+            "Solar Drift (1970) Directors Cut, Remastered}.mp4|Solar Drift|Director's Cut, Remastered",
+        }
+    )
+    void readsExistingEditionTags(String file, String title, String edition) {
+        MovieFilenameParser.MovieNameInfo info = MovieFilenameParser.parse(file);
+        assertNotNull(info);
+        assertEquals(title, info.title());
+        assertEquals(edition, info.taggedEdition());
+        assertEquals("", info.detectedEdition());
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {
+            "Solar.Drift.2019.Directors.Cut.1080p.BluRay.mkv|Solar Drift|Director's Cut",
+            "Solar.Drift.2019.Director's.Cut.1080p.mkv|Solar Drift|Director's Cut",
+            "Solar Drift (2019) DirectorsCut.mkv|Solar Drift|Director's Cut",
+            "Solar.Drift.2019.REMASTERED.1080p.mkv|Solar Drift|Remastered",
+            "Solar.Drift.2019.4K.Remaster.mkv|Solar Drift|Remastered",
+            "Solar.Drift.2019.Criterion.1080p.mkv|Solar Drift|Criterion",
+            "Solar.Drift.2019.Colourised.mkv|Solar Drift|Colorized",
+            "Solar.Drift.2019.Special.Edition.mkv|Solar Drift|Special Edition",
+            "Solar.Drift.2019.IMAX.mkv|Solar Drift|IMAX",
+            "Solar.Drift.2019.Ultimate.Edition.mkv|Solar Drift|Ultimate",
+            // Several keywords come out in a fixed order, Remastered last.
+            "Solar.Drift.2019.Remastered.Extended.Unrated.mkv|Solar Drift|Unrated, Extended, Remastered",
+            "Solar.Drift.2019.Uncut.Ultimate.mkv|Solar Drift|Ultimate, Uncut",
+            "Solar.Drift.2019.Remastered.Criterion.mkv|Solar Drift|Criterion, Remastered",
+            "Solar.Drift.2019.Extended.IMAX.mkv|Solar Drift|Extended, IMAX",
+            // Without a year, a trailing keyword run is moved out of the title.
+            "Solar.Drift.Directors.Cut.1080p.mkv|Solar Drift|Director's Cut",
+            "Solar Drift Extended.mkv|Solar Drift|Extended",
+        }
+    )
+    void detectsEditionKeywords(String file, String title, String edition) {
+        MovieFilenameParser.MovieNameInfo info = MovieFilenameParser.parse(file);
+        assertNotNull(info);
+        assertEquals(title, info.title());
+        assertEquals("", info.taggedEdition());
+        assertEquals(edition, info.detectedEdition());
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {
+            // Keywords that are part of a title (before the year) are left alone.
+            "Uncut Harbor (2019).mkv|Uncut Harbor",
+            "Westmark Bigger Longer Uncut (2011).mkv|Westmark Bigger Longer Uncut",
+            "Remastered The Quiet Ones (2019).mkv|Remastered The Quiet Ones",
+            "Uncut Harbor.mkv|Uncut Harbor",
+            // A title that is nothing but a keyword is kept as the title.
+            "Extended.mkv|Extended",
+            "Solar Drift (2019).mkv|Solar Drift",
+            // Words that only contain a keyword do not count.
+            "Solar.Drift.2019.Uncutting.Remasters.mkv|Solar Drift",
+        }
+    )
+    void noEditionWhenKeywordIsPartOfTitle(String file, String title) {
+        MovieFilenameParser.MovieNameInfo info = MovieFilenameParser.parse(file);
+        assertNotNull(info);
+        assertEquals(title, info.title());
+        assertEquals("", info.taggedEdition());
+        assertEquals("", info.detectedEdition());
+    }
+
+    @Test
+    void editionTagNumbersAreNotEpisodeNumbers() {
+        assertFalse(MovieFilenameParser.hasNumberAfterYear(
+            "Solar Drift (2019) {edition-25 Years}.mkv"));
+        MovieFilenameParser.MovieNameInfo info =
+            MovieFilenameParser.parse("Solar Drift {edition-2004 Cut}.mkv");
+        assertNotNull(info);
+        assertNull(info.year());
+        assertEquals("Solar Drift", info.title());
+    }
+
     // --- Classification through FilenameParser (via FileEpisode) ---
 
     private static FileEpisode parsed(String path) {

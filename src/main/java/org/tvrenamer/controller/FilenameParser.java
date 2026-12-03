@@ -284,6 +284,7 @@ public class FilenameParser {
                 episode.setMovieParsed(base, null, "");
             } else {
                 episode.setMovieParsed(info.title(), info.year(), info.resolution());
+                episode.setMovieEditions(info.taggedEdition(), info.detectedEdition());
             }
             return true;
         }
@@ -307,6 +308,7 @@ public class FilenameParser {
                 "classified as movie: " + bareName + " -> " + info
             );
             episode.setMovieParsed(info.title(), info.year(), info.resolution());
+            episode.setMovieEditions(info.taggedEdition(), info.detectedEdition());
             return true;
         }
         return false;

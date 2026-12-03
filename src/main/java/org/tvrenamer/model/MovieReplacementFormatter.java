@@ -24,6 +24,18 @@ public final class MovieReplacementFormatter {
      * @return a filename-safe basename (no extension)
      */
     public static String format(String mask, Movie movie, String resolution) {
+        return format(mask, movie, resolution, "");
+    }
+
+    /**
+     * @param mask the movie rename mask, e.g. "%T (%Y)"
+     * @param movie the matched movie
+     * @param resolution filename resolution such as "1080p", or ""
+     * @param edition a Plex edition such as "Director's Cut", or "" for none.
+     *     Appended as {@code " {edition-Director's Cut}"}.
+     * @return a filename-safe basename (no extension)
+     */
+    public static String format(String mask, Movie movie, String resolution, String edition) {
         String year = (movie.year() == null) ? "" : String.valueOf(movie.year());
         String res = (resolution == null) ? "" : resolution;
         String s = mask
@@ -36,6 +48,9 @@ public final class MovieReplacementFormatter {
              .trim();
         if (s.isEmpty()) {
             s = movie.title();
+        }
+        if (edition != null && !edition.isBlank()) {
+            s = s + " {edition-" + edition.trim() + "}";
         }
         // Titles may contain ':' '?' '/' etc. (replaced), and the whole name is
         // a single path component (hardened against "..", reserved names).

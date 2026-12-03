@@ -42,6 +42,7 @@ final class MoviesPreferencesTab {
     private Label validateStatus;
     private Text movieDirText;
     private Text maskText;
+    private Button plexEditionsCheckbox;
     private Button coverArtCheckbox;
     private Text countryText;
 
@@ -111,6 +112,15 @@ final class MoviesPreferencesTab {
         tokens.setText("%T title    %Y year    %r resolution");
         tokens.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
 
+        plexEditionsCheckbox = new Button(root, SWT.CHECK);
+        plexEditionsCheckbox.setText(
+            "Support Plex editions: add {edition-Director's Cut} etc. from the file name");
+        plexEditionsCheckbox.setToolTipText(
+            "Recognises Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX,\n"
+            + "Special Edition, Colorized and Remastered after the year in the original name.\n"
+            + "Existing {edition-...} tags are always kept (and misspelled ones repaired).");
+        plexEditionsCheckbox.setSelection(prefs.isMoviePlexEditions());
+
         // --- Tagging ---
         header(root, "Tagging");
         Label taggingNote = new Label(root, SWT.WRAP);
@@ -140,6 +150,7 @@ final class MoviesPreferencesTab {
         prefs.setOmdbApiKey(omdbKeyText.getText());
         prefs.setMovieDestinationDirectory(movieDirText.getText());
         prefs.setMovieReplacementMask(maskText.getText());
+        prefs.setMoviePlexEditions(plexEditionsCheckbox.getSelection());
         prefs.setMovieCoverArt(coverArtCheckbox.getSelection());
         prefs.setMovieCertificationCountry(countryText.getText());
     }

@@ -1,5 +1,7 @@
 package org.tvrenamer.controller;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -17,12 +19,86 @@ import java.util.regex.Pattern;
  */
 public final class MovieFilenameParser {
 
-    /** Result of parsing a movie filename. */
-    public record MovieNameInfo(String title, Integer year, String resolution) {
+    /**
+     * Result of parsing a movie filename.
+     *
+     * @param title the cleaned title
+     * @param year the release year, or null
+     * @param resolution a resolution token such as "1080p", or ""
+     * @param taggedEdition the value of an existing Plex edition tag
+     *     ({@code {edition-X}}, also read from common misspellings), or "".
+     *     Always kept on rename.
+     * @param detectedEdition editions found as release keywords (e.g.
+     *     "Directors.Cut"), normalised and in a fixed order, or "". Only used
+     *     when the Plex editions option is on; empty when a tag was found.
+     */
+    public record MovieNameInfo(String title, Integer year, String resolution,
+                                String taggedEdition, String detectedEdition) {
         public boolean hasYear() {
             return year != null;
         }
     }
+
+    /** A known edition: its Plex display name and how it is spelled in filenames. */
+    private record EditionKeyword(String name, Pattern pattern) {}
+
+    // Edition keywords in output order. The order follows the existing
+    // hand-tagged library: "Criterion, Remastered", "Unrated, Extended",
+    // "Ultimate, Uncut", "Extended, IMAX", with Remastered always last.
+    private static final String[][] EDITION_SPELLINGS = {
+        { "Criterion", "criterion" },
+        { "Director's Cut", "director(?:'?s|\\.s)?[ ._-]?cut" },
+        { "Unrated", "unrated" },
+        { "Ultimate", "ultimate" },
+        { "Uncut", "uncut" },
+        { "Extended", "extended" },
+        { "IMAX", "imax" },
+        { "Special Edition", "special[ ._-]?edition" },
+        { "Colorized", "colou?ri[sz]ed" },
+        { "Remastered", "remaster(?:ed)?" },
+    };
+
+    private static final List<EditionKeyword> EDITION_KEYWORDS;
+
+    // Any single edition keyword as a whole word.
+    private static final String ANY_EDITION_KEYWORD;
+
+    static {
+        List<EditionKeyword> list = new ArrayList<>();
+        StringBuilder any = new StringBuilder();
+        for (String[] e : EDITION_SPELLINGS) {
+            list.add(new EditionKeyword(e[0], Pattern.compile(
+                "(?<![a-z0-9])(?:" + e[1] + ")(?![a-z0-9])", Pattern.CASE_INSENSITIVE)));
+            any.append(any.length() == 0 ? "" : "|").append(e[1]);
+        }
+        EDITION_KEYWORDS = List.copyOf(list);
+        ANY_EDITION_KEYWORD = "(?<![a-z0-9])(?:" + any + ")(?![a-z0-9])";
+    }
+
+    // An existing Plex edition tag, read leniently so that common mistakes are
+    // repaired on rename: {edition-X}, {editon-X}, {edtion-X}, {edtition-X},
+    // [edition-X}, {edition-X).
+    private static final Pattern EDITION_TAG = Pattern.compile(
+        "[{\\[(]\\s*ed[a-z]{2,6}n\\s*-\\s*([^{}\\[\\]()]*?)\\s*[}\\])]",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    // A tag that lost its opening: "Title (1970) Remastered}". Only accepted
+    // when everything before the brace is known edition keywords.
+    private static final Pattern STRAY_EDITION_CLOSE = Pattern.compile(
+        "(" + ANY_EDITION_KEYWORD + "(?:\\s*,\\s*" + ANY_EDITION_KEYWORD + ")*)\\s*}",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    // A run of edition keywords at the very end of a title with no year:
+    // "Solar.Drift.Directors.Cut" -> the run starts at ".Directors".
+    private static final Pattern TRAILING_EDITION_KEYWORDS = Pattern.compile(
+        "(?:[\\s._,\\-]*" + ANY_EDITION_KEYWORD + ")+[\\s._,\\-]*$",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    /** A filename with any edition tag removed, and that tag's value. */
+    private record WithoutTag(String base, String taggedEdition) {}
 
     // Unambiguous episode markers. Bare digit runs are deliberately absent:
     // "Solar Drift 2019 1080p" must not be read as season 20, episode 19.
@@ -96,25 +172,33 @@ public final class MovieFilenameParser {
         if (filename == null || filename.isBlank()) {
             return null;
         }
-        String base = stripExtension(filename.trim());
+        WithoutTag stripped = removeEditionTag(stripExtension(filename.trim()));
+        String base = stripped.base();
+        String tagged = stripped.taggedEdition();
         String resolution = findResolution(base);
 
         // Use the last plausible year that has some title text before it.
         // "2049 Solar Drift (2017)" -> 2017; "1917.mkv" alone -> no year.
         Matcher m = YEAR.matcher(base);
         int yearStart = -1;
+        int yearEnd = -1;
         String yearText = null;
         while (m.find()) {
             if (cleanTitle(base.substring(0, m.start())).isEmpty()) {
                 continue;
             }
             yearStart = m.start();
+            yearEnd = m.end();
             yearText = m.group(1);
         }
 
         if (yearText != null) {
+            // Edition keywords only count after the year, so a title such as
+            // "Westmark Bigger Longer Uncut (2011)" keeps its last word.
             String title = cleanTitle(base.substring(0, yearStart));
-            return new MovieNameInfo(title, Integer.valueOf(yearText), resolution);
+            String detected = tagged.isEmpty() ? detectEditions(base.substring(yearEnd)) : "";
+            return new MovieNameInfo(title, Integer.valueOf(yearText), resolution,
+                tagged, detected);
         }
 
         String titlePart = base;
@@ -122,11 +206,59 @@ public final class MovieFilenameParser {
         if (junk.find()) {
             titlePart = base.substring(0, junk.start());
         }
+        // No year: move a trailing run of edition keywords out of the title
+        // ("Solar.Drift.Directors.Cut" searches for "Solar Drift"), unless that
+        // would leave no title at all.
+        Matcher trailing = TRAILING_EDITION_KEYWORDS.matcher(titlePart);
+        if (trailing.find() && !cleanTitle(titlePart.substring(0, trailing.start())).isEmpty()) {
+            titlePart = titlePart.substring(0, trailing.start());
+        }
         String title = cleanTitle(titlePart);
         if (title.isEmpty()) {
             return null;
         }
-        return new MovieNameInfo(title, null, resolution);
+        String detected = tagged.isEmpty() ? detectEditions(base.substring(titlePart.length())) : "";
+        return new MovieNameInfo(title, null, resolution, tagged, detected);
+    }
+
+    /**
+     * Find an existing edition tag, including common misspellings, and return
+     * the name without it.
+     */
+    private static WithoutTag removeEditionTag(String base) {
+        Matcher tag = EDITION_TAG.matcher(base);
+        if (tag.find()) {
+            String value = tag.group(1).replaceAll("\\s+", " ").trim();
+            return new WithoutTag(cut(base, tag.start(), tag.end()), value);
+        }
+        Matcher stray = STRAY_EDITION_CLOSE.matcher(base);
+        if (stray.find()) {
+            return new WithoutTag(cut(base, stray.start(), stray.end()),
+                detectEditions(stray.group(1)));
+        }
+        return new WithoutTag(base, "");
+    }
+
+    private static String cut(String s, int start, int end) {
+        return s.substring(0, start) + " " + s.substring(end);
+    }
+
+    /**
+     * @param text release text such as ".Directors.Cut.Remastered.1080p"
+     * @return the edition names found, normalised, in a fixed order and joined
+     *     with ", " (e.g. "Director's Cut, Remastered"), or ""
+     */
+    static String detectEditions(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (EditionKeyword k : EDITION_KEYWORDS) {
+            if (k.pattern().matcher(text).find()) {
+                out.append(out.length() == 0 ? "" : ", ").append(k.name());
+            }
+        }
+        return out.toString();
     }
 
     /**
@@ -140,7 +272,8 @@ public final class MovieFilenameParser {
         if (filename == null) {
             return false;
         }
-        String base = stripExtension(filename.trim());
+        // An edition tag's text ("{edition-25 Years}") is not an episode number.
+        String base = removeEditionTag(stripExtension(filename.trim())).base();
         Matcher m = YEAR.matcher(base);
         int lastEnd = -1;
         while (m.find()) {

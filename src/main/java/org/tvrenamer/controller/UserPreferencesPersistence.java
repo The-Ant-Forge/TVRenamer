@@ -59,6 +59,7 @@ public class UserPreferencesPersistence {
         "movieReplacementMask",
         "movieCertificationCountry",
         "movieCoverArt",
+        "moviePlexEditions",
         "processedFileCount",
     };
 
@@ -102,6 +103,7 @@ public class UserPreferencesPersistence {
         appendElement(xml, "movieReplacementMask", prefs.getMovieReplacementMask());
         appendElement(xml, "movieCertificationCountry", prefs.getMovieCertificationCountry());
         appendElement(xml, "movieCoverArt", prefs.isMovieCoverArt());
+        appendElement(xml, "moviePlexEditions", prefs.isMoviePlexEditions());
         appendElement(xml, "processedFileCount", prefs.getProcessedFileCount());
 
         // ignoreKeywords list

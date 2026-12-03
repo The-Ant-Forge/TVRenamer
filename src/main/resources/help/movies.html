@@ -41,6 +41,15 @@
     </table>
     <p>The default <code>%T (%Y)</code> gives <code>Solar Drift (2019).mkv</code>. Movies are moved flat into the movie folder, with no subfolders. Empty brackets left by a missing year or resolution are removed.</p>
 
+    <h2>Editions (Plex)</h2>
+    <p>Plex can show several versions of one film when each file name carries an edition tag, for example <code>Solar Drift (2019) {edition-Director's Cut}.mkv</code>.</p>
+    <ul>
+        <li><strong>Existing tags are always kept.</strong> A file already named <code>... {edition-Black &amp; Chrome}.mkv</code> keeps that tag when renamed, whatever the setting below. Common mistakes are repaired: <code>{editon-...}</code>, <code>{edtion-...}</code>, <code>[edition-...}</code>, <code>{edition-...)</code> and a lone <code>Remastered}</code> are all rewritten as <code>{edition-...}</code>.</li>
+        <li><strong>Support Plex editions</strong> (Movies tab) adds a tag when the original name contains an edition keyword after the year: Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX, Special Edition, Colorized or Remastered. Spellings are normalised, so <code>Directors.Cut</code> becomes <code>Director's Cut</code>, <code>Remaster</code> becomes <code>Remastered</code> and <code>Colourised</code> becomes <code>Colorized</code>.</li>
+        <li>Several keywords are combined in a fixed order with Remastered last, e.g. <code>{edition-Unrated, Extended, Remastered}</code>.</li>
+        <li>Keywords before the year are treated as part of the title, so a film whose title ends in "Uncut" is not given an edition. When there is no year, edition words at the end of the name are left out of the TMDB search.</li>
+    </ul>
+
     <h2>Tagging</h2>
     <p>When <strong>Tag video files with metadata</strong> is on (General tab), movies are tagged with title, cast, director, producer, studio, genre, release date, tagline, synopsis, age rating and IMDb id, plus the poster as cover art (turn off with <strong>Embed poster as cover art (overwrites previous)</strong>). Existing tags and cover art are replaced: in MKV files any existing cover attachment (such as cover.png or cover.jpg) is removed before the poster is added, and in MP4 files all existing artwork is removed. If the poster cannot be downloaded, the existing cover is left in place.</p>
     <p>If a file is renamed or moved but not fully tagged, its row keeps a note in front of the new name, for example <em>Not tagged: tagging is off</em>, <em>Not tagged: mkvpropedit (MKVToolNix) not found</em>, <em>Tagging failed</em> or <em>Tagged without cover art</em>. Rows with a note are not cleared automatically, so you can see them.</p>

@@ -1456,6 +1456,32 @@ Completes the code improvement opportunities document (all 24 items done).
     reads "Embed poster as cover art (overwrites previous)".
     `MovieTagBuilder.coverAttachmentNames`, `MkvMetadataTagger.existingCoverNames`.
 
+### 78) Movies: Plex edition tags
+- **Why:** Plex shows several versions of one film when each file name carries an
+  `{edition-X}` tag. Renaming a movie rebuilt the name from the mask and silently
+  dropped any existing tag, and edition keywords in release names were lost too.
+- **Where:** `MovieFilenameParser` (`removeEditionTag`, `detectEditions`,
+  `MovieNameInfo.taggedEdition/detectedEdition`), `FilenameParser.classifyAsMovie`,
+  `FileEpisode.setMovieEditions/getMovieEdition`, `MovieReplacementFormatter.format`
+  (edition overload), `UserPreferences.moviePlexEditions` (persisted),
+  `MoviesPreferencesTab`, `help/movies.html`.
+- **What we did:**
+  - An existing `{edition-X}` tag is always kept on rename, verbatim, whatever the
+    setting. Common mistakes are read leniently and rewritten correctly:
+    `{editon-`, `{edtion-`, `{edtition-`, `[edition-...}`, `{edition-...)`, and a lone
+    keyword run followed by `}` ("(1970) Remastered}").
+  - New "Support Plex editions" option (off by default): edition keywords after the
+    year become a tag. Recognised: Criterion, Director's Cut (also Directors Cut,
+    Directors.Cut, DirectorsCut), Unrated, Ultimate, Uncut, Extended, IMAX, Special
+    Edition, Colorized (also Colourised/Colorised), Remastered (also Remaster).
+    Several are joined with ", " in a fixed order with Remastered last.
+  - Keywords before the year are left in the title, so titles that end in an edition
+    word are not misread. With no year, a trailing keyword run is moved out of the
+    title so the TMDB search uses the bare title.
+  - Text inside an edition tag no longer counts as a year or an episode number.
+  - Dry run over a 6,000-file library: all 506 existing tags read, 7 malformed tags
+    repaired, 3 files gained an edition from keywords, no false positives.
+
 ---
 
 ## Related records
