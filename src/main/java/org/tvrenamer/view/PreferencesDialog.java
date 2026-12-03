@@ -300,8 +300,12 @@ class PreferencesDialog extends Dialog {
     private TabFolder tabFolder;
     private Shell preferencesShell;
 
-    // Optional initial state applied when opening with a specific tab and pre-filled text.
-    private int initialTabIndex = -1;
+    // The Matching tab, kept so it can be selected directly. Selecting by
+    // index broke when the Movies tab was inserted before it.
+    private TabItem matchingTabItem;
+
+    // Optional initial state applied when opening on the Matching tab with pre-filled text.
+    private boolean openOnMatchingTab = false;
     private String initialOverrideFromText = null;
     private String initialOverrideToText = null;
     private String initialDisambiguationQueryText = null;
@@ -1694,6 +1698,7 @@ class PreferencesDialog extends Dialog {
     private void createOverridesTab() {
         TabItem item = new TabItem(tabFolder, SWT.NULL);
         item.setText("Matching");
+        matchingTabItem = item;
 
         Composite overridesGroup = new Composite(tabFolder, SWT.NONE);
         overridesGroup.setLayout(new GridLayout(3, false));
@@ -2917,9 +2922,8 @@ class PreferencesDialog extends Dialog {
         createContents();
 
         // Apply initial state if the dialog was opened with pre-filled data.
-        if (initialTabIndex >= 0
-                && initialTabIndex < tabFolder.getItemCount()) {
-            tabFolder.setSelection(initialTabIndex);
+        if (openOnMatchingTab && matchingTabItem != null) {
+            tabFolder.setSelection(matchingTabItem);
         }
         if (initialOverrideFromText != null
                 && !initialOverrideFromText.isEmpty()
@@ -2960,13 +2964,11 @@ class PreferencesDialog extends Dialog {
     }
 
     /**
-     * Opens the preferences dialog, auto-selecting the given tab and
-     * optionally pre-filling the Matching tab's two key fields, so the user
-     * sees what TVRenamer extracted and searched for.  Focus goes to
-     * "Replace with", ready to type an override.
+     * Opens the preferences dialog on the Matching tab, optionally
+     * pre-filling its two key fields, so the user sees what TVRenamer
+     * extracted and searched for.  Focus goes to "Replace with", ready to
+     * type an override.
      *
-     * @param tabIndex
-     *     the zero-based tab index to select (0 = General, 1 = Rename, 2 = Matching)
      * @param overrideFromText
      *     if non-empty, pre-fills the Overrides "Extracted show" field
      * @param overrideToText
@@ -2974,13 +2976,12 @@ class PreferencesDialog extends Dialog {
      * @param disambiguationQueryText
      *     if non-empty, pre-fills the Disambiguations "Query string" field
      */
-    public void open(
-        final int tabIndex,
+    public void openMatchingTab(
         final String overrideFromText,
         final String overrideToText,
         final String disambiguationQueryText
     ) {
-        this.initialTabIndex = tabIndex;
+        this.openOnMatchingTab = true;
         this.initialOverrideFromText = overrideFromText;
         this.initialOverrideToText = overrideToText;
         this.initialDisambiguationQueryText = disambiguationQueryText;

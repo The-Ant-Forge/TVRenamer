@@ -1538,8 +1538,7 @@ public final class ResultsTable
      */
     private void openMatchingRule(final String extractedName) {
         PreferencesDialog preferencesDialog = new PreferencesDialog(shell);
-        preferencesDialog.open(
-            2,
+        preferencesDialog.openMatchingTab(
             StringUtils.makeQueryString(extractedName),
             prefs.resolveShowName(extractedName),
             StringUtils.makeQueryString(prefs.resolveShowName(extractedName))
