@@ -69,6 +69,25 @@ class MovieRenameTest {
     }
 
     @Test
+    void directorTokenUsesFirstDirector() {
+        Movie m = new Movie(501, "tt9000001", "Solar Drift", 2019, "2019-06-14", "", "",
+            List.of(), List.of(), List.of("Ada Marsh", "Bo Lind"), List.of(), "", "", "");
+        assertEquals("Ada Marsh - Solar Drift (2019)",
+            MovieReplacementFormatter.format("%D - %T (%Y)", m, ""));
+    }
+
+    @Test
+    void missingDirectorLeavesNoDanglingSeparator() {
+        Movie m = movie("Solar Drift", 2019);
+        assertEquals("Solar Drift (2019)",
+            MovieReplacementFormatter.format("%D - %T (%Y)", m, ""));
+        assertEquals("Solar Drift - 2019",
+            MovieReplacementFormatter.format("%T - %D - %Y", m, ""));
+        assertEquals("Solar Drift (2019)",
+            MovieReplacementFormatter.format("%T (%Y) - %D", m, ""));
+    }
+
+    @Test
     void missingYearAndResolutionLeaveNoEmptyBrackets() {
         assertEquals("Solar Drift",
             MovieReplacementFormatter.format("%T (%Y) [%r]", movie("Solar Drift", null), ""));
