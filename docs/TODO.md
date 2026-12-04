@@ -170,6 +170,33 @@ as an actual problem.
 
 ---
 
+## From Code Review Round 5 (docs/Code-Review-261204.md, out of scope)
+
+- **Preview from the executing code:** compute the preview with the same logic
+  MoveRunner/FileMover use, so `versions\`, "(2)" suffixes and case changes show
+  before the user clicks Rename.
+- **Batch undo journal:** log source and destination per batch so a bad rename
+  can be reversed.
+- **External-tool re-detect action** (carried from Round 4): re-run tool
+  detection from the UI after installing a tool, without restarting.
+- **ResultsTable decomposition** (carried from Round 4, now ~3,460 lines):
+  extract the row-sort model and the listing-callback factory first.
+- **TVDB v4 per-episode DVD fallback** reusing the DVD dual index (alternative to
+  deleting it).
+- **TVMaze specials and aliases:** map specials to S00; use aliases in scoring.
+- **Watchdog for rows stuck on "Downloading".**
+- **Long paths (>260) in external tools.**
+- **More movie containers:** treat `.avi` and others as possible movies.
+- **Poster thumbnail cache** across chooser openings.
+- **Re-filter existing rows** when the allowed-extensions list changes.
+- **Matching rows offline:** "save unvalidated" option; validate pins against
+  the provider selected in the dialog.
+- **Format preview from EpisodeReplacementFormatter** instead of a duplicated
+  replace chain.
+- **SpotBugs ratcheting baseline** (fail on new bugs only).
+
+---
+
 ## Backlog suggestions / how to use this file
 
 - Treat sections above as a backlog seed, not a mandate.
