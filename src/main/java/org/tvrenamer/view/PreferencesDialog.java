@@ -222,9 +222,12 @@ class PreferencesDialog extends Dialog {
         final Composite group,
         boolean setSize
     ) {
+        // No text limit: these fields hold folder paths, rename formats and
+        // keyword lists, and SWT's setText silently truncates to the limit,
+        // so a browsed path longer than the limit was cut mid-name. Callers
+        // that need a cap set one themselves.
         final Text textObj = new Text(group, SWT.BORDER);
         textObj.setText(text);
-        textObj.setTextLimit(99);
         GridData layout;
         if (setSize) {
             layout = new GridData(
