@@ -1379,7 +1379,7 @@ class PreferencesDialog extends Dialog {
 
     private void createOverridesTab() {
         TabItem item = new TabItem(tabFolder, SWT.NULL);
-        item.setText("Matching");
+        item.setText(MATCHING_LABEL);
         matchingTabItem = item;
 
         Composite overridesGroup = new Composite(tabFolder, SWT.NONE);
