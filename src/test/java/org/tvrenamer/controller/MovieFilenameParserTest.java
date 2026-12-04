@@ -86,6 +86,23 @@ class MovieFilenameParserTest {
         assertFalse(MovieFilenameParser.hasNumberAfterYear("Solar Drift (2019).mkv"));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "Solar Drift (2019) 2160p 23.976fps.mkv",
+        "Solar Drift (2019) 2160p 23.976 fps.mkv",
+        "Solar Drift (2019) 10 bit.mkv",
+        "Solar Drift (2019) 10-bit.mkv",
+        "Solar Drift (2019) 10 Bits.mkv",
+        "Solar Drift (2019) 60 FPS.mkv",
+        "Solar Drift (2019) 60fps.mkv",
+        "Solar Drift (2019) 12 bit HDR.mkv",
+        "Solar Drift (2019) 16 CH.mkv",
+        "'Solar Drift (2019) 23,976.mkv'",
+    })
+    void frameRateBitDepthAndChannelsAreNotEpisodeNumbers(String name) {
+        assertFalse(MovieFilenameParser.hasNumberAfterYear(name), name);
+    }
+
     @Test
     void extensionCheck() {
         assertTrue(MovieFilenameParser.hasMovieExtension("a.MKV"));
@@ -206,6 +223,9 @@ class MovieFilenameParserTest {
         "The Quiet Ones (2021).mp4",
         "Solar Drift.mkv",
         "/Movies/Harbor 2049 (2017).mkv",
+        "Solar Drift (2019) 2160p 23.976fps.mkv",
+        "Solar Drift (2019) 10 bit.mkv",
+        "Solar Drift (2019) 60 FPS.mkv",
     })
     void classifiesMovies(String path) {
         FileEpisode ep = parsed(path);
