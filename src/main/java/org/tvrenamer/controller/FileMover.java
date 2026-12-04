@@ -636,7 +636,11 @@ public class FileMover implements Callable<Boolean> {
         Path destDir = destRoot;
         String filename = destBasename + destSuffix;
         boolean usingDuplicatesDir = false;
-        if (destIndex != null) {
+        // A file already at its clean name keeps it, even if it was given an
+        // index: "already in place" wins over a version suffix.
+        boolean occupiesCleanName = destIndex != null
+            && FileUtilities.isSameFile(realSrc, destRoot.resolve(filename));
+        if (destIndex != null && !occupiesCleanName) {
             if (userPrefs.isMoveEnabled()) {
                 destDir = destRoot.resolve(DUPLICATES_DIRECTORY);
                 usingDuplicatesDir = true;

@@ -313,10 +313,15 @@ public class MoveRunner implements Runnable {
      *   a list of FileMover tasks to be done
      * @param destDir
      *   the name of the destination directory
+     * @param batchSources
+     *   the current path of every file in the batch (see {@link #pathKey}),
+     *   across all destination directories; these are never treated as
+     *   files already at the destination
      */
     private static void resolveConflicts(
         List<FileMover> listOfMoves,
-        String destDir
+        String destDir,
+        Set<Path> batchSources
     ) {
         // Group by conflict key (see conflictKey): video files that differ
         // only by extension (.mp4 vs .mkv) conflict with each other, but a
@@ -343,11 +348,40 @@ public class MoveRunner implements Runnable {
                 existing = existingConflicts(destDir, desired, moves);
             }
 
-            int nFiles = existing.size() + moves.size();
-            if (nFiles > 1) {
-                addIndices(moves, existing);
+            // A file that is itself being moved is not an existing conflict:
+            // in rename-only mode every file would otherwise find itself (and
+            // its siblings) in the folder.  It may move away; if it stays, it
+            // is handled as an occupant below.
+            existing.removeIf(p -> batchSources.contains(pathKey(p)));
+
+            // A file already sitting at its desired name occupies that name:
+            // it keeps it, and the others are indexed after it, whatever
+            // their sizes.  Re-tidying a library must not push the library
+            // copy into versions\.
+            List<FileMover> toIndex = new LinkedList<>();
+            for (FileMover move : moves) {
+                Path desiredPath = Paths.get(destDir).resolve(move.getDesiredDestName());
+                if (pathKey(move.getCurrentPath()).equals(pathKey(desiredPath))) {
+                    existing.add(desiredPath);
+                } else {
+                    toIndex.add(move);
+                }
+            }
+
+            int nFiles = existing.size() + toIndex.size();
+            if (nFiles > 1 && !toIndex.isEmpty()) {
+                addIndices(toIndex, existing);
             }
         }
+    }
+
+    /**
+     * Comparable form of a path: absolute and normalized.  Path equality is
+     * case-insensitive on Windows, so a file whose name differs from its
+     * desired name only by case still counts as the same file there.
+     */
+    private static Path pathKey(final Path p) {
+        return p.toAbsolutePath().normalize();
     }
 
     /**
@@ -496,11 +530,15 @@ public class MoveRunner implements Runnable {
 
         // Group by destination directory for conflict resolution.
         final Map<String, List<FileMover>> mappings = mapByDestDir(episodes);
+        final Set<Path> batchSources = new HashSet<>();
+        for (FileMover move : episodes) {
+            batchSources.add(pathKey(move.getCurrentPath()));
+        }
         // Skip conflict resolution if user wants to always overwrite.
         // When overwrite is enabled, FileMover will handle replacing existing files.
         if (!UserPreferences.getInstance().isAlwaysOverwriteDestination()) {
             for (Map.Entry<String, List<FileMover>> e : mappings.entrySet()) {
-                resolveConflicts(e.getValue(), e.getKey());
+                resolveConflicts(e.getValue(), e.getKey(), batchSources);
             }
         }
 

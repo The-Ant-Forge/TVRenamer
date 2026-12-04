@@ -215,7 +215,6 @@ class MoveRunnerBatchTest {
     // ---------- #2: the batch's own sources are not conflicts ----------
 
     @Test
-    @Disabled("pins Round 5 #2; enabled by the fix")
     void renameInPlaceDoesNotConflictWithItself() throws IOException {
         prefs.setMoveSelected(false);
         Path dir = tmp.resolve("library");
@@ -228,7 +227,6 @@ class MoveRunnerBatchTest {
     }
 
     @Test
-    @Disabled("pins Round 5 #1 and #2; enabled by the fix")
     void renameInPlaceVideoAndSubtitle() throws IOException {
         prefs.setMoveSelected(false);
         Path dir = tmp.resolve("library");
@@ -241,7 +239,6 @@ class MoveRunnerBatchTest {
     }
 
     @Test
-    @Disabled("pins Round 5 #1 and #2; enabled by the fix")
     void retidyingFilesAlreadyInTheLibraryLeavesThemAlone() throws IOException {
         Path season = seasonDir();
         FileEpisode mkv = episode(season, CLEAN + ".mkv", "video-bytes-video-bytes");
@@ -256,7 +253,6 @@ class MoveRunnerBatchTest {
     }
 
     @Test
-    @Disabled("pins Round 5 #2; enabled by the fix")
     void fileAlreadyInPlaceWinsOverANewArrival() throws IOException {
         // The in-place copy is SMALLER, so size ordering alone would hand the
         // clean name to the newcomer and push the library copy into versions.
