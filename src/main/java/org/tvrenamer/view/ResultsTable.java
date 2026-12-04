@@ -2075,7 +2075,7 @@ public final class ResultsTable
         if (!doRename && !doMove) {
             tooltip =
                 "Dry Run: no rename and no move will be performed.\n\n" +
-                "Turn on renaming in Preferences (Renaming tab) and/or enable Move using the session checkbox.";
+                "Turn on renaming in Preferences (Rename & Move tab) and/or enable Move using the session checkbox.";
         } else if (doRename && !doMove) {
             tooltip = RENAME_TOOLTIP;
         } else if (!doRename && doMove) {

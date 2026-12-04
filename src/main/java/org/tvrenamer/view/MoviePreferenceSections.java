@@ -2,6 +2,7 @@ package org.tvrenamer.view;
 
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -21,7 +22,7 @@ import org.tvrenamer.model.util.Constants;
 
 /**
  * The movie parts of the Preferences dialog. The dialog groups settings by
- * task (Renaming, Moving, Data Sources, Tagging), and each of those tabs has
+ * task (Rename &amp; Move, Data Sources, Tagging), and each of those tabs has
  * a Movies section below its TV one; this class builds those sections into
  * the page the dialog hands it, under a header the dialog has already added.
  *
@@ -35,12 +36,15 @@ final class MoviePreferenceSections {
     static final String TMDB_KEY_TEXT = "TMDB key:";
     static final String OMDB_KEY_TEXT = "OMDb key:";
     static final String RATING_COUNTRY_TEXT = "Rating country:";
+    static final String RESULT_TEXT = "Result";
 
     // Fictional sample for the format preview, run through the real formatter
     // so the preview matches what a rename produces.
     private static final Movie PREVIEW_MOVIE = new Movie(0, "", "Solar Drift", 2019,
         "", "", "", List.of(), List.of(), List.of("Ada Marsh"), List.of(), "", "", "");
     private static final String PREVIEW_RESOLUTION = "1080p";
+    // What the sample file is called before renaming, shown when renaming is off.
+    private static final String PREVIEW_ORIGINAL_NAME = "Solar.Drift.2019.1080p.mkv";
 
     private static final String[][] TOKENS = {
         { MovieReplacementFormatter.TITLE_TOKEN, "Title" },
@@ -53,13 +57,15 @@ final class MoviePreferenceSections {
     private final ThemePalette palette;
     private final UserPreferences prefs;
 
-    // Renaming
+    // Rename & Move
     private Text maskText;
     private Label previewLabel;
     private Button plexEditionsCheckbox;
-    // Moving
     private Text movieDirText;
     private Button movieDirButton;
+    private Supplier<String> tvDir = () -> "";
+    private boolean renameOn = true;
+    private boolean moveOn = true;
     // Data sources
     private Button detectCheckbox;
     private Text tmdbKeyText;
@@ -77,8 +83,16 @@ final class MoviePreferenceSections {
 
     // ---- sections ----
 
-    /** Token pills, format field, preview and the Plex editions option. */
-    void createRenaming(Composite page, int labelWidth, int wrapWidth) {
+    /**
+     * Token pills, format field, movie folder, the full-path result line and
+     * the Plex editions option.
+     *
+     * @param tvDirectory the TV directory as currently typed, used for the
+     *                    result line when the movie folder is blank
+     */
+    void createOutput(Composite page, int labelWidth, int wrapWidth,
+                      Supplier<String> tvDirectory) {
+        this.tvDir = tvDirectory;
         Composite pills = TokenPills.createContainer(page, wrapWidth);
 
         Composite formatRow = grid(page, 2, 0);
@@ -93,34 +107,14 @@ final class MoviePreferenceSections {
             TokenPills.add(pills, t[0] + " : " + t[1], t[0], maskText);
         }
 
-        Composite previewRow = grid(page, 2, 0);
-        label(previewRow, "Preview", labelWidth);
-        previewLabel = new Label(previewRow, SWT.NONE);
-        previewLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        maskText.addModifyListener(e -> updatePreview());
-        updatePreview();
-
-        plexEditionsCheckbox = new Button(page, SWT.CHECK);
-        plexEditionsCheckbox.setText(
-            "Support Plex editions: add {edition-Director's Cut} etc. from the file name");
-        plexEditionsCheckbox.setToolTipText(
-            "Recognises Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX,\n"
-            + "Special Edition, Colorized and Remastered after the year in the original name.\n"
-            + "Existing {edition-...} tags are always kept (and misspelled ones repaired).");
-        plexEditionsCheckbox.setSelection(prefs.isMoviePlexEditions());
-        ThemeManager.applyPalette(page, palette);
-    }
-
-    /** The movie destination folder. */
-    void createFolder(Composite page, int labelWidth) {
-        Composite row = grid(page, 3, 6);
-        label(row, MOVIE_FOLDER_TEXT, labelWidth)
+        Composite dirRow = grid(page, 3, 0);
+        label(dirRow, MOVIE_FOLDER_TEXT, labelWidth)
             .setToolTipText("Movies are moved flat into this folder, with no subfolders.");
-        movieDirText = new Text(row, SWT.BORDER);
+        movieDirText = new Text(dirRow, SWT.BORDER);
         movieDirText.setText(prefs.getMovieDestinationDirectoryName());
         movieDirText.setMessage("Same as TV directory");
         movieDirText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        movieDirButton = new Button(row, SWT.PUSH);
+        movieDirButton = new Button(dirRow, SWT.PUSH);
         movieDirButton.setText(Constants.DEST_DIR_BUTTON_TEXT);
         movieDirButton.addListener(SWT.Selection, e -> {
             DirectoryDialog dd = new DirectoryDialog(shell);
@@ -131,6 +125,23 @@ final class MoviePreferenceSections {
                 movieDirText.setText(dir);
             }
         });
+
+        Composite previewRow = grid(page, 2, 0);
+        label(previewRow, RESULT_TEXT, labelWidth);
+        previewLabel = new Label(previewRow, SWT.NONE);
+        previewLabel.setLayoutData(resultLayoutData());
+        maskText.addModifyListener(e -> refreshPreview());
+        movieDirText.addModifyListener(e -> refreshPreview());
+        refreshPreview();
+
+        plexEditionsCheckbox = new Button(page, SWT.CHECK);
+        plexEditionsCheckbox.setText(
+            "Support Plex editions: add {edition-Director's Cut} etc. from the file name");
+        plexEditionsCheckbox.setToolTipText(
+            "Recognises Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX,\n"
+            + "Special Edition, Colorized and Remastered after the year in the original name.\n"
+            + "Existing {edition-...} tags are always kept (and misspelled ones repaired).");
+        plexEditionsCheckbox.setSelection(prefs.isMoviePlexEditions());
         ThemeManager.applyPalette(page, palette);
     }
 
@@ -176,13 +187,17 @@ final class MoviePreferenceSections {
     // ---- enablement (driven by the dialog's master checkboxes) ----
 
     void setRenameEnabled(boolean on) {
+        renameOn = on;
         maskText.setEnabled(on);
         plexEditionsCheckbox.setEnabled(on);
+        refreshPreview();
     }
 
     void setMoveEnabled(boolean on) {
+        moveOn = on;
         movieDirText.setEnabled(on);
         movieDirButton.setEnabled(on);
+        refreshPreview();
     }
 
     void setTaggingEnabled(boolean on) {
@@ -203,17 +218,39 @@ final class MoviePreferenceSections {
 
     // ---- preview ----
 
-    private void updatePreview() {
+    /**
+     * Recompute the result line: where the sample movie would end up with the
+     * settings as currently typed. Also called by the dialog when the TV
+     * directory changes, since a blank movie folder falls back to it.
+     */
+    void refreshPreview() {
         if (previewLabel == null || previewLabel.isDisposed()) {
             return;
         }
-        String mask = maskText.getText();
-        if (mask.isBlank()) {
-            mask = Constants.DEFAULT_MOVIE_REPLACEMENT_MASK;
+        String name = PREVIEW_ORIGINAL_NAME;
+        if (renameOn) {
+            String mask = maskText.getText();
+            if (mask.isBlank()) {
+                mask = Constants.DEFAULT_MOVIE_REPLACEMENT_MASK;
+            }
+            name = MovieReplacementFormatter.format(mask, PREVIEW_MOVIE, PREVIEW_RESOLUTION)
+                + ".mkv";
         }
-        previewLabel.setText(
-            MovieReplacementFormatter.format(mask, PREVIEW_MOVIE, PREVIEW_RESOLUTION) + ".mkv");
+        String path = OutputPreview.moviePath(name, moveOn, movieDirText.getText(), tvDir.get());
+        previewLabel.setText(path);
+        previewLabel.setToolTipText(path);
         previewLabel.getParent().layout(true);
+    }
+
+    /**
+     * Layout data for a result line. The tiny width hint keeps a long path from
+     * widening the dialog: the label still fills the row, and anything past the
+     * edge is clipped (the tooltip has the whole path).
+     */
+    static GridData resultLayoutData() {
+        GridData gd = new GridData(SWT.FILL, SWT.CENTER, true, false);
+        gd.widthHint = 10;
+        return gd;
     }
 
     // ---- validation ----

@@ -1514,6 +1514,24 @@ Completes the code improvement opportunities document (all 24 items done).
 - **What we did:** Removed the field, getter, enum value, `EpisodeDb.preload()` and
   its startup call, and every help mention.
 
+### 81) Renaming and Moving merged into one Rename & Move tab
+- **Why:** After #79 every tab was less than half full except Matching, and the
+  Renaming and Moving tabs answer one question: what is the file called and where
+  does it end up. Splitting them hid half of the answer.
+- **Where:** `PreferencesDialog.createRenameMoveTab`, `MoviePreferenceSections.createOutput`,
+  new `OutputPreview` (+ `OutputPreviewTest`), `Constants.RENAME_MOVE_LABEL`,
+  `preferences.html`, `movies.html`.
+- **What we did:**
+  - Tabs are now General, Rename & Move, Data Sources, Tagging, Matching.
+  - Enable renaming, Enable moving and Remove emptied directories share the top row.
+  - TV and Movies sections each hold tokens, format, folder (and season prefix for
+    TV), then a Result line with the full destination path for a sample file. It
+    follows the master checkboxes: original name when renaming is off,
+    `(current folder)` when moving is off.
+  - The path rules live in `OutputPreview` so they are unit tested; they mirror
+    `FileEpisode.getMoveToDirectory()` (show folder, optional season folder; movies
+    flat, falling back to the TV folder).
+
 ---
 
 ## Related records

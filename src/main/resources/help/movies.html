@@ -18,7 +18,7 @@
         <li>Get a free API key from <a href="https://www.themoviedb.org/" target="_blank">TMDB</a> (account settings &rarr; API). Either the v3 API key or the v4 read access token works.</li>
         <li>Open <strong>Preferences &rarr; Data Sources</strong>, paste the key into <strong>TMDB key</strong> and click <strong>Validate</strong>.</li>
         <li>Optionally add an <a href="https://www.omdbapi.com/" target="_blank">OMDb</a> key. It is only used to fill in the US age rating when TMDB has none.</li>
-        <li>Choose a <strong>Movie Directory</strong> on the <strong>Moving</strong> tab (leave blank to use the TV directory) and a movie <strong>Rename Format</strong> on the <strong>Renaming</strong> tab.</li>
+        <li>Choose a movie <strong>Rename Format</strong> and a <strong>Movie Directory</strong> (leave blank to use the TV directory) on the <strong>Rename &amp; Move</strong> tab.</li>
     </ol>
 
     <h2>How files are classified</h2>
@@ -46,7 +46,7 @@
     <p>Plex can show several versions of one film when each file name carries an edition tag, for example <code>Solar Drift (2019) {edition-Director's Cut}.mkv</code>.</p>
     <ul>
         <li><strong>Existing tags are always kept.</strong> A file already named <code>... {edition-Black &amp; Chrome}.mkv</code> keeps that tag when renamed, whatever the setting below. Common mistakes are repaired: <code>{editon-...}</code>, <code>{edtion-...}</code>, <code>[edition-...}</code>, <code>{edition-...)</code> and a lone <code>Remastered}</code> are all rewritten as <code>{edition-...}</code>.</li>
-        <li><strong>Support Plex editions</strong> (Renaming tab) adds a tag when the original name contains an edition keyword after the year: Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX, Special Edition, Colorized or Remastered. Spellings are normalised, so <code>Directors.Cut</code> becomes <code>Director's Cut</code>, <code>Remaster</code> becomes <code>Remastered</code> and <code>Colourised</code> becomes <code>Colorized</code>.</li>
+        <li><strong>Support Plex editions</strong> (Rename &amp; Move tab) adds a tag when the original name contains an edition keyword after the year: Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX, Special Edition, Colorized or Remastered. Spellings are normalised, so <code>Directors.Cut</code> becomes <code>Director's Cut</code>, <code>Remaster</code> becomes <code>Remastered</code> and <code>Colourised</code> becomes <code>Colorized</code>.</li>
         <li>Several keywords are combined in a fixed order with Remastered last, e.g. <code>{edition-Unrated, Extended, Remastered}</code>.</li>
         <li>Keywords before the year are treated as part of the title, so a film whose title ends in "Uncut" is not given an edition. When there is no year, edition words at the end of the name are left out of the TMDB search.</li>
     </ul>

@@ -125,8 +125,8 @@ public class Constants {
     // ---- Preferences dialog labels and tooltips ----
 
     public static final String GENERAL_LABEL = "General";
-    public static final String RENAMING_LABEL = "Renaming";
-    public static final String MOVING_LABEL = "Moving";
+    // "&&" shows as a single "&": SWT treats a lone "&" as a mnemonic marker.
+    public static final String RENAME_MOVE_LABEL = "Rename && Move";
     public static final String DATA_SOURCES_LABEL = "Data Sources";
     public static final String TAGGING_LABEL = "Tagging";
     public static final String MOVE_SELECTED_TEXT = "Enable moving";

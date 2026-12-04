@@ -61,8 +61,8 @@ class PreferencesDialog extends Dialog {
 
     private static final char DOUBLE_QUOTE = '"';
 
-    // Preview label for rename format
-    private Label renameFormatPreviewLabel;
+    // Full-path result line for the sample episode on the Rename & Move tab
+    private Label tvResultLabel;
 
     // The controls to save
     private Button moveSelectedCheckbox;
@@ -187,8 +187,7 @@ class PreferencesDialog extends Dialog {
         // Movies section where both apply.
         movieSections = new MoviePreferenceSections(preferencesShell, themePalette, prefs);
         createGeneralTab();
-        createRenameTab();
-        createMovingTab();
+        createRenameMoveTab();
         createDataSourcesTab();
         createTaggingTab();
         createOverridesTab();
@@ -521,7 +520,7 @@ class PreferencesDialog extends Dialog {
      * Build the season-prefix controls into a two-column-equal row: the label and
      * (narrow) prefix field occupy a nested cell in the left column, and the
      * leading-zero checkbox takes the right column so it aligns with the other
-     * right-side checkboxes on the Moving tab.
+     * right-side checkboxes on the Rename &amp; Move tab.
      *
      * @param seasonRow a two-column-equal composite
      * @param labelW    shared label width so the prefix field lines up with the
@@ -564,7 +563,6 @@ class PreferencesDialog extends Dialog {
     // pills flow onto several lines instead of widening the dialog.
     private static final int PILL_WRAP_WIDTH = 620;
 
-    private static final String PREVIEW_TEXT = "Preview";
     private static final String SUBTITLE_LANGUAGE_TEXT = "Default language";
     private static final String TV_SECTION = "TV Episodes";
     private static final String MOVIES_SECTION = "Movies";
@@ -689,14 +687,36 @@ class PreferencesDialog extends Dialog {
             prefs.checkForUpdates(), appChecks, GridData.BEGINNING, 1);
     }
 
-    private void createRenameTab() {
-        final Composite page = createTabPage(RENAMING_LABEL);
+    /**
+     * Renaming and moving together: they answer one question, what a file is
+     * called and where it ends up. Each section ends in a Result line showing
+     * the full path for a sample file, so the effect of every field (and of
+     * the two master checkboxes) is visible in one place.
+     */
+    private void createRenameMoveTab() {
+        final Composite page = createTabPage(RENAME_MOVE_LABEL);
+        final Composite masters = createSubForm(page, 3, false);
         renameSelectedCheckbox = createCheckbox(
             RENAME_SELECTED_TEXT, RENAME_SELECTED_TOOLTIP,
-            prefs.isRenameSelected(), page, GridData.BEGINNING, 1);
-        // Top of the page: do not let it grab the spare height.
+            prefs.isRenameSelected(), masters, GridData.BEGINNING, 1);
+        moveSelectedCheckbox = createCheckbox(
+            MOVE_SELECTED_TEXT, MOVE_SELECTED_TOOLTIP,
+            prefs.isMoveSelected(), masters, GridData.BEGINNING, 1);
+        rmdirEmptyCheckbox = createCheckbox(
+            REMOVE_EMPTIED_TEXT, REMOVE_EMPTIED_TOOLTIP,
+            prefs.isRemoveEmptiedDirectories(), masters, GridData.BEGINNING, 1);
+        // Top of the page: none of them may grab the spare height.
         renameSelectedCheckbox.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
-        final int labelW = labelWidth(page, RENAME_FORMAT_TEXT, PREVIEW_TEXT);
+        final GridData moveData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        moveData.horizontalIndent = 24;
+        moveSelectedCheckbox.setLayoutData(moveData);
+        final GridData rmdirData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+        rmdirData.horizontalIndent = 24;
+        rmdirEmptyCheckbox.setLayoutData(rmdirData);
+
+        final int labelW = labelWidth(page, RENAME_FORMAT_TEXT, DEST_DIR_TEXT,
+            SEASON_PREFIX_TEXT, MoviePreferenceSections.MOVIE_FOLDER_TEXT,
+            MoviePreferenceSections.RESULT_TEXT);
 
         // --- TV ---
         createSectionHeader(TV_SECTION, page);
@@ -711,31 +731,7 @@ class PreferencesDialog extends Dialog {
             TokenPills.add(pills, token.toString(), token.getToken(), replacementStringText);
         }
 
-        final Composite previewRow = createSubForm(page, 2, false);
-        createFormLabel(previewRow, PREVIEW_TEXT, null, labelW);
-        renameFormatPreviewLabel = new Label(previewRow, SWT.NONE);
-        renameFormatPreviewLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        replacementStringText.addModifyListener(e -> updateRenameFormatPreview());
-        updateRenameFormatPreview();
-
-        // --- Movies ---
-        createSectionHeader(MOVIES_SECTION, page);
-        movieSections.createRenaming(page, labelW, PILL_WRAP_WIDTH);
-    }
-
-    private void createMovingTab() {
-        final Composite page = createTabPage(MOVING_LABEL);
-        moveSelectedCheckbox = createCheckbox(
-            MOVE_SELECTED_TEXT, MOVE_SELECTED_TOOLTIP,
-            prefs.isMoveSelected(), page, GridData.BEGINNING, 1);
-        // Top of the page: do not let it grab the spare height.
-        moveSelectedCheckbox.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
-        final int labelW = labelWidth(page, DEST_DIR_TEXT, SEASON_PREFIX_TEXT,
-            MoviePreferenceSections.MOVIE_FOLDER_TEXT);
-
-        // --- TV ---
-        createSectionHeader(TV_SECTION, page);
-        final Composite destForm = createSectionContent(page, 3, false);
+        final Composite destForm = createSubForm(page, 3, false);
         createFormLabel(destForm, DEST_DIR_TEXT, DEST_DIR_TOOLTIP, labelW);
         destDirText = createText(prefs.getDestinationDirectoryName(), destForm, false);
         destDirButton = createDestDirButton(destForm);
@@ -745,16 +741,26 @@ class PreferencesDialog extends Dialog {
         final Composite seasonRow = createSubForm(page, 2, true);
         createSeasonPrefixControls(seasonRow, labelW);
 
+        final Composite resultRow = createSubForm(page, 2, false);
+        createFormLabel(resultRow, MoviePreferenceSections.RESULT_TEXT, null, labelW);
+        tvResultLabel = new Label(resultRow, SWT.NONE);
+        tvResultLabel.setLayoutData(MoviePreferenceSections.resultLayoutData());
+
         // --- Movies ---
         createSectionHeader(MOVIES_SECTION, page);
-        movieSections.createFolder(page, labelW);
+        movieSections.createOutput(page, labelW, PILL_WRAP_WIDTH, destDirText::getText);
 
-        // --- After moving ---
-        createSectionHeader("After Moving", page);
-        final Composite afterForm = createSectionContent(page, 1, false);
-        rmdirEmptyCheckbox = createCheckbox(
-            REMOVE_EMPTIED_TEXT, REMOVE_EMPTIED_TOOLTIP,
-            prefs.isRemoveEmptiedDirectories(), afterForm, GridData.BEGINNING, 1);
+        // Everything that changes either result line. (The master checkboxes
+        // refresh both through initializeControls.) The season prefix listener
+        // runs after the one that keeps seasonPrefixString current.
+        replacementStringText.addModifyListener(e -> updateTvResult());
+        seasonPrefixText.addModifyListener(e -> updateTvResult());
+        seasonPrefixLeadingZeroCheckbox.addListener(SWT.Selection, e -> updateTvResult());
+        destDirText.addModifyListener(e -> {
+            updateTvResult();
+            movieSections.refreshPreview();
+        });
+        updateTvResult();
     }
 
     private void createDataSourcesTab() {
@@ -898,6 +904,7 @@ class PreferencesDialog extends Dialog {
             toggleEnableControls(on, destDirText, destDirButton, seasonPrefixText,
                 seasonPrefixLeadingZeroCheckbox, rmdirEmptyCheckbox);
             movieSections.setMoveEnabled(on);
+            updateTvResult();
         };
         applyMove.run();
         moveSelectedCheckbox.addListener(SWT.Selection, e -> applyMove.run());
@@ -907,6 +914,7 @@ class PreferencesDialog extends Dialog {
             final boolean on = renameSelectedCheckbox.getSelection();
             replacementStringText.setEnabled(on);
             movieSections.setRenameEnabled(on);
+            updateTvResult();
         };
         applyRename.run();
         renameSelectedCheckbox.addListener(SWT.Selection, e -> applyRename.run());
@@ -970,7 +978,7 @@ class PreferencesDialog extends Dialog {
     /**
      * Set the v4 validation status label's text and re-layout its row, so a message
      * set after the dialog was first laid out is not clipped (the label is created
-     * empty). Mirrors the dynamic relayout in {@link #updateRenameFormatPreview()}.
+     * empty). Mirrors the dynamic relayout in {@link #updateTvResult()}.
      */
     /**
      * Update a Matching-tab hover-tip label, toggling its layout exclusion so an
@@ -1297,7 +1305,8 @@ class PreferencesDialog extends Dialog {
         });
     }
 
-    // Sample data for rename format preview
+    // Sample data for the TV result line
+    private static final String PREVIEW_ORIGINAL_NAME = "Rover.S02E05.720p.mkv";
     private static final String PREVIEW_SHOW_NAME = "Rover";
     private static final int PREVIEW_SEASON = 2;
     private static final int PREVIEW_EPISODE = 5;
@@ -1308,10 +1317,11 @@ class PreferencesDialog extends Dialog {
     private static final int PREVIEW_DAY = 26;
 
     /**
-     * Update the rename format preview label with sample data.
+     * Update the TV result line: the full path the sample episode would end up
+     * at with the settings as currently typed.
      */
-    private void updateRenameFormatPreview() {
-        if (renameFormatPreviewLabel == null || renameFormatPreviewLabel.isDisposed()) {
+    private void updateTvResult() {
+        if (tvResultLabel == null || tvResultLabel.isDisposed()) {
             return;
         }
         if (replacementStringText == null || replacementStringText.isDisposed()) {
@@ -1343,10 +1353,17 @@ class PreferencesDialog extends Dialog {
         // Sanitize for display (same as EpisodeReplacementFormatter does)
         preview = StringUtils.sanitiseTitle(preview);
 
-        renameFormatPreviewLabel.setText(preview);
+        final String name = renameSelectedCheckbox.getSelection()
+            ? preview + ".mkv"
+            : PREVIEW_ORIGINAL_NAME;
+        final String path = OutputPreview.tvPath(name, moveSelectedCheckbox.getSelection(),
+            destDirText.getText(), PREVIEW_SHOW_NAME, seasonPrefixString,
+            seasonPrefixLeadingZeroCheckbox.getSelection(), PREVIEW_SEASON);
+        tvResultLabel.setText(path);
+        tvResultLabel.setToolTipText(path);
 
         // Request layout to accommodate changed text width
-        Composite parent = renameFormatPreviewLabel.getParent();
+        Composite parent = tvResultLabel.getParent();
         if (parent != null && !parent.isDisposed()) {
             parent.layout(true);
         }
