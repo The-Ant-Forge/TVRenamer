@@ -234,4 +234,25 @@ public class UserPreferencesPersistenceTest {
         assertEquals("C:\\Media\\Movies", loaded.getMovieDestinationDirectoryName());
         assertEquals("abc123", loaded.getTvdbV4ApiKey());
     }
+
+    @Test
+    @DisplayName("Ignore keywords: absent keeps default; empty and custom round-trip")
+    void ignoreKeywordsPersistence(@TempDir Path tmpDir) throws Exception {
+        // A prefs file with no ignoreKeywords element gets the default.
+        UserPreferences old = readFromXml(tmpDir, "");
+        assertEquals(java.util.List.of("sample"), old.getIgnoreKeywords());
+
+        UserPreferences custom = UserPreferences.fromParsedXml(null, null, null, null);
+        custom.setIgnoreKeywords("proof, extras");
+        UserPreferences loaded = roundTrip(custom, tmpDir);
+        assertEquals(java.util.List.of("proof", "extras"), loaded.getIgnoreKeywords());
+
+        UserPreferences cleared = UserPreferences.fromParsedXml(null, null, null, null);
+        cleared.setIgnoreKeywords("");
+        assertTrue(cleared.getIgnoreKeywords().isEmpty());
+        loaded = roundTrip(cleared, tmpDir);
+        assertTrue(loaded.getIgnoreKeywords().isEmpty(),
+                "a cleared list must stay empty, not revert to the default");
+        assertEquals("", loaded.getIgnoredKeywordsString());
+    }
 }

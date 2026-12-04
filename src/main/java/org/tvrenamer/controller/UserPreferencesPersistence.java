@@ -109,9 +109,14 @@ public class UserPreferencesPersistence {
 
         appendElement(xml, "allowedExtensions", prefs.getAllowedExtensionsText());
 
-        // ignoreKeywords list
+        // ignoreKeywords list. Always written, even when empty: an absent
+        // element means "file predates this setting, use the default", so
+        // skipping an empty list would turn a cleared list back into the
+        // default on the next load.
         List<String> keywords = prefs.getIgnoreKeywords();
-        if (keywords != null && !keywords.isEmpty()) {
+        if (keywords == null || keywords.isEmpty()) {
+            xml.append("  <ignoreKeywords/>\n");
+        } else {
             xml.append("  <ignoreKeywords>\n");
             for (String kw : keywords) {
                 appendElement(xml, "string", kw, 4);
@@ -242,6 +247,9 @@ public class UserPreferencesPersistence {
     /**
      * Parse a list of strings from a container element.
      * Expects: {@code <containerTag><string>val1</string><string>val2</string></containerTag>}
+     *
+     * @return null if the container is absent; an empty list if it is
+     *         present but has no items
      */
     private static List<String> parseStringList(Element root, String containerTag) {
         NodeList containers = root.getElementsByTagName(containerTag);
@@ -257,7 +265,7 @@ public class UserPreferencesPersistence {
                 result.add(text.trim());
             }
         }
-        return result.isEmpty() ? null : result;
+        return result;
     }
 
     private static void appendElement(StringBuilder sb, String name, String value) {

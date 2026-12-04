@@ -411,7 +411,9 @@ public class UserPreferences {
             p.allowedExtensions = parseExtensionList(val);
         }
 
-        if (keywords != null && !keywords.isEmpty()) {
+        // Absent keeps the default keyword; present but empty means the
+        // user cleared the list.
+        if (keywords != null) {
             p.ignoreKeywords.clear();
             p.ignoreKeywords.addAll(keywords);
         }
