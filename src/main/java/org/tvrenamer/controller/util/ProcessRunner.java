@@ -4,7 +4,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.logging.Level;
@@ -96,7 +98,7 @@ public final class ProcessRunner {
             Consumer<String> onLine) {
         Process process = null;
         try {
-            ProcessBuilder pb = new ProcessBuilder(command);
+            ProcessBuilder pb = new ProcessBuilder(prepareCommand(command, IS_WINDOWS));
             pb.redirectErrorStream(true);
 
             process = pb.start();
@@ -154,6 +156,105 @@ public final class ProcessRunner {
             if (process != null && process.isAlive()) {
                 process.destroyForcibly();
             }
+        }
+    }
+
+    /** True when running on Windows, where argv is flattened to one string. */
+    private static final boolean IS_WINDOWS = System.getProperty("os.name", "")
+        .toLowerCase(Locale.ROOT).startsWith("windows");
+
+    /**
+     * Prepare a command for {@link ProcessBuilder}.  On Windows every argument
+     * after the executable is quoted with {@link #quoteWindowsArgument}, so
+     * free text (a movie overview containing quotes, say) reaches the child
+     * as exactly one argument.  Elsewhere the list is returned unchanged:
+     * POSIX passes argv through intact.
+     *
+     * <p>Batch files ({@code .bat}/{@code .cmd}) are left alone: cmd.exe
+     * parses its command line with different rules, and the JDK rejects
+     * quoted arguments with embedded quotes for them.  The executable itself
+     * is never touched; the JDK quotes it when it contains spaces.
+     *
+     * @param command the command and arguments
+     * @param windows whether to apply Windows quoting (a parameter for tests)
+     * @return the command to hand to {@link ProcessBuilder}
+     */
+    static List<String> prepareCommand(List<String> command, boolean windows) {
+        if (!windows || command.isEmpty()) {
+            return command;
+        }
+        String exe = command.get(0);
+        String lowerExe = (exe == null) ? "" : exe.toLowerCase(Locale.ROOT);
+        if (lowerExe.endsWith(".bat") || lowerExe.endsWith(".cmd")) {
+            return command;
+        }
+        List<String> prepared = new ArrayList<>(command.size());
+        prepared.add(exe);
+        for (int i = 1; i < command.size(); i++) {
+            prepared.add(quoteWindowsArgument(command.get(i)));
+        }
+        return prepared;
+    }
+
+    /**
+     * Quote one argument so the Microsoft C runtime (and
+     * {@code CommandLineToArgvW}, which follows the same rules for these
+     * cases) parses it back to exactly the original string.
+     *
+     * <p>The JDK on Windows joins argv into a single command line.  It wraps
+     * an argument containing a space or tab in quotes but does not escape
+     * quotes inside it, so {@code She said "go home" and left} arrived as
+     * three arguments.  It also passes through verbatim any argument that
+     * already starts and ends with a quote; this method relies on that, so
+     * its output is never quoted a second time.
+     *
+     * <p>Rules: an argument that is non-empty and has no space, tab or quote
+     * is returned unchanged (backslashes are literal unless they precede a
+     * quote).  Otherwise it is wrapped in quotes; each embedded quote becomes
+     * {@code \"}, any backslashes immediately before an embedded quote are
+     * doubled, and any backslashes at the end are doubled so the closing
+     * quote is not escaped.
+     *
+     * @param arg the raw argument; null is treated as empty
+     * @return the argument as it must appear on the Windows command line
+     */
+    static String quoteWindowsArgument(String arg) {
+        if (arg == null) {
+            arg = "";
+        }
+        if (!arg.isEmpty()
+                && arg.indexOf(' ') < 0
+                && arg.indexOf('\t') < 0
+                && arg.indexOf('"') < 0) {
+            return arg;
+        }
+        StringBuilder sb = new StringBuilder(arg.length() + 8);
+        sb.append('"');
+        int backslashes = 0;
+        for (int i = 0; i < arg.length(); i++) {
+            char c = arg.charAt(i);
+            if (c == '\\') {
+                backslashes++;
+                continue;
+            }
+            if (c == '"') {
+                // 2n+1 backslashes: n literal backslashes plus an escaped quote.
+                appendBackslashes(sb, backslashes * 2 + 1);
+            } else {
+                appendBackslashes(sb, backslashes);
+            }
+            backslashes = 0;
+            sb.append(c);
+        }
+        // Trailing backslashes precede the closing quote: double them.
+        appendBackslashes(sb, backslashes * 2);
+        sb.append('"');
+        return sb.toString();
+    }
+
+    private static void appendBackslashes(StringBuilder sb, int count) {
+        for (int i = 0; i < count; i++) {
+            sb.append('\\');
         }
     }
 
