@@ -132,7 +132,7 @@ Useful `gh` commands: `gh run list`, `gh run watch --exit-status`, `gh run view 
 5. Copy the released `TVRenamer.exe` and `tvrenamer.jar` to `C:\utils` (see below).
 
 ### Release notes
-Write to `docs/release-notes-v1.0.<N>.md` (no top-level heading — GitHub adds the title). Structure: New features/improvements, then Bug fixes. Publish with `gh release edit v1.0.<N> --notes-file docs/release-notes-v1.0.<N>.md`.
+The GitHub Release is the only home for release notes; do not keep copies in the repo. Draft them in a temporary file outside the repo (no top-level heading, GitHub adds the title). Structure: New features/improvements, then Bug fixes. Publish with `gh release edit v1.0.<N> --notes-file <temp file>`.
 
 ### Artifact hygiene
 Do not blindly upload `build/libs/*.jar` from local. Prefer CI artifacts, or ensure a clean build, or upload explicit filenames to avoid stale versioned jars.
