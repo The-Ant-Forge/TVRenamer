@@ -218,6 +218,11 @@ public class UserPreferencesPersistence {
     /**
      * Get the text content of the first direct child element with the given tag name.
      * Returns null if no such element exists.
+     *
+     * <p>The text is returned verbatim, not trimmed: edge spaces are
+     * meaningful in values such as the season prefix ("Season ") and the
+     * rename formats. Fields where whitespace is never meaningful (paths,
+     * API keys) are trimmed where they are parsed, in UserPreferences.
      */
     private static String getElementText(Element parent, String tagName) {
         NodeList nodes = parent.getElementsByTagName(tagName);
@@ -228,8 +233,7 @@ public class UserPreferencesPersistence {
         for (int i = 0; i < nodes.getLength(); i++) {
             Node node = nodes.item(i);
             if (node.getParentNode() == parent) {
-                String text = node.getTextContent();
-                return (text != null) ? text.trim() : null;
+                return node.getTextContent();
             }
         }
         return null;

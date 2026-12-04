@@ -195,4 +195,43 @@ public class UserPreferencesPersistenceTest {
         assertEquals("eng", loaded.getDefaultSubtitleLanguage());
         assertFalse(loaded.isDeleteSubtitlesAfterMerge());
     }
+    @Test
+    @DisplayName("Round-trip: season prefix keeps its trailing space")
+    void seasonPrefixKeepsTrailingSpace(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setSeasonPrefix("Season ");
+
+        UserPreferences loaded = roundTrip(prefs, tmpDir);
+
+        assertEquals("Season ", loaded.getSeasonPrefix(),
+                "the trailing space must survive a save and reload");
+    }
+
+    @Test
+    @DisplayName("Round-trip: rename formats keep leading and trailing spaces")
+    void renameFormatsKeepEdgeSpaces(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setRenameReplacementString(" %S [%sx%e] %t ");
+        prefs.setMovieReplacementMask(" %T (%Y) ");
+
+        UserPreferences loaded = roundTrip(prefs, tmpDir);
+
+        assertEquals(" %S [%sx%e] %t ", loaded.getRenameReplacementString());
+        assertEquals(" %T (%Y) ", loaded.getMovieReplacementMask());
+    }
+
+    @Test
+    @DisplayName("Paths and API keys are still trimmed on read")
+    void pathsAndKeysTrimmed(@TempDir Path tmpDir) throws Exception {
+        UserPreferences loaded = readFromXml(
+            tmpDir,
+            "  <destDir>  C:\\Media\\TV  </destDir>\n"
+                + "  <movieDestDir> C:\\Media\\Movies </movieDestDir>\n"
+                + "  <tvdbV4ApiKey> abc123 </tvdbV4ApiKey>\n"
+        );
+
+        assertEquals("C:\\Media\\TV", loaded.getDestinationDirectoryName());
+        assertEquals("C:\\Media\\Movies", loaded.getMovieDestinationDirectoryName());
+        assertEquals("abc123", loaded.getTvdbV4ApiKey());
+    }
 }

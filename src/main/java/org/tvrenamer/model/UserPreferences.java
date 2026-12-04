@@ -212,6 +212,7 @@ public class UserPreferences {
 
         val = scalars.get("destDir");
         if (val != null) {
+            val = val.trim();
             p.destDir = val;
             p.destDirPath = Paths.get(val);
         }
@@ -286,7 +287,7 @@ public class UserPreferences {
         }
         val = scalars.get("tvdbV4ApiKey");
         if (val != null) {
-            p.tvdbV4ApiKey = val;
+            p.tvdbV4ApiKey = val.trim();
         }
 
         val = scalars.get("titleLanguage");
