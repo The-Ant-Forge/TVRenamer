@@ -230,24 +230,64 @@ shadowJar {
     addBuildMetadata(it)
 }
 
-// Also produce a versioned copy of the fat jar for releases/users who want side-by-side versions.
-tasks.register('shadowJarVersioned', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+// Also produce a versioned copy of the fat jar for releases/users who want
+// side-by-side versions. This is a byte-for-byte copy of tvrenamer.jar (not a
+// second ShadowJar task), so it carries the same manifest, including Main-Class
+// and the SWT attributes, and can never drift from the main jar.
+// A plain task with a single declared output file rather than a Copy task:
+// Copy would claim the whole build/libs directory as its output, overlapping
+// the shadowJar and distribution tasks that also read or write there.
+tasks.register('versionedJar') {
     group = 'build'
-    description = 'Build a versioned fat jar alongside tvrenamer.jar.'
+    description = 'Copy tvrenamer.jar to tvrenamer-<commitCount>.jar alongside it.'
 
-    from(sourceSets.main.output)
-    configurations = [project.configurations.runtimeClasspath]
-    mergeServiceFiles()
-    addBuildMetadata(it)
-
-    archiveFileName.set("tvrenamer-${computedBuildNumber}.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+    def sourceJar = tasks.named('shadowJar').flatMap { it.archiveFile }
+    def targetJar = layout.buildDirectory.file("libs/tvrenamer-${computedBuildNumber}.jar")
+    inputs.file(sourceJar)
+    outputs.file(targetJar)
+    doLast {
+        java.nio.file.Files.copy(
+            sourceJar.get().asFile.toPath(),
+            targetJar.get().asFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
 }
 
-// shadowJarVersioned runs whenever the EXE is packaged (see the createExe
-// dependency below), so CI's `build shadowJar createExe` produces the
-// versioned jar its artifact-upload glob expects.  It remains skippable for
-// the plain `build` inner loop.
+// versionedJar runs whenever the EXE is packaged (see the createExe dependency
+// below), so CI's `build shadowJar createExe` produces the versioned jar its
+// artifact-upload glob expects. It remains skippable for the plain `build`
+// inner loop.
+
+// Fail if any packaged jar cannot be launched with `java -jar`. CI runs this
+// after packaging, so a jar without a Main-Class attribute is never uploaded.
+tasks.register('verifyJarManifests') {
+    group = 'verification'
+    description = 'Check every build/libs/tvrenamer*.jar declares a Main-Class.'
+    dependsOn(tasks.named('shadowJar'), tasks.named('versionedJar'))
+    def libsDir = layout.buildDirectory.dir("libs")
+    doLast {
+        def jars = libsDir.get().asFile.listFiles({ File f ->
+            f.name.startsWith("tvrenamer") && f.name.endsWith(".jar")
+        } as FileFilter) ?: [] as File[]
+        if (jars.length == 0) {
+            throw new GradleException("No tvrenamer*.jar found in ${libsDir.get().asFile}")
+        }
+        def missing = []
+        jars.each { File jarFile ->
+            new java.util.jar.JarFile(jarFile).withCloseable { jf ->
+                def mainClass = jf.manifest?.mainAttributes?.getValue("Main-Class")
+                if (mainClass == null || mainClass.trim().isEmpty()) {
+                    missing << jarFile.name
+                } else {
+                    logger.lifecycle("${jarFile.name}: Main-Class ${mainClass}")
+                }
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException("Jar(s) without a Main-Class manifest attribute: ${missing.join(', ')}")
+        }
+    }
+}
 
 sourceSets {
     main {
@@ -279,7 +319,6 @@ tasks.named('jar') {
 tasks.named('createExe') {
     dependsOn(tasks.named('shadowJar'))
     // Package the versioned jar alongside the EXE: the CI workflow uploads
-    // build/libs/tvrenamer-*.jar, a glob that silently matched nothing while
-    // shadowJarVersioned was wired to no task at all.
-    dependsOn(tasks.named('shadowJarVersioned'))
+    // build/libs/tvrenamer-*.jar.
+    dependsOn(tasks.named('versionedJar'))
 }
