@@ -171,6 +171,12 @@ parsing are unit-testable without network.
   `TVRenamerIOException`; a series `404` on listings → treated as "no listings"
   the same way v1 failures are. The v1-specific `apiIsDeprecated`/`Discontinued`
   latch is NOT reused for v4.
+- **Parse failures are failures.** Every `V4Parser` method (search, series,
+  episodes page, translation) and the login response parse throw
+  `TVRenamerIOException` when the body is not valid JSON or not a JSON object
+  (for example an HTML page served with HTTP 200 by a proxy or captive portal).
+  A garbage episodes page is never read as "0 episodes": the DVD-to-aired and
+  language fallbacks still run, and when nothing is left the listing fails.
 - **Help page note (in scope):** add guidance to `src/main/resources/help/*.html`
   (and README where relevant): if a provider consistently reports "No info" for a
   show you know exists, the provider's search may be degraded — switch provider

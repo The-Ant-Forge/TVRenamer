@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.ShowInformationListener;
 import org.tvrenamer.controller.TvdbProviders;
@@ -592,6 +593,19 @@ public class ShowStore {
                 return false;
             } catch (TVRenamerIOException e) {
                 showOption = showName.getFailedShow(e);
+            } catch (RuntimeException e) {
+                // Nothing reads the Future, so an exception escaping this task
+                // would vanish: no listener notified, and the query string's
+                // listeners never cleared, leaving every file with this name
+                // "Downloading" for the rest of the session.
+                logger.log(
+                    Level.WARNING,
+                    "unexpected exception looking up " + showName,
+                    e
+                );
+                showOption = showName.getFailedShow(
+                    new TVRenamerIOException("show lookup failed: " + e, e)
+                );
             }
 
             logger.fine(
@@ -599,9 +613,24 @@ public class ShowStore {
             );
             if (showOption.isFailedShow()) {
                 showName.nameNotFound(showOption.asFailedShow());
-            } else {
-                showName.nameResolved(showOption.getShowInstance());
+                return true;
             }
+            Show show;
+            try {
+                show = showOption.getShowInstance();
+            } catch (RuntimeException e) {
+                // e.g. Series.createSeries refusing a clashing id
+                logger.log(
+                    Level.WARNING,
+                    "could not create show for " + showName,
+                    e
+                );
+                showName.nameNotFound(showName.getFailedShow(
+                    new TVRenamerIOException("show lookup failed: " + e, e)
+                ));
+                return true;
+            }
+            showName.nameResolved(show);
             return true;
         };
         submitDownloadTask(showName, showFetcher);

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.tvrenamer.model.TVRenamerIOException;
 import org.tvrenamer.controller.tvdb.V4Parser.V4EpisodesPage;
 import org.tvrenamer.controller.tvdb.V4Parser.V4SeriesResult;
 import org.tvrenamer.model.EpisodeInfo;
@@ -11,7 +12,7 @@ import org.tvrenamer.model.EpisodeInfo;
 public class V4ParserTest {
 
     @Test
-    public void parsesSearchResults() {
+    public void parsesSearchResults() throws Exception {
         String json = "{\"status\":\"success\",\"data\":[";
         json += "{\"objectID\":\"series-1001\",\"tvdb_id\":\"1001\",\"name\":\"Solar Drift\","
               + "\"year\":\"2019\",\"aliases\":[\"Solar Drift Redux\",\"SD\"]},";
@@ -27,12 +28,12 @@ public class V4ParserTest {
     }
 
     @Test
-    public void emptySearchYieldsEmptyList() {
+    public void emptySearchYieldsEmptyList() throws Exception {
         assertTrue(V4Parser.parseSearchSeries("{\"status\":\"success\",\"data\":[]}").isEmpty());
     }
 
     @Test
-    public void parsesEpisodesAndPagination() {
+    public void parsesEpisodesAndPagination() throws Exception {
         String json = "{\"status\":\"success\",\"data\":{\"episodes\":[";
         json += "{\"id\":9001,\"seriesId\":1001,\"seasonNumber\":1,\"number\":8,"
               + "\"name\":\"The Quiet Ones\",\"aired\":\"2019-06-30\"},";
@@ -49,36 +50,45 @@ public class V4ParserTest {
     }
 
     @Test
-    public void noNextLinkMeansLastPage() {
+    public void noNextLinkMeansLastPage() throws Exception {
         String json = "{\"data\":{\"episodes\":[]},\"links\":{\"next\":null}}";
         assertFalse(V4Parser.parseEpisodes(json).hasNext());
     }
 
     @Test
-    public void parsesTranslationName() {
+    public void parsesTranslationName() throws Exception {
         String json = "{\"status\":\"success\",\"data\":{\"name\":\"Sun City\",\"language\":\"eng\"}}";
         assertEquals("Sun City", V4Parser.parseTranslationName(json));
     }
 
     @Test
-    public void translationNameNullWhenAbsent() {
+    public void translationNameNullWhenAbsent() throws Exception {
         assertNull(V4Parser.parseTranslationName("{\"status\":\"success\",\"data\":{\"language\":\"eng\"}}"));
         assertNull(V4Parser.parseTranslationName("{\"data\":null}"));
     }
 
     @Test
-    public void translationNameNullOnMalformedBody() {
-        // HTTP 200 with a garbage body must not throw (Gson JsonSyntaxException);
-        // returning null lets the provider clear the override and keep the original name.
-        assertNull(V4Parser.parseTranslationName("not json{"));
+    public void translationNameThrowsOnMalformedBody() throws Exception {
+        // HTTP 200 with a garbage body is a failure, not a Gson RuntimeException;
+        // the provider catches it and keeps the original series name.
+        assertThrows(TVRenamerIOException.class,
+            () -> V4Parser.parseTranslationName("not json{"));
     }
 
     @Test
-    public void malformedEpisodesBodyYieldsEmptyPage() {
-        // A garbage body must be treated as an empty page (no episodes, no next)
-        // so the provider's dvd->default / language fallbacks still fire.
-        V4EpisodesPage page = V4Parser.parseEpisodes("not json{");
-        assertTrue(page.episodes().isEmpty());
-        assertFalse(page.hasNext());
+    public void malformedEpisodesBodyIsAFailure() throws Exception {
+        // A garbage page must not become "0 episodes". The provider's
+        // dvd->default / language fallbacks catch the exception and still fire.
+        assertThrows(TVRenamerIOException.class, () -> V4Parser.parseEpisodes("not json{"));
+        assertThrows(TVRenamerIOException.class,
+            () -> V4Parser.parseEpisodes("<html><body>Sign in</body></html>"));
+        assertThrows(TVRenamerIOException.class, () -> V4Parser.parseEpisodes("{\"status\":\"x\"}"));
+    }
+
+    @Test
+    public void malformedSearchAndSeriesBodiesAreFailures() throws Exception {
+        assertThrows(TVRenamerIOException.class, () -> V4Parser.parseSearchSeries("not json{"));
+        assertThrows(TVRenamerIOException.class, () -> V4Parser.parseSearchSeries("[1,2]"));
+        assertThrows(TVRenamerIOException.class, () -> V4Parser.parseSeries("<html>"));
     }
 }

@@ -66,9 +66,9 @@ public class TvdbV4Client {
                 throw new TVRenamerIOException(
                     "TheTVDB v4 login failed (HTTP " + resp.status() + ")");
             }
-            JsonObject o = GSON.fromJson(resp.body(), JsonObject.class);
+            JsonObject o = V4Parser.parseObject(resp.body(), "login");
             String t = null;
-            if (o != null && o.has("data") && o.get("data").isJsonObject()) {
+            if (o.has("data") && o.get("data").isJsonObject()) {
                 JsonObject data = o.getAsJsonObject("data");
                 if (data.has("token") && data.get("token").isJsonPrimitive()) {
                     t = data.get("token").getAsString();

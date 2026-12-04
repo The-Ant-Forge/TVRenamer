@@ -1,30 +1,33 @@
 package org.tvrenamer.controller.tvmaze;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.tvrenamer.model.EpisodeInfo;
+import org.tvrenamer.model.TVRenamerIOException;
 
-/** Pure JSON -> model parsing for TVMaze responses (top-level arrays). No I/O. */
+/**
+ * Pure JSON -> model parsing for TVMaze responses (top-level arrays). No I/O.
+ *
+ * <p>A body of the wrong shape (an HTML page from a proxy or captive portal,
+ * a truncated download) is a failure, reported as a
+ * {@link TVRenamerIOException}, never an empty result: an empty result would
+ * be cached as "not found" or "0 episodes".
+ */
 public final class TvMazeParser {
-
-    private static final Gson GSON = new Gson();
 
     private TvMazeParser() {}
 
     public record TvMazeResult(String id, String name, Integer year, List<String> aliases) {}
 
-    public static List<TvMazeResult> parseSearchShows(String json) {
+    public static List<TvMazeResult> parseSearchShows(String json) throws TVRenamerIOException {
         List<TvMazeResult> out = new ArrayList<>();
-        JsonArray arr = asArray(json);
-        if (arr == null) {
-            return out;
-        }
+        JsonArray arr = asArray(json, "search");
         for (JsonElement el : arr) {
             if (!el.isJsonObject()) {
                 continue;
@@ -45,14 +48,14 @@ public final class TvMazeParser {
      * Parse a /shows/{id} response (a single show object, not wrapped).
      *
      * @return the show, or null if the body has no usable id and name
+     * @throws TVRenamerIOException if the body is not a JSON object
      */
-    public static TvMazeResult parseShow(String json) {
-        try {
-            JsonElement root = GSON.fromJson(json, JsonElement.class);
-            return (root != null && root.isJsonObject()) ? showResult(root.getAsJsonObject()) : null;
-        } catch (JsonSyntaxException e) {
-            return null;
+    public static TvMazeResult parseShow(String json) throws TVRenamerIOException {
+        JsonElement root = parse(json, "show");
+        if (!root.isJsonObject()) {
+            throw new TVRenamerIOException("TVMaze show response is not a JSON object");
         }
+        return showResult(root.getAsJsonObject());
     }
 
     private static TvMazeResult showResult(JsonObject show) {
@@ -73,12 +76,9 @@ public final class TvMazeParser {
         return new TvMazeResult(id, name, year, Collections.emptyList());
     }
 
-    public static List<EpisodeInfo> parseEpisodes(String json) {
+    public static List<EpisodeInfo> parseEpisodes(String json) throws TVRenamerIOException {
         List<EpisodeInfo> out = new ArrayList<>();
-        JsonArray arr = asArray(json);
-        if (arr == null) {
-            return out;
-        }
+        JsonArray arr = asArray(json, "episodes");
         for (JsonElement el : arr) {
             if (!el.isJsonObject()) {
                 continue;
@@ -101,13 +101,25 @@ public final class TvMazeParser {
         return out;
     }
 
-    private static JsonArray asArray(String json) {
-        try {
-            JsonElement root = GSON.fromJson(json, JsonElement.class);
-            return (root != null && root.isJsonArray()) ? root.getAsJsonArray() : null;
-        } catch (JsonSyntaxException e) {
-            return null;
+    private static JsonArray asArray(String json, String what) throws TVRenamerIOException {
+        JsonElement root = parse(json, what);
+        if (!root.isJsonArray()) {
+            throw new TVRenamerIOException("TVMaze " + what + " response is not a JSON array");
         }
+        return root.getAsJsonArray();
+    }
+
+    private static JsonElement parse(String json, String what) throws TVRenamerIOException {
+        JsonElement root;
+        try {
+            root = (json == null) ? null : JsonParser.parseString(json);
+        } catch (JsonParseException | IllegalStateException e) {
+            throw new TVRenamerIOException("TVMaze " + what + " response is not valid JSON", e);
+        }
+        if (root == null || root.isJsonNull()) {
+            throw new TVRenamerIOException("TVMaze " + what + " response is empty");
+        }
+        return root;
     }
 
     /** Trimmed string for key, or null if absent/JSON-null/blank/non-primitive. */
