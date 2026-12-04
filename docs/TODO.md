@@ -93,8 +93,8 @@ destination when it becomes reachable again.
 **Context:** Found 2026-10-30 during a help-page review. The preference reads as "also scan
 subfolders", but `EpisodeDb` treats it as "folders may be added at all":
 `addFolderToQueue` returns early with only a log warning, `addArrayOfStringsToQueue`
-(drag and drop) skips dropped folders because they aren't regular files, and `preload()`
-returns early. The user gets no feedback in any of the three cases.
+(drag and drop) skips dropped folders because they aren't regular files. The user gets no
+feedback in either case.
 **Options:** scan only the top level of the folder when the preference is off (matches the
 label), or keep the behaviour and say so in the UI (status message, or disable Add Folder).
 **Effort:** Small

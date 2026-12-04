@@ -46,8 +46,6 @@ public enum UserPreference {
     // TMDB/OMDb credentials or certification country: cached lookups must be dropped.
     MOVIE_API_KEYS,
 
-    // Since these are only meaningful at startup, they probably should not be watched
+    // Since this is only meaningful at startup, it probably should not be watched
     UPDATE_CHECK,
-    @SuppressWarnings("unused")
-    PRELOAD_FOLDER,
 }

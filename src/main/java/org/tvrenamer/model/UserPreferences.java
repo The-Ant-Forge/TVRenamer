@@ -38,7 +38,6 @@ public class UserPreferences {
         pcs.removePropertyChangeListener(listener);
     }
 
-    private final String preloadFolder;
     private transient Path destDirPath;
     private String destDir;
     private String seasonPrefix;
@@ -136,7 +135,6 @@ public class UserPreferences {
      * {@link org.tvrenamer.model.util.Constants}
      */
     private UserPreferences() {
-        preloadFolder = null;
         destDirPath = DEFAULT_DESTINATION_DIRECTORY;
         destDir = destDirPath.toString();
         seasonPrefix = DEFAULT_SEASON_PREFIX;
@@ -1129,15 +1127,6 @@ public class UserPreferences {
      */
     private boolean valuesAreDifferent(Object originalValue, Object newValue) {
         return !originalValue.equals(newValue);
-    }
-
-    /**
-     * Gets the name of the directory to preload into the table.
-     *
-     * @return String naming the directory.
-     */
-    public String getPreloadFolder() {
-        return preloadFolder;
     }
 
     /**

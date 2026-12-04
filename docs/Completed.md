@@ -1505,6 +1505,15 @@ Completes the code improvement opportunities document (all 24 items done).
   - Kept one rename switch for TV and movies: separate ones would leave the main
     window's Rename/Full/Dry Run button unable to describe a mixed batch.
 
+### 80) Removed the dead "preload folder" setting
+- **Why:** Help described a preference that scans a folder at startup, but it had
+  no control, was never saved or loaded, and was always null, so the startup scan
+  never ran. Drag and drop and Add Folder already cover the need.
+- **Where:** `UserPreferences`, `UserPreference`, `EpisodeDb`, `ResultsTable`;
+  help pages `preferences.html`, `adding-files.html`, `index.html`.
+- **What we did:** Removed the field, getter, enum value, `EpisodeDb.preload()` and
+  its startup call, and every help mention.
+
 ---
 
 ## Related records

@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.AddEpisodeListener;
 import org.tvrenamer.controller.util.FileUtilities;
@@ -315,41 +314,6 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
             }
         }
         publish(contents);
-    }
-
-    /**
-     * Add the contents of the preload folder to the queue.
-     *
-     * This can involve scanning a large directory tree, so it runs on a background
-     * thread to avoid blocking the UI thread.
-     *
-     */
-    public void preload() {
-        if (!prefs.isRecursivelyAddFolders()) {
-            return;
-        }
-
-        final String preload = prefs.getPreloadFolder();
-        if (preload == null) {
-            return;
-        }
-
-        final Thread t = new Thread(
-            () -> {
-                try {
-                    addFolderToQueue(preload);
-                } catch (Exception e) {
-                    logger.log(
-                        Level.WARNING,
-                        "Exception while preloading folder: " + preload,
-                        e
-                    );
-                }
-            },
-            "EpisodeDbPreload"
-        );
-        t.setDaemon(true);
-        t.start();
     }
 
     /**

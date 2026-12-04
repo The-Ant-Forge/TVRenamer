@@ -225,17 +225,9 @@ public final class ResultsTable
         logger.fine("ResultsTable.ready(): validating destination directory");
         checkDestinationDirectory();
 
-        logger.fine(
-            "ResultsTable.ready(): subscribing to episode map and requesting preload"
-        );
-        // Load the preload folder into the episode map, which will call
-
-        // us back with the list of files once they've been loaded.
-
+        // The episode map calls us back with each batch of files added to it.
+        logger.fine("ResultsTable.ready(): subscribing to episode map");
         episodeMap.subscribe(this);
-
-        logger.fine("ResultsTable.ready(): preload requested");
-        episodeMap.preload();
     }
 
     private void updateClearCompletedButtonEnabled() {
@@ -2388,7 +2380,6 @@ public final class ResultsTable
                 scheduleListingRefresh();
                 break;
             case IGNORE_REGEX:
-            case PRELOAD_FOLDER:
             case ADD_SUBDIRS:
             case REMOVE_EMPTY:
             case DELETE_ROWS:
