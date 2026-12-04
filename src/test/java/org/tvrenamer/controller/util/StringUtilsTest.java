@@ -388,6 +388,16 @@ public class StringUtilsTest {
         assertEquals("Westmarks LabWorks", replacePunctuation("Westmark's LabWorks"));
         assertEquals("Solar Drift StarBase", replacePunctuation("Solar.Drift.StarBase"));
         assertEquals("solar drift starbase", makeQueryString("Solar_Drift_StarBase"));
+        // The split is decided per token: a run-together name followed by a
+        // qualifier (country code, year) is still split, because the qualifier
+        // is not a word that shows the name was already separated.
+        assertEquals("the quiet ones us", makeQueryString("TheQuietOnes.US."));
+        assertEquals("the quiet ones 2019", makeQueryString("TheQuietOnes.2019."));
+        assertEquals("the quiet ones us", makeQueryString("TheQuietOnes US"));
+        assertEquals("The Quiet Ones", replacePunctuation("TheQuietOnes."));
+        // A name with two or more word tokens keeps its inner capitals.
+        assertEquals("solar drift starbase us", makeQueryString("Solar.Drift.StarBase.US."));
+        assertEquals("Westmark LabWorks 2019", replacePunctuation("Westmark.LabWorks.2019"));
         assertEquals("Greyish", replacePunctuation("Grey-ish"));
         assertEquals("40 Flock", replacePunctuation("40Flock"));
         assertEquals("Dr Cobalt", replacePunctuation("Dr. Cobalt"));
