@@ -9,8 +9,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -316,41 +318,29 @@ public class MoveRunner implements Runnable {
         List<FileMover> listOfMoves,
         String destDir
     ) {
-        // Group by a "base name" so that:
-        // - exact filename matches (including extension) still conflict, AND
-        // - files that differ only by extension (e.g., .mp4 vs .mkv) are also treated as conflicts.
-        //
-        // This is a pragmatic step toward "episode identity" conflict detection without requiring
-        // metadata inspection. It reduces the chance of silently producing two near-identical
-        // destination names with different extensions.
-        Map<String, List<FileMover>> desiredBaseNames = new HashMap<>();
+        // Group by conflict key (see conflictKey): video files that differ
+        // only by extension (.mp4 vs .mkv) conflict with each other, but a
+        // subtitle or other sidecar conflicts only with its exact name, so
+        // "Pilot.mkv" + "Pilot.srt" both keep the clean name.
+        Map<String, List<FileMover>> groups = new LinkedHashMap<>();
         for (FileMover move : listOfMoves) {
-            final String desired = move.getDesiredDestName();
-            final String base = baseName(desired);
-            getListValue(desiredBaseNames, base).add(move);
+            getListValue(groups, conflictKey(move)).add(move);
         }
 
-        for (Map.Entry<
-            String,
-            List<FileMover>
-        > e : desiredBaseNames.entrySet()) {
-            String base = e.getKey();
-            List<FileMover> moves = e.getValue();
-
-            // Check for any existing files in the destination directory whose base name matches.
-            Set<Path> existing = existingConflictsByBaseName(destDir, base);
-
-            // Also check for episode identity matches (fuzzy matching).
-            // This catches files like "S01E02" vs "1x02" that have different filenames
-            // but represent the same episode.
-            if (!moves.isEmpty()) {
-                String sampleFilename = moves.get(0).getDesiredDestName();
-                int[] seasonEp = FilenameParser.extractSeasonEpisode(sampleFilename);
+        for (List<FileMover> moves : groups.values()) {
+            final String desired = moves.get(0).getDesiredDestName();
+            final Set<Path> existing;
+            if (FileUtilities.hasVideoExtension(desired)) {
+                // Existing videos with the same base name...
+                existing = existingVideoConflictsByBaseName(destDir, baseName(desired));
+                // ...or the same episode identity, so "S01E02" vs "1x02"
+                // with different names still count as the same episode.
+                int[] seasonEp = FilenameParser.extractSeasonEpisode(desired);
                 if (seasonEp != null) {
-                    Set<Path> episodeMatches = existingConflictsByEpisodeIdentity(destDir, seasonEp);
-                    // Merge into existing set (avoid duplicates)
-                    existing.addAll(episodeMatches);
+                    existing.addAll(existingConflictsByEpisodeIdentity(destDir, seasonEp));
                 }
+            } else {
+                existing = existingConflicts(destDir, desired, moves);
             }
 
             int nFiles = existing.size() + moves.size();
@@ -358,6 +348,19 @@ public class MoveRunner implements Runnable {
                 addIndices(moves, existing);
             }
         }
+    }
+
+    /**
+     * The key under which a move competes for a destination name.  Video
+     * files compete by base name, case-insensitively; anything else
+     * (subtitles, artwork) competes only for its exact file name.
+     */
+    private static String conflictKey(final FileMover move) {
+        final String desired = move.getDesiredDestName();
+        if (FileUtilities.hasVideoExtension(desired)) {
+            return "video:" + baseName(desired).toLowerCase(Locale.ROOT);
+        }
+        return "file:" + String.valueOf(desired).toLowerCase(Locale.ROOT);
     }
 
     private static String baseName(final String filename) {
@@ -368,7 +371,7 @@ public class MoveRunner implements Runnable {
     }
 
     /**
-     * Find existing files in destination that match the same episode identity
+     * Find existing video files in destination that match the same episode identity
      * (season/episode numbers), regardless of filename format differences.
      *
      * @param destDirName the destination directory
@@ -395,6 +398,9 @@ public class MoveRunner implements Runnable {
                     continue;
                 }
                 String name = p.getFileName().toString();
+                if (!FileUtilities.hasVideoExtension(name)) {
+                    continue;
+                }
                 int[] existingSeasonEp = FilenameParser.extractSeasonEpisode(name);
                 if (existingSeasonEp != null
                     && existingSeasonEp[0] == seasonEp[0]
@@ -409,7 +415,7 @@ public class MoveRunner implements Runnable {
         return hits;
     }
 
-    private static Set<Path> existingConflictsByBaseName(
+    private static Set<Path> existingVideoConflictsByBaseName(
         final String destDirName,
         final String desiredBaseName
     ) {
@@ -429,7 +435,8 @@ public class MoveRunner implements Runnable {
                     continue;
                 }
                 String name = p.getFileName().toString();
-                if (desiredBaseName.equals(baseName(name))) {
+                if (FileUtilities.hasVideoExtension(name)
+                    && desiredBaseName.equalsIgnoreCase(baseName(name))) {
                     hits.add(p);
                 }
             }

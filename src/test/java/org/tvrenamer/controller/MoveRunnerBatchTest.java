@@ -185,7 +185,6 @@ class MoveRunnerBatchTest {
     // ---------- #1: subtitle shares its video's base name ----------
 
     @Test
-    @Disabled("pins Round 5 #1; enabled by the fix")
     void videoAndItsSubtitleBothKeepTheCleanName() throws IOException {
         Path in = tmp.resolve("input");
         FileEpisode mkv = episode(in, "solar.drift.s01e01.mkv", "video-bytes-video-bytes");
