@@ -139,7 +139,9 @@ public class Constants {
     public static final String SEASON_PREFIX_ZERO_TEXT =
         "Season Prefix Leading Zero";
     public static final String IGNORE_LABEL_TEXT =
-        "Ignore files containing";
+        "Ignore filenames containing";
+    public static final String ALLOWED_EXTENSIONS_LABEL_TEXT =
+        "Only add file types";
     public static final String RECURSE_FOLDERS_TEXT =
         "Recursively add shows in subdirectories";
     public static final String RECURSE_FOLDERS_TOOLTIP =
@@ -228,9 +230,14 @@ public class Constants {
         "   show whitespace.";
     public static final String SEASON_PREFIX_ZERO_TOOLTIP =
         "Whether to have a leading zero " + "in the season prefix";
+    public static final String ALLOWED_EXTENSIONS_LABEL_TOOLTIP =
+        "Comma-separated list of file extensions. When adding files or folders,\n" +
+        "files with any other extension (e.g. .txt, .nfo, .jpg) are skipped and\n" +
+        "never appear in the table. Leave empty to add every file.\n" +
+        "Example: mkv, mp4, srt";
     public static final String IGNORE_LABEL_TOOLTIP =
-        "Comma-separated list of keywords. Files containing any of these\n" +
-        "words (case-insensitive) will be skipped and not renamed.\n" +
+        "Comma-separated list of keywords. Files whose name contains any of\n" +
+        "these words (case-insensitive) will be skipped and not renamed.\n" +
         "Example: sample,proof,extras";
     public static final String RENAME_TOKEN_TOOLTIP =
         " - These are the possible tokens to make up the\n" +
@@ -339,6 +346,11 @@ public class Constants {
     public static final String DEFAULT_MOVIE_REPLACEMENT_MASK = "%T (%Y)";
     public static final String DEFAULT_SEASON_PREFIX = "Season ";
     public static final String DEFAULT_IGNORED_KEYWORD = "sample";
+    // Every video extension FileUtilities recognises plus every subtitle
+    // extension SubtitlePairing supports; a unit test keeps them in step.
+    public static final String DEFAULT_ALLOWED_EXTENSIONS =
+        "mkv, mp4, avi, m4v, mov, wmv, flv, webm, mpg, mpeg, ts, m2ts, vob, divx, xvid, " +
+        "srt, ass, ssa, vtt";
     public static final String DUPLICATES_DIRECTORY = "versions";
 
     // ---- File system paths ----

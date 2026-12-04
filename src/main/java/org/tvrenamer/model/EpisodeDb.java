@@ -30,9 +30,26 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
         prefs.addPropertyChangeListener(this);
     }
 
-    private String ignorableReason(String fileName) {
-        String fileNameLower = fileName.toLowerCase(java.util.Locale.ROOT);
-        for (String ignoreKeyword : ignoreKeywords) {
+    private String ignorableReason(String pathname) {
+        return ignorableReason(pathname, ignoreKeywords);
+    }
+
+    /**
+     * Find the first ignore keyword contained in the file's own name. Only the
+     * name is checked, not the folders above it, so a show folder whose name
+     * happens to contain a keyword does not hide every episode inside it.
+     *
+     * @param pathname the file's path
+     * @param keywords the ignore keywords (matched case-insensitively)
+     * @return the matching keyword, or null if the file is not ignored
+     */
+    static String ignorableReason(String pathname, List<String> keywords) {
+        Path name = Paths.get(pathname).getFileName();
+        if (name == null) {
+            return null;
+        }
+        String fileNameLower = name.toString().toLowerCase(java.util.Locale.ROOT);
+        for (String ignoreKeyword : keywords) {
             if (fileNameLower.contains(ignoreKeyword.toLowerCase(java.util.Locale.ROOT))) {
                 return ignoreKeyword;
             }
@@ -183,6 +200,11 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
     ) {
         if (!Files.isRegularFile(path)) {
             logger.fine("skipping non-regular file: " + path);
+            return;
+        }
+        final Path name = path.getFileName();
+        if (name == null || !prefs.isExtensionAllowed(name.toString())) {
+            logger.fine("skipping file type not in allowed extensions: " + path);
             return;
         }
         final String key = canonicalizeKey(path);

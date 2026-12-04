@@ -73,6 +73,7 @@ class PreferencesDialog extends Dialog {
     private Button seasonPrefixLeadingZeroCheckbox;
     private Text replacementStringText;
     private Text ignoreWordsText;
+    private Text allowedExtensionsText;
     private Button checkForUpdatesCheckbox;
     private Button recurseFoldersCheckbox;
     private Button rmdirEmptyCheckbox;
@@ -633,7 +634,8 @@ class PreferencesDialog extends Dialog {
     private void createGeneralTab() {
         final Composite page = createTabPage(GENERAL_LABEL);
         page.setToolTipText(GENERAL_TOOLTIP);
-        final int labelW = labelWidth(page, IGNORE_LABEL_TEXT, THEME_MODE_TEXT);
+        final int labelW = labelWidth(page, IGNORE_LABEL_TEXT,
+            ALLOWED_EXTENSIONS_LABEL_TEXT, THEME_MODE_TEXT);
 
         // --- Adding files ---
         createSectionHeader("Adding Files", page);
@@ -642,6 +644,12 @@ class PreferencesDialog extends Dialog {
             RECURSE_FOLDERS_TEXT, RECURSE_FOLDERS_TOOLTIP,
             prefs.isRecursivelyAddFolders(), addForm, GridData.BEGINNING, 1);
         final Composite ignoreForm = createSubForm(page, 2, false);
+        createFormLabel(ignoreForm, ALLOWED_EXTENSIONS_LABEL_TEXT,
+            ALLOWED_EXTENSIONS_LABEL_TOOLTIP, labelW);
+        allowedExtensionsText = createText(prefs.getAllowedExtensionsText(), ignoreForm, false);
+        allowedExtensionsText.setToolTipText(ALLOWED_EXTENSIONS_LABEL_TOOLTIP);
+        // The default list is 97 characters; createText caps fields at 99.
+        allowedExtensionsText.setTextLimit(500);
         createFormLabel(ignoreForm, IGNORE_LABEL_TEXT, IGNORE_LABEL_TOOLTIP, labelW);
         ignoreWordsText = createText(prefs.getIgnoredKeywordsString(), ignoreForm, false);
 
@@ -2100,6 +2108,7 @@ class PreferencesDialog extends Dialog {
             seasonPrefixLeadingZeroCheckbox.getSelection()
         );
         prefs.setRenameReplacementString(replacementStringText.getText());
+        prefs.setAllowedExtensions(allowedExtensionsText.getText());
         prefs.setIgnoreKeywords(ignoreWordsText.getText());
         prefs.setCheckForUpdates(checkForUpdatesCheckbox.getSelection());
         prefs.setRecursivelyAddFolders(recurseFoldersCheckbox.getSelection());

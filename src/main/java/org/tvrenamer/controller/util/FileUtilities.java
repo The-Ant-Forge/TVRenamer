@@ -695,7 +695,7 @@ public class FileUtilities {
     }
 
     /** Common video file extensions for duplicate detection (excludes subtitles). */
-    private static final Set<String> VIDEO_EXTENSIONS = Set.of(
+    public static final Set<String> VIDEO_EXTENSIONS = Set.of(
         ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv", ".flv", ".webm",
         ".mpg", ".mpeg", ".ts", ".m2ts", ".vob", ".divx", ".xvid"
     );

@@ -44,6 +44,7 @@ public class UserPreferencesPersistence {
         "tvdbV4ApiKey",
         "titleLanguage",
         "recursivelyAddFolders",
+        "allowedExtensions",
         "preserveFileModificationTime",
         "preferDvdOrderIfPresent",
         "alwaysOverwriteDestination",
@@ -105,6 +106,8 @@ public class UserPreferencesPersistence {
         appendElement(xml, "movieCoverArt", prefs.isMovieCoverArt());
         appendElement(xml, "moviePlexEditions", prefs.isMoviePlexEditions());
         appendElement(xml, "processedFileCount", prefs.getProcessedFileCount());
+
+        appendElement(xml, "allowedExtensions", prefs.getAllowedExtensionsText());
 
         // ignoreKeywords list
         List<String> keywords = prefs.getIgnoreKeywords();

@@ -12,6 +12,9 @@ public enum UserPreference {
     ADD_SUBDIRS,
     IGNORE_REGEX,
 
+    // File extensions accepted when adding files; others are never added.
+    ALLOWED_EXTENSIONS,
+
     SHOW_NAME_OVERRIDES,
     PREFER_DVD_ORDER,
     THEME_MODE,

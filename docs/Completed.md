@@ -1532,12 +1532,35 @@ Completes the code improvement opportunities document (all 24 items done).
     `FileEpisode.getMoveToDirectory()` (show folder, optional season folder; movies
     flat, falling back to the TV folder).
 
+### 82) "Only add file types" allow list
+- **Why:** Download folders hold `.txt`, `.nfo`, images and other clutter next to
+  the media. Each one became a table row that failed to parse, so the user had to
+  clear them by hand before renaming.
+- **Where:** `UserPreferences`, `UserPreference`, `UserPreferencesPersistence`,
+  `EpisodeDb`, `PreferencesDialog`, `Constants`; help pages `preferences.html`,
+  `adding-files.html`; `AllowedExtensionsTest`.
+- **What we did:** New General-tab field above "Ignore filenames containing",
+  defaulting to every video extension `FileUtilities` knows plus every subtitle
+  extension `SubtitlePairing` supports (a test keeps the three in step).
+  `EpisodeDb.addFileToQueue` skips other files before a row is created. An empty
+  field allows everything; a prefs file without the setting gets the defaults,
+  while a saved empty value stays empty. Changing the list affects later adds only.
+
+### 83) Ignore keywords match the filename only
+- **Why:** Keywords were matched against the whole path, so a show or season folder
+  whose name contained one (e.g. a show with "Proof" in its title) silently marked
+  every episode inside it as ignored. The label also said "files", not paths.
+- **Where:** `EpisodeDb.ignorableReason`, `Constants` (label and tooltip), help
+  `preferences.html`; `EpisodeDbIgnoreTest`.
+- **What we did:** Matching now looks at the file's own name only, and the label
+  reads "Ignore filenames containing". Trade-off: a file inside a "Sample" folder
+  is no longer ignored unless its own name contains the keyword.
+
 ---
 
 ## Related records
 
-- Per-release notes are stored as versioned Markdown files:
-  - `docs/release-notes-v1.0.<commitCount>.md`
+- Release notes live in GitHub Releases (local copies removed 2026-12-04).
 - Specs:
   - `docs/Unified Evaluator Spec.md`
   - `docs/Unifying Matches Spec.md`

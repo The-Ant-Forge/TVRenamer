@@ -7,8 +7,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.UserPreferencesPersistence;
@@ -114,6 +117,13 @@ public class UserPreferences {
     private transient String specifiedIgnoreKeywords;
     private final List<String> ignoreKeywords;
 
+    // Extensions accepted when adding files. The text is kept exactly as the
+    // user typed it (and is what gets persisted); the set is its normalised
+    // form (lower case, no leading dot), replaced wholesale on change so the
+    // file-adding threads can read it without locking. Empty set = allow all.
+    private String allowedExtensionsText;
+    private volatile Set<String> allowedExtensions;
+
     // Show name overrides: exact match with case-insensitive comparison at lookup time.
     // Stored in prefs.xml to avoid a separate overrides.xml file.
     // Uses ConcurrentHashMap for safe iteration while other threads may update.
@@ -160,6 +170,8 @@ public class UserPreferences {
         ignoreKeywords = new ArrayList<>();
         ignoreKeywords.add(DEFAULT_IGNORED_KEYWORD);
         buildIgnoredKeywordsString();
+        allowedExtensionsText = DEFAULT_ALLOWED_EXTENSIONS;
+        allowedExtensions = parseExtensionList(DEFAULT_ALLOWED_EXTENSIONS);
         destDirProblem = false;
 
         // no default show name overrides
@@ -388,6 +400,14 @@ public class UserPreferences {
             } catch (NumberFormatException ignored) {
                 // keep default
             }
+        }
+
+        // Absent (a prefs file from before this setting existed) keeps the
+        // default list; present but empty means the user chose "allow all".
+        val = scalars.get("allowedExtensions");
+        if (val != null) {
+            p.allowedExtensionsText = val;
+            p.allowedExtensions = parseExtensionList(val);
         }
 
         if (keywords != null && !keywords.isEmpty()) {
@@ -1429,6 +1449,74 @@ public class UserPreferences {
             // not worth it to check.
             preferenceChanged(UserPreference.IGNORE_REGEX);
         }
+    }
+
+    /**
+     * @return the allowed-extensions list exactly as the user entered it
+     */
+    public String getAllowedExtensionsText() {
+        return allowedExtensionsText;
+    }
+
+    /**
+     * Sets the file extensions accepted when adding files.
+     *
+     * @param text comma- or space-separated extensions, with or without a
+     *             leading dot or "*." (e.g. "mkv, .mp4, *.srt"); empty
+     *             means every file is accepted
+     */
+    public void setAllowedExtensions(String text) {
+        String value = (text == null) ? "" : text.trim();
+        if (valuesAreDifferent(allowedExtensionsText, value)) {
+            allowedExtensionsText = value;
+            allowedExtensions = parseExtensionList(value);
+            preferenceChanged(UserPreference.ALLOWED_EXTENSIONS);
+        }
+    }
+
+    /**
+     * Whether a file with this name may be added to the table, according to
+     * the allowed-extensions list. Matching is case-insensitive. A file with
+     * no extension is only accepted when the list is empty.
+     *
+     * @param filename a file name (or path; only the part after the last dot
+     *                 is examined)
+     * @return true if the file should be added
+     */
+    public boolean isExtensionAllowed(String filename) {
+        Set<String> allowed = allowedExtensions;
+        if (allowed.isEmpty()) {
+            return true;
+        }
+        if (filename == null) {
+            return false;
+        }
+        String ext = StringUtils.getExtension(filename);
+        if (ext.length() < 2) {
+            return false;
+        }
+        return allowed.contains(ext.substring(1).toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Normalise a user-entered extension list: split on commas, semicolons
+     * and whitespace; drop a leading "*" and dots; lower-case.
+     *
+     * @param text the raw list
+     * @return an immutable set of bare extensions, e.g. {"mkv", "srt"}
+     */
+    static Set<String> parseExtensionList(String text) {
+        Set<String> result = new LinkedHashSet<>();
+        if (text != null) {
+            for (String token : text.split("[,;\\s]+")) {
+                String ext = token.replaceFirst("^\\*?\\.*", "")
+                    .toLowerCase(Locale.ROOT);
+                if (!ext.isEmpty()) {
+                    result.add(ext);
+                }
+            }
+        }
+        return Set.copyOf(result);
     }
 
     /**
