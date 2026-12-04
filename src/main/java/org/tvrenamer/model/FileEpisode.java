@@ -200,6 +200,10 @@ public class FileEpisode {
     // Episode.
     private List<Episode> actualEpisodes = null;
     private int chosenEpisode = 0;
+    // True once the fuzzy title pre-selection has been offered for the
+    // current listings. Reset when new listings arrive, so a later editor
+    // rebuild never overrides the user's choice (Review R5 #7).
+    private boolean fuzzyPreSelectDone = false;
 
     // The state of this object, not the state of the actual TV episode.
     private ParseStatus parseStatus = ParseStatus.UNPARSED;
@@ -623,6 +627,7 @@ public class FileEpisode {
         actualShow = null;
         actualEpisodes = null;
         chosenEpisode = 0;
+        fuzzyPreSelectDone = false;
         placement = null;
         multiEpisodeStart = null;
         multiEpisodeEnd = null;
@@ -1038,6 +1043,7 @@ public class FileEpisode {
             return optionCount();
         }
         chosenEpisode = 0;
+        fuzzyPreSelectDone = false;
         if (actualShow == null) {
             logger.warning("error: should not get listings, do not have show!");
             seriesStatus = SeriesStatus.NOT_STARTED;
@@ -1420,6 +1426,29 @@ public class FileEpisode {
             return (score0 > score1) ? 0 : 1;
         }
         return -1;
+    }
+
+    /**
+     * Apply the fuzzy pre-selection at most once per set of listings.
+     *
+     * <p>The first call after listings arrive chooses the fuzzy pick (if any)
+     * and returns it; every later call returns -1 and leaves the current
+     * choice alone, so rebuilding the table editors (sorting, preference
+     * refreshes) never reverts an option the user picked.
+     *
+     * @return the newly chosen option index, or -1 if nothing changed
+     */
+    public synchronized int applyFuzzyPreSelectOnce() {
+        if (fuzzyPreSelectDone || actualEpisodes == null) {
+            return -1;
+        }
+        fuzzyPreSelectDone = true;
+        int pick = fuzzyPreSelectEpisode();
+        if (pick < 0 || pick == chosenEpisode) {
+            return -1;
+        }
+        setChosenEpisode(pick);
+        return pick;
     }
 
     /**

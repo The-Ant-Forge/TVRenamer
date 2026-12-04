@@ -384,11 +384,11 @@ public final class ResultsTable
 
         // Fuzzy pre-selection: if the filename contains title text that matches
         // one option significantly better than the other, pre-select it and
-        // cascade through the chain.
+        // cascade through the chain. Applied only the first time an editor is
+        // built for these listings; later rebuilds just show getChosenEpisode().
         if (ep.optionCount() == 2) {
-            int fuzzyPick = ep.fuzzyPreSelectEpisode();
-            if (fuzzyPick >= 0 && fuzzyPick != ep.getChosenEpisode()) {
-                ep.setChosenEpisode(fuzzyPick);
+            int fuzzyPick = ep.applyFuzzyPreSelectOnce();
+            if (fuzzyPick >= 0) {
                 combo.select(fuzzyPick);
 
                 String title = ep.getEpisodeTitle(fuzzyPick);
