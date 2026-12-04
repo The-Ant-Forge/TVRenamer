@@ -233,7 +233,7 @@ public class MoveRunner implements Runnable {
      *
      * Returns nothing; modifies the entries of "moves" in-place
      */
-    private static void addIndices(List<FileMover> moves, Set<Path> existing) {
+    static void addIndices(List<FileMover> moves, Set<Path> existing) {
         int index = existing.size();
         moves.sort((m1, m2) -> (int) (m2.getFileSize() - m1.getFileSize()));
         for (FileMover move : moves) {
