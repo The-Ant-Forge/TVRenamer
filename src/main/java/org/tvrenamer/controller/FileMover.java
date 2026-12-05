@@ -191,6 +191,13 @@ public class FileMover implements Callable<Boolean> {
     }
 
     /**
+     * @return true if the file being moved is a movie rather than a TV episode
+     */
+    public boolean isMovie() {
+        return episode.isMovie();
+    }
+
+    /**
      * Gets the size (in bytes) of the file to be moved
      *
      * @return the size of the file

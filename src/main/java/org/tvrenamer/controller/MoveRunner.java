@@ -340,7 +340,11 @@ public class MoveRunner implements Runnable {
                 existing = existingVideoConflictsByBaseName(destDir, baseName(desired));
                 // ...or the same episode identity, so "S01E02" vs "1x02"
                 // with different names still count as the same episode.
-                int[] seasonEp = FilenameParser.extractSeasonEpisode(desired);
+                // Not for movies: "(2019)" parses as 20x19, which made every
+                // same-year movie in the flat movie folder a conflict.
+                int[] seasonEp = moves.get(0).isMovie()
+                    ? null
+                    : FilenameParser.extractSeasonEpisode(desired);
                 if (seasonEp != null) {
                     existing.addAll(existingConflictsByEpisodeIdentity(destDir, seasonEp));
                 }

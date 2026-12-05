@@ -286,7 +286,6 @@ class MoveRunnerBatchTest {
     // ---------- #3: movie years are not season/episode numbers ----------
 
     @Test
-    @Disabled("pins Round 5 #3; enabled by the fix")
     void sameYearMoviesDoNotConflict() throws IOException {
         Path films = tmp.resolve("Films");
         Files.createDirectories(films);
