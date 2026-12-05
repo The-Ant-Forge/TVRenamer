@@ -25,7 +25,7 @@ source of truth; do not duplicate version numbers in docs.** The Gradle
 wrapper version is in `gradle/wrapper/gradle-wrapper.properties`.
 
 Dependencies to track for updates (Maven Central / plugins.gradle.org
-metadata): SWT (win32 x86_64), JUnit Jupiter, Shadow, SpotBugs plugin,
+metadata): SWT (win32 x86_64), Gson, JUnit Jupiter, Shadow, SpotBugs plugin,
 Launch4j plugin, and the Gradle wrapper itself.
 
 After changing versions: `./gradlew dependencies --write-locks` to update `gradle.lockfile`.

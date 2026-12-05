@@ -28,6 +28,5 @@ launch4j.properties
 /tvrenamer.log
 /build/libs/tvrenamer.log
 
-/src/test/java/org/tvrenamer/controller/TestMain.java
 /commit.log
 /diff.diff
