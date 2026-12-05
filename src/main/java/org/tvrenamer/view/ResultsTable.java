@@ -1099,6 +1099,19 @@ public final class ResultsTable
     // scheduleListingRefresh). Only read and written on the UI thread.
     private boolean listingRefreshPending = false;
 
+    // One Preferences Save fires several events that each need the destination
+    // column recomputed (see updateUserPreferences). Coalesced into one pass.
+    private final CoalescedAction destinationRefresh = new CoalescedAction(
+        this::runOnUiThreadLater,
+        this::refreshDestinations
+    );
+
+    private void runOnUiThreadLater(Runnable task) {
+        if (!display.isDisposed()) {
+            display.asyncExec(task);
+        }
+    }
+
     // Debounce reopening the batch dialog after the user cancels/closes it.
     // Pending ambiguities may still exist (by design), and ShowStore may notify again.
     // We treat the window close button as cancel, so both paths should cool down.
@@ -2365,7 +2378,7 @@ public final class ResultsTable
             case REPLACEMENT_MASK:
             case SEASON_PREFIX:
             case LEADING_ZERO:
-                refreshDestinations();
+                destinationRefresh.request();
                 break;
             case THEME_MODE:
                 Fields.setThemeMode(prefs.getThemeMode());
@@ -2415,7 +2428,7 @@ public final class ResultsTable
                 // These changes don't require an immediate table update here
                 break;
             case MOVIE_SETTINGS:
-                refreshDestinations();
+                destinationRefresh.request();
                 break;
             case MOVIE_API_KEYS:
                 // New key or rating country: drop cached results and retry
