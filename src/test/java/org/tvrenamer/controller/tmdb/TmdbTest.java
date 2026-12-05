@@ -319,4 +319,24 @@ class TmdbTest {
         svc.details(501);
         assertEquals(3, t.urls.size(), "details cached");
     }
+
+    @Test
+    void transientFailuresAreNotCachedForTheSession() throws Exception {
+        FakeTransport t = new FakeTransport();
+        t.queue.add(new TvdbHttpResponse(429, ""));
+        t.queue.add(new TvdbHttpResponse(200, "<html>captive portal</html>"));
+        t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
+        TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY));
+
+        TVRenamerIOException rate = assertThrows(TVRenamerIOException.class,
+            () -> svc.find("Solar Drift", 2019));
+        assertTrue(TransientIOException.isTransient(rate));
+        TVRenamerIOException portal = assertThrows(TVRenamerIOException.class,
+            () -> svc.find("Solar Drift", 2019));
+        assertTrue(TransientIOException.isTransient(portal));
+
+        assertFalse(svc.find("Solar Drift", 2019).ranked().isEmpty(),
+            "the retry must reach the network, not a cached failure");
+        assertEquals(3, t.urls.size());
+    }
 }

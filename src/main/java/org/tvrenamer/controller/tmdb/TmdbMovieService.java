@@ -8,11 +8,13 @@ import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieCandidate;
 import org.tvrenamer.model.PosterOption;
 import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
 /**
  * Movie lookup on top of {@link TmdbClient}: search with year, retry
  * without, rank, and fetch details. Results are cached in memory for the
- * session, keyed by query and by id.
+ * session, keyed by query and by id. A failure, transient or not, is never
+ * cached: only successful responses are remembered.
  */
 public class TmdbMovieService {
 
@@ -84,8 +86,13 @@ public class TmdbMovieService {
         if (cached != null) {
             return cached;
         }
-        List<MovieCandidate> results = List.copyOf(
-            TmdbParser.parseSearch(client.searchMovieJson(title, year)));
+        String json = client.searchMovieJson(title, year);
+        if (!TmdbParser.isJsonObject(json)) {
+            // Not a TMDB response (proxy or captive-portal page): a passing
+            // condition, so fail instead of caching "no results" for the session.
+            throw new TransientIOException("TMDB search response is not a JSON object");
+        }
+        List<MovieCandidate> results = List.copyOf(TmdbParser.parseSearch(json));
         searchCache.put(key, results);
         return results;
     }

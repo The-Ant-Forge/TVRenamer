@@ -228,6 +228,15 @@ public final class TmdbParser {
         }
     }
 
+    /**
+     * @param json a response body
+     * @return true if the body is a JSON object (anything else, such as a proxy or
+     *     captive-portal page, is not a provider response)
+     */
+    public static boolean isJsonObject(String json) {
+        return asObject(json) != null;
+    }
+
     private static JsonObject asObject(String json) {
         if (json == null || json.isBlank()) {
             return null;
