@@ -555,7 +555,7 @@ class PreferencesDialog extends Dialog {
     private static final int PILL_WRAP_WIDTH = 620;
 
     private static final String SUBTITLE_LANGUAGE_TEXT = "Default language";
-    private static final String TV_SECTION = "TV Episodes";
+    private static final String TV_SECTION = "TV episodes";
     private static final String MOVIES_SECTION = "Movies";
 
     // TV rename tokens, in the order their pills are shown.
@@ -628,7 +628,7 @@ class PreferencesDialog extends Dialog {
             ALLOWED_EXTENSIONS_LABEL_TEXT, THEME_MODE_TEXT);
 
         // --- Adding files ---
-        createSectionHeader("Adding Files", page);
+        createSectionHeader("Adding files", page);
         final Composite addForm = createSectionContent(page, 1, false);
         recurseFoldersCheckbox = createCheckbox(
             RECURSE_FOLDERS_TEXT, RECURSE_FOLDERS_TOOLTIP,
@@ -644,7 +644,7 @@ class PreferencesDialog extends Dialog {
         ignoreWordsText = createText(prefs.getIgnoredKeywordsString(), ignoreForm);
 
         // --- File handling (two-column checkboxes) ---
-        createSectionHeader("File Handling", page);
+        createSectionHeader("File handling", page);
         final Composite fileChecks = createSectionContent(page, 2, true);
         overwriteDestinationCheckbox = createCheckbox(
             OVERWRITE_DEST_TEXT, OVERWRITE_DEST_TOOLTIP,
@@ -782,7 +782,7 @@ class PreferencesDialog extends Dialog {
         }
 
         final Label v4KeyLabel = new Label(providerRow, SWT.NONE);
-        v4KeyLabel.setText("v4 API key:");
+        v4KeyLabel.setText("v4 API key");
         v4KeyLabel.setToolTipText(TVDB_V4_KEY_TOOLTIP);
         final GridData v4KeyLabelData = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
         v4KeyLabelData.horizontalIndent = 12;
@@ -1491,7 +1491,7 @@ class PreferencesDialog extends Dialog {
         );
 
         Button overrideClearButton = new Button(overrideButtons, SWT.PUSH);
-        overrideClearButton.setText("Clear All");
+        overrideClearButton.setText("Clear all");
         GridData overrideClearGridData = new GridData(
             SWT.FILL,
             SWT.CENTER,
@@ -1509,7 +1509,7 @@ class PreferencesDialog extends Dialog {
                         preferencesShell,
                         SWT.ICON_WARNING | SWT.OK | SWT.CANCEL
                     );
-                    box.setText("Clear All");
+                    box.setText("Clear all");
                     box.setMessage(
                         "Are you sure?\r\nThis will remove all entries."
                     );
@@ -1749,7 +1749,7 @@ class PreferencesDialog extends Dialog {
         );
 
         Button disambClearButton = new Button(disambiguationButtons, SWT.PUSH);
-        disambClearButton.setText("Clear All");
+        disambClearButton.setText("Clear all");
         GridData disambClearGridData = new GridData(
             SWT.FILL,
             SWT.CENTER,
@@ -1767,7 +1767,7 @@ class PreferencesDialog extends Dialog {
                         preferencesShell,
                         SWT.ICON_WARNING | SWT.OK | SWT.CANCEL
                     );
-                    box.setText("Clear All");
+                    box.setText("Clear all");
                     box.setMessage(
                         "Are you sure?\r\nThis will remove all entries."
                     );
@@ -2648,6 +2648,9 @@ class PreferencesDialog extends Dialog {
             preferencesShell.getDisplay()
         );
         ThemeManager.applyPalette(preferencesShell, themePalette);
+        // Same ownership rule as the other dialogs: dispose with the shell.
+        final ThemePalette shellPalette = themePalette;
+        preferencesShell.addListener(SWT.Dispose, e -> shellPalette.dispose());
 
         // Add the contents of the dialog window
 

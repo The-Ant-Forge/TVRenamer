@@ -115,7 +115,7 @@ public class Constants {
     public static final String STATUS_HEADER = "Status";
     public static final String REPLACEMENT_OPTIONS_LIST_ENTRY_REGEX =
         "(.*) :.*";
-    public static final String IGNORE_WORDS_SPLIT_REGEX = "\\s*,\\s*";
+    public static final String IGNORE_WORDS_SPLIT_REGEX = "\\s*[,;]\\s*";
 
     // ---- Preferences dialog labels and tooltips ----
 
@@ -127,13 +127,13 @@ public class Constants {
     public static final String MATCHING_LABEL = "Matching";
     public static final String MOVE_SELECTED_TEXT = "Enable moving";
     public static final String RENAME_SELECTED_TEXT = "Enable renaming";
-    public static final String DEST_DIR_TEXT = "TV Directory";
+    public static final String DEST_DIR_TEXT = "TV directory";
     public static final String DEST_DIR_BUTTON_TEXT = "Select directory";
     public static final String DIR_DIALOG_TEXT =
         "Please select a directory and click OK";
-    public static final String SEASON_PREFIX_TEXT = "Season Prefix";
+    public static final String SEASON_PREFIX_TEXT = "Season prefix";
     public static final String SEASON_PREFIX_ZERO_TEXT =
-        "Season Prefix Leading Zero";
+        "Season prefix leading zero";
     public static final String IGNORE_LABEL_TEXT =
         "Ignore filenames containing";
     public static final String ALLOWED_EXTENSIONS_LABEL_TEXT =
@@ -148,7 +148,7 @@ public class Constants {
         "When selected, the folder a file was moved out of is deleted\n" +
         "if it is left empty. Parent folders are never removed.";
     public static final String CHECK_UPDATES_TEXT =
-        "Check for Updates at startup";
+        "Check for updates at startup";
     public static final String CHECK_UPDATES_TOOLTIP =
         "If checked, will automatically check " + APPLICATION_NAME + "\n" +
         "website for new versions at startup, and offer to update if found.";
@@ -158,13 +158,14 @@ public class Constants {
         "Changes take effect after restart.";
     public static final String THEME_MODE_RESTART_NOTE =
         "Theme changes apply next time TVRenamer starts.";
-    public static final String PROVIDER_LABEL_TEXT = "TV data provider:";
+    public static final String PROVIDER_LABEL_TEXT = "TV data provider";
     public static final String PROVIDER_TOOLTIP =
-        "Which TheTVDB API to use for looking up shows and episodes.";
+        "Where show and episode information comes from: TVMaze (no key needed)\n" +
+        "or TheTVDB v4 (needs your own API key).";
     public static final String TVDB_V4_KEY_TOOLTIP =
         "Your personal TheTVDB v4 API key (required when the v4 provider is selected).";
     public static final String TVDB_V4_VALIDATE_BUTTON_TEXT = "Validate";
-    public static final String TITLE_LANGUAGE_LABEL_TEXT = "Title language:";
+    public static final String TITLE_LANGUAGE_LABEL_TEXT = "Title language";
     public static final String TITLE_LANGUAGE_TOOLTIP =
         "Language for the show name and episode titles in renamed files (TheTVDB v4 only).";
     public static final String PREFER_DVD_ORDER_TEXT =
@@ -200,7 +201,7 @@ public class Constants {
         "• MKV/WebM - Requires MKVToolNix (mkvpropedit)\n\n" +
         "If the required tool is not installed, those files\n" +
         "are silently skipped.";
-    public static final String RENAME_FORMAT_TEXT = "Rename Format";
+    public static final String RENAME_FORMAT_TEXT = "Rename format";
     public static final String RENAME_SELECTED_TOOLTIP =
         "Whether the 'rename' functionality is enabled.\n" +
         "You can move a file into a folder based on its show\n" +
@@ -226,19 +227,23 @@ public class Constants {
     public static final String SEASON_PREFIX_ZERO_TOOLTIP =
         "Whether to have a leading zero " + "in the season prefix";
     public static final String ALLOWED_EXTENSIONS_LABEL_TOOLTIP =
-        "Comma-separated list of file extensions. When adding files or folders,\n" +
-        "files with any other extension (e.g. .txt, .nfo, .jpg) are skipped and\n" +
-        "never appear in the table. Leave empty to add every file.\n" +
+        "File extensions separated by commas or semicolons. When adding files or\n" +
+        "folders, files with any other extension (e.g. .txt, .nfo, .jpg) are\n" +
+        "skipped and never appear in the table. Spaces around an extension are\n" +
+        "ignored, but a space does not separate two (\"mkv mp4\" is one entry).\n" +
+        "Leave empty to add every file.\n" +
         "Example: mkv, mp4, srt";
     public static final String IGNORE_LABEL_TOOLTIP =
-        "Comma-separated list of keywords. Files whose name contains any of\n" +
-        "these words (case-insensitive) will be skipped and not renamed.\n" +
+        "Keywords separated by commas or semicolons. Files whose name contains\n" +
+        "any of them (case-insensitive) will be skipped and not renamed.\n" +
+        "Spaces inside a keyword are kept (\"behind the scenes\" is one keyword).\n" +
+        "A file whose parent folder is named exactly like a keyword is skipped too.\n" +
         "Example: sample,proof,extras";
     public static final String RENAME_TOKEN_TOOLTIP =
         " - These are the possible tokens to make up the\n" +
-        "   'Rename Format' below.\n" +
+        "   'Rename format' below.\n" +
         " - Click a token to insert it at the cursor, or drag\n" +
-        "   it into the 'Rename Format' text box.";
+        "   it into the 'Rename format' text box.";
     public static final String RENAME_FORMAT_TOOLTIP =
         "The result of the rename, with the " +
         "tokens being replaced by the meaning above";
@@ -274,6 +279,13 @@ public class Constants {
         "Cannot insert text before " + "the opening double quote";
     public static final String NO_TEXT_AFTER_CLOSING_QUOTE =
         "Cannot insert text after " + "the closing double quote";
+
+    // Labels of the main window's action button, by what a click will do.
+    // The help pages quote these; HelpDocsConsistencyTest keeps them in step.
+    public static final String ACTION_DRY_RUN_LABEL = "Dry Run";
+    public static final String ACTION_RENAME_LABEL = "Rename";
+    public static final String ACTION_MOVE_LABEL = "Move";
+    public static final String ACTION_FULL_LABEL = "Full";
 
     // ---- Update checker messages ----
 

@@ -159,11 +159,42 @@ public class HelpDocsConsistencyTest {
             documentedDefault(h3Section(html, "Only Add File Types"), "Only Add File Types"));
     }
 
+    private static final List<String> ACTION_BUTTON_LABELS = List.of(
+        Constants.ACTION_DRY_RUN_LABEL,
+        Constants.ACTION_RENAME_LABEL,
+        Constants.ACTION_MOVE_LABEL,
+        Constants.ACTION_FULL_LABEL);
+
+    @Test
+    void helpDocumentsTheRealActionButtonLabels() throws IOException {
+        // The app's button reads Dry Run / Rename / Move / Full; older help
+        // described "Rename Checked", "Move Checked" and "Rename & Move Checked".
+        Pattern stale = Pattern.compile("\\b(?:Rename|Move)(?: & Move)? Checked\\b");
+        List<String> problems = new ArrayList<>();
+        for (Path doc : docsToScan()) {
+            Matcher m = stale.matcher(plainText(read(doc)));
+            while (m.find()) {
+                problems.add(doc.getFileName() + ": \"" + m.group() + "\"");
+            }
+        }
+        assertTrue(problems.isEmpty(),
+            "Docs describe action button labels the app does not use (labels are "
+                + ACTION_BUTTON_LABELS + "):\n" + String.join("\n", problems));
+
+        // The getting-started walkthrough must name every label the button can show.
+        String step = plainText(h3Section(read(HELP_DIR.resolve("getting-started.html")),
+            "Step 4: Rename"));
+        for (String label : ACTION_BUTTON_LABELS) {
+            assertTrue(step.contains(label),
+                "getting-started.html Step 4 does not mention the \"" + label + "\" button label");
+        }
+    }
+
     @Test
     void entityDecodingHandlesTheRenameMoveLabel() {
         // The label is stored SWT-escaped; the docs write it as "&amp;".
         assertTrue(TAB_LABELS.contains("Rename & Move"));
         assertFalse(TAB_LABELS.stream().anyMatch(l -> l.contains("&&")));
-        assertTrue(startsWithTabLabel(plainText("Rename &amp; Move &rarr; TV Directory")));
+        assertTrue(startsWithTabLabel(plainText("Rename &amp; Move &rarr; TV directory")));
     }
 }

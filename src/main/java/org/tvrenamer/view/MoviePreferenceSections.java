@@ -36,10 +36,10 @@ import org.tvrenamer.model.util.Constants;
  */
 final class MoviePreferenceSections {
 
-    static final String MOVIE_FOLDER_TEXT = "Movie Directory";
-    static final String TMDB_KEY_TEXT = "TMDB key:";
-    static final String OMDB_KEY_TEXT = "OMDb key:";
-    static final String RATING_COUNTRY_TEXT = "Rating country:";
+    static final String MOVIE_FOLDER_TEXT = "Movie directory";
+    static final String TMDB_KEY_TEXT = "TMDB key";
+    static final String OMDB_KEY_TEXT = "OMDb key";
+    static final String RATING_COUNTRY_TEXT = "Rating country";
     static final String RESULT_TEXT = "Result";
 
     // Fictional sample for the format preview, run through the real formatter

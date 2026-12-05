@@ -60,9 +60,33 @@ public class AllowedExtensionsTest {
     @DisplayName("Parsing tolerates dots, wildcards, mixed case and separators")
     void parsingTolerance() {
         assertEquals(Set.of("mkv", "mp4", "srt", "ass"),
-            UserPreferences.parseExtensionList(" .MKV, *.mp4;srt  ass ,, "));
+            UserPreferences.parseExtensionList(" .MKV, *.mp4;srt ,; ass ,, "));
         assertEquals(Set.of(), UserPreferences.parseExtensionList("  "));
         assertEquals(Set.of(), UserPreferences.parseExtensionList(null));
+    }
+
+    @Test
+    @DisplayName("Commas and semicolons separate; a space does not (same as ignore keywords)")
+    void spaceIsNotASeparator() {
+        // "mkv mp4" is ONE entry that matches no file, not two extensions and
+        // not an empty list (which would allow every file).
+        Set<String> parsed = UserPreferences.parseExtensionList("mkv mp4");
+        assertEquals(Set.of("mkv mp4"), parsed);
+        UserPreferences p = fresh();
+        p.setAllowedExtensions("mkv mp4");
+        assertFalse(p.isExtensionAllowed("a.mkv"));
+        assertFalse(p.isExtensionAllowed("a.mp4"));
+        assertFalse(p.isExtensionAllowed("readme.txt"));
+        assertEquals(Set.of("mkv", "mp4"), UserPreferences.parseExtensionList("mkv; mp4"));
+    }
+
+    @Test
+    @DisplayName("Ignore keywords: commas and semicolons separate, spaces are part of a keyword")
+    void ignoreKeywordSeparators() {
+        UserPreferences p = fresh();
+        p.setIgnoreKeywords(" sample ;proof, behind the scenes ,, x ");
+        assertEquals(java.util.List.of("sample", "proof", "behind the scenes"),
+            p.getIgnoreKeywords());
     }
 
     @Test

@@ -77,7 +77,15 @@ final class ThemePalette {
             validationSuccessBackground = createColor(new RGB(226, 246, 226));
             validationErrorBackground = createColor(new RGB(250, 227, 227));
         }
+    }
 
+    /**
+     * Also dispose this palette when the display is disposed. Only for
+     * app-lifetime palettes: a palette owned by a dialog is disposed with the
+     * dialog's shell, and registering it here as well would keep one closure
+     * per dialog open alive until the display goes away.
+     */
+    void disposeWithDisplay() {
         display.disposeExec(this::dispose);
     }
 

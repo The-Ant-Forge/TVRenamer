@@ -19,9 +19,9 @@ import java.util.logging.Logger;
  *
  * <p>This is a pure utility class: no instance state, no constructor.
  *
- * <p>See the "File-handling discipline (temp + swap)" section of the Subtitle Merge spec
- * for the rationale behind the integrity gate, the 80% size floor, and the 100/300/1000 ms
- * retry backoff.
+ * <p>The integrity gate requires the temp file to be at least 80% of the source
+ * size; the swap retries with a 100/300/1000 ms backoff. See the method docs
+ * below.
  */
 public final class SubtitleSwap {
 

@@ -24,18 +24,21 @@
     only individually chosen files are.</p>
 
     <h3>Only Add File Types</h3>
-    <p>Comma-separated list of file extensions. When you add files or folders, any file with a
+    <p>A list of file extensions separated by commas or semicolons. When you add files or folders, any file with a
     different extension is skipped and never appears in the table. This keeps the clutter that
     often sits next to media (<code>.txt</code>, <code>.nfo</code>, <code>.jpg</code> and so on)
-    out of the way. Matching is case-insensitive, and a leading dot is optional.</p>
+    out of the way. Matching is case-insensitive, and a leading dot is optional. Spaces around an
+    extension are ignored, but a space does not separate two extensions: <code>mkv mp4</code> is
+    read as a single entry that matches nothing, so use <code>mkv, mp4</code>.</p>
     <p>The default lists every video and subtitle type TVRenamer handles:
     <code>mkv, mp4, avi, m4v, mov, wmv, flv, webm, mpg, mpeg, ts, m2ts, vob, divx, xvid,
     srt, ass, ssa, vtt</code>. Clear the field to add every file regardless of type.</p>
     <p>Changing the list affects files added afterwards; rows already in the table stay.</p>
 
     <h3>Ignore Filenames Containing</h3>
-    <p>Comma-separated list of keywords. Files whose name contains any of these words are
-    shown as ignored and not renamed. Matching is case-insensitive.</p>
+    <p>A list of keywords separated by commas or semicolons. Files whose name contains any of them
+    are shown as ignored and not renamed. Matching is case-insensitive. Spaces inside a keyword
+    are kept, so <code>behind the scenes</code> is one keyword (not three).</p>
     <p>A file is also ignored when the folder directly holding it is named exactly like a
     keyword, so with <code>sample</code> a clip at <code>Release\Sample\show.s01e01.mkv</code> is
     skipped even though its own name looks like the real episode. Other folder names are not
