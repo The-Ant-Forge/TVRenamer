@@ -279,6 +279,18 @@ public class FileUtilities {
                 );
                 return null;
             }
+            if (isSameFile(srcFile, destFile)) {
+                // The destination is the source under another path (mapped
+                // drive vs UNC, a hard link).  Replacing it could destroy
+                // the only copy.
+                logger.warning(
+                    "will not rename a file onto itself:\n  src=" +
+                        safePath(srcFile) +
+                        "\n  dest=" +
+                        safePath(destFile)
+                );
+                return null;
+            }
             if (!overwrite) {
                 logger.warning("will not overwrite existing file: " + destFile);
                 return null;

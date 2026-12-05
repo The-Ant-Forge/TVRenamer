@@ -321,6 +321,18 @@ public class FileMover implements Callable<Boolean> {
             observer.initializeProgress(episode.getFileSize());
         }
 
+        // Never delete a destination that is the source under another path
+        // (mapped drive vs UNC): the "existing destination" IS the source.
+        if (FileUtilities.isSameFile(source, dest)) {
+            setFailureAndLog(
+                source,
+                dest,
+                "cannot copy; destination is the source file",
+                null
+            );
+            return;
+        }
+
         // If overwrite is enabled and destination exists, delete it first.
         // Until that delete succeeds, the file at dest is not ours.
         if (userPrefs.isAlwaysOverwriteDestination() && Files.exists(dest)) {
@@ -706,7 +718,24 @@ public class FileMover implements Callable<Boolean> {
 
         Path destPath = resolvedDestDir.resolve(filename);
         if (Files.exists(destPath)) {
-            if (destPath.equals(realSrc)) {
+            // Same file under another path (mapped drive vs UNC, a hard
+            // link): never overwrite or delete it, or the source destroys
+            // itself.  The string comparison alone missed these.
+            boolean sameFile = destPath.equals(realSrc)
+                || FileUtilities.isSameFile(realSrc, destPath);
+            boolean sameName = destPath.equals(realSrc)
+                || destPath.getFileName().toString()
+                    .equals(realSrc.getFileName().toString());
+            if (sameFile && !sameName) {
+                setFailureAndLog(
+                    srcPath,
+                    destPath,
+                    "cannot move; destination is another name for the source file",
+                    null
+                );
+                return;
+            }
+            if (sameFile) {
                 logger.info("nothing to be done to " + srcPath);
                 episode.setAlreadyInPlace();
                 // Still tag metadata even if file is already correctly named.

@@ -399,7 +399,6 @@ class MoveRunnerBatchTest {
     // ---------- #5: never overwrite a file with itself ----------
 
     @Test
-    @Disabled("pins Round 5 #5; enabled by the fix")
     void overwriteOntoAnotherNameForTheSameFileIsRefused() throws IOException {
         // Mapped drive vs UNC cannot be staged in a unit test; a hard link is
         // the reachable stand-in: two different paths, one file.
