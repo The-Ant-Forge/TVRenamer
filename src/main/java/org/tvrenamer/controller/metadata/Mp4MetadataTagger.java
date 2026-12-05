@@ -3,7 +3,6 @@ package org.tvrenamer.controller.metadata;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -272,9 +271,8 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
                 showName, season, episodeNum, episodeTitle, filenameNoExt, airDateStr);
 
             boolean ok = runProcess(cmd, videoFile);
-            if (ok) {
-                Files.move(tempFile, videoFile, StandardCopyOption.REPLACE_EXISTING);
-                tempFile = null; // moved successfully
+            if (ok && swapInRemux(tempFile, videoFile)) {
+                tempFile = null; // swapped in successfully
                 return true;
             }
             return false;
@@ -283,13 +281,54 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
             logger.log(Level.WARNING, "Failed ffmpeg tagging for: " + videoFile, e);
             return false;
         } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
-                    // best effort
-                }
-            }
+            discardTemp(tempFile, videoFile);
+        }
+    }
+
+    /**
+     * Replace the original with a finished ffmpeg remux, through the same
+     * integrity gate (temp at least 80% of the original's size) and retrying
+     * swap the subtitle mergers use.  ffmpeg can exit 0 with a truncated
+     * output (disk full, a network share dropping), and a transient
+     * antivirus or indexer lock should be retried rather than failing.
+     *
+     * @param tempFile  the remuxed, tagged copy
+     * @param videoFile the original it replaces
+     * @return true when the original now holds the tagged copy
+     * @throws IOException if the original cannot be sized
+     */
+    static boolean swapInRemux(Path tempFile, Path videoFile) throws IOException {
+        if (!SubtitleSwap.integrityGate(tempFile, videoFile)) {
+            logger.warning("ffmpeg tagging output for " + videoFile
+                + " is missing or under 80% of the original's size; original kept");
+            return false;
+        }
+        if (!SubtitleSwap.swap(tempFile, videoFile)) {
+            logger.warning("Could not replace " + videoFile
+                + " with its tagged copy; original kept");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Delete a leftover remux temp file.  It is kept only in the unexpected
+     * case that the original has gone, since the temp may then be the only
+     * copy of the video.
+     */
+    private static void discardTemp(Path tempFile, Path videoFile) {
+        if (tempFile == null || !Files.exists(tempFile)) {
+            return;
+        }
+        if (!Files.exists(videoFile)) {
+            logger.warning("Original " + videoFile + " is missing; keeping tagged copy at "
+                + tempFile + " for manual recovery");
+            return;
+        }
+        try {
+            Files.deleteIfExists(tempFile);
+        } catch (IOException ignored) {
+            // best effort
         }
     }
 
@@ -387,21 +426,17 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
             boolean ok = runProcess(MovieTagBuilder.ffmpegCommand(
                 currentToolPath(), videoFile, tempFile, movie), videoFile, MOVIE_TIMEOUT_SECONDS);
             if (ok) {
-                Files.move(tempFile, videoFile, StandardCopyOption.REPLACE_EXISTING);
-                tempFile = null;
+                ok = swapInRemux(tempFile, videoFile);
+                if (ok) {
+                    tempFile = null;
+                }
             }
             return ok;
         } catch (IOException e) {
             logger.log(Level.WARNING, "Failed ffmpeg movie tagging for: " + videoFile, e);
             return false;
         } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
-                    // best effort
-                }
-            }
+            discardTemp(tempFile, videoFile);
         }
     }
 
