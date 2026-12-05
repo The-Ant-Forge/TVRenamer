@@ -8,6 +8,8 @@ import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import static org.tvrenamer.controller.util.JsonFields.leadingYear;
+import static org.tvrenamer.controller.util.JsonFields.str;
 import org.tvrenamer.model.EpisodeInfo;
 import org.tvrenamer.model.TVRenamerIOException;
 import org.tvrenamer.model.TransientIOException;
@@ -66,15 +68,7 @@ public final class TvMazeParser {
         if (id == null || name == null) {
             return null;
         }
-        Integer year = null;
-        String premiered = str(show, "premiered");
-        if (premiered != null && premiered.length() >= 4) {
-            try {
-                year = Integer.parseInt(premiered.substring(0, 4));
-            } catch (NumberFormatException ignored) {
-                year = null;
-            }
-        }
+        Integer year = leadingYear(str(show, "premiered"));
         return new TvMazeResult(id, name, year, Collections.emptyList());
     }
 
@@ -122,19 +116,6 @@ public final class TvMazeParser {
             throw new TransientIOException("TVMaze " + what + " response is empty");
         }
         return root;
-    }
-
-    /** Trimmed string for key, or null if absent/JSON-null/blank/non-primitive. */
-    private static String str(JsonObject o, String key) {
-        if (o == null || !o.has(key) || o.get(key).isJsonNull()) {
-            return null;
-        }
-        JsonElement el = o.get(key);
-        if (!el.isJsonPrimitive()) {
-            return null;
-        }
-        String s = el.getAsString();
-        return (s == null || s.isEmpty()) ? null : s;
     }
 
     /** Numeric field rendered as a String (TVMaze ids/season/number are integers), or null. */

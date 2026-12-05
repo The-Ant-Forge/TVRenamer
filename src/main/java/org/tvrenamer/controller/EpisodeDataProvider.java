@@ -6,7 +6,7 @@ import org.tvrenamer.model.ShowName;
 import org.tvrenamer.model.ShowOption;
 import org.tvrenamer.model.TVRenamerIOException;
 
-/** Abstraction over a TheTVDB API version. Implementations populate the shared models. */
+/** Abstraction over an episode data provider (TVMaze, TheTVDB v4). Implementations populate the shared models. */
 public interface EpisodeDataProvider {
     void getShowOptions(ShowName showName) throws TVRenamerIOException;
     void getSeriesListing(Series series) throws TVRenamerIOException;
