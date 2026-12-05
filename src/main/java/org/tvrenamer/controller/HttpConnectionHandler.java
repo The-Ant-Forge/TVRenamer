@@ -1,6 +1,5 @@
 package org.tvrenamer.controller;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -83,8 +82,7 @@ class HttpConnectionHandler {
             .build();
 
         // One bounded retry for transient failures (429, 5xx, IOException).
-        // 404 is NOT retried: it's a deterministic answer, and the caller's
-        // consecutive-404 accounting handles flaky-vs-real distinctions.
+        // Other statuses (404 included) are deterministic answers, not retried.
         final int maxAttempts = 2;
         IOException lastIo = null;
         int lastStatus = -1;
@@ -107,8 +105,6 @@ class HttpConnectionHandler {
                         );
                     }
                     return downloaded;
-                } else if (statusCode == 404) {
-                    throw new FileNotFoundException(urlString);
                 }
 
                 lastStatus = statusCode;
@@ -118,9 +114,6 @@ class HttpConnectionHandler {
                     // Preserve response details for diagnostics.
                     return downloadUrlFailed(statusCode, urlString, null);
                 }
-            } catch (FileNotFoundException fnfe) {
-                throw new TVRenamerIOException(
-                    "HTTP 404 downloading " + urlString, fnfe);
             } catch (IOException ioe) {
                 lastIo = ioe;
                 lastStatus = -1;

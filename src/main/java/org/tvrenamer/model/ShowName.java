@@ -125,17 +125,6 @@ public class ShowName {
             }
         }
 
-        // see ShowName.apiDiscontinued for documentation
-        private void apiDiscontinued() {
-            synchronized (listeners) {
-                listeners.forEach(
-                    ShowInformationListener::apiHasBeenDeprecated
-                );
-                // Clear listeners once notified so future lookups can re-trigger downloads if needed.
-                listeners.clear();
-            }
-        }
-
         /**
          * Get the mapping between this QueryString and a ShowOption, if any has been established.
          *
@@ -368,17 +357,6 @@ public class ShowName {
     public void nameNotFound(FailedShow show) {
         synchronized (queryString) {
             queryString.nameNotFound(show);
-        }
-    }
-
-    /**
-     * Notify registered interested parties that the provider is unusable
-     * due to a discontinued API.
-     *
-     */
-    public void apiDiscontinued() {
-        synchronized (queryString) {
-            queryString.apiDiscontinued();
         }
     }
 

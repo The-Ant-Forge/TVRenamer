@@ -2,20 +2,11 @@ package org.tvrenamer.view;
 
 import static org.tvrenamer.model.util.Constants.*;
 
-import org.tvrenamer.model.ThemeMode;
 import org.tvrenamer.model.UserPreferences;
 
 class Fields {
 
     private static final UserPreferences prefs = UserPreferences.getInstance();
-    private static volatile ThemeMode themeMode = ThemeMode.LIGHT;
-
-    static {
-        ThemeMode initial = prefs.getThemeMode();
-        if (initial != null) {
-            themeMode = initial;
-        }
-    }
 
     public static final CheckboxField CHECKBOX_FIELD = new CheckboxField(
         "CHECKBOX_FIELD",
@@ -33,12 +24,4 @@ class Fields {
         "STATUS_FIELD",
         STATUS_HEADER
     );
-
-    public static ThemeMode getThemeMode() {
-        return themeMode;
-    }
-
-    public static void setThemeMode(ThemeMode mode) {
-        themeMode = (mode == null) ? ThemeMode.LIGHT : mode;
-    }
 }

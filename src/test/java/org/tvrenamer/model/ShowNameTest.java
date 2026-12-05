@@ -429,7 +429,6 @@ public class ShowNameTest {
             ShowInformationListener l = new ShowInformationListener() {
                 public void downloadSucceeded(Show show) {}
                 public void downloadFailed(FailedShow failedShow) {}
-                public void apiHasBeenDeprecated() {}
             };
             assertTrue(a.addListenerAndCheckNeedsQuery(l));
             assertFalse(b.addListenerAndCheckNeedsQuery(l),

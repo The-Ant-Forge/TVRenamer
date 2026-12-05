@@ -35,12 +35,6 @@ public class ShowStoreFailureTest {
             result.set(failedShow);
             done.countDown();
         }
-
-        @Override
-        public void apiHasBeenDeprecated() {
-            result.set("deprecated");
-            done.countDown();
-        }
     }
 
     private static EpisodeDataProvider searchThrowing(RuntimeException e) {

@@ -510,13 +510,12 @@ public class ShowStore {
      * @param exampleFileName a file with this show, for display
      * @return the candidates, with {@code options} empty if there were none
      * @throws TVRenamerIOException if the provider could not be reached
-     * @throws DiscontinuedApiException if the provider's API is gone
      */
     public static PendingDisambiguation searchCandidates(
         final String lookupName,
         final String extractedShowName,
         final String exampleFileName
-    ) throws TVRenamerIOException, DiscontinuedApiException {
+    ) throws TVRenamerIOException {
         ShowName searchName = ShowName.searchOnly(lookupName);
         String queryString = searchName.getQueryString();
         String pinnedId = prefs.resolveDisambiguatedSeriesId(queryString);
@@ -607,9 +606,6 @@ public class ShowStore {
                     // NOT_FOUND: preserve existing failure behavior.
                     showOption = showName.selectShowOption();
                 }
-            } catch (DiscontinuedApiException e) {
-                showName.apiDiscontinued();
-                return false;
             } catch (TVRenamerIOException e) {
                 // A rate limit, server error or network failure says nothing
                 // about the show: report it, but don't cache it for the

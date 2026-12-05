@@ -90,11 +90,6 @@ public class ProviderSwitchRaceTest {
             public void downloadFailed(FailedShow failedShow) {
                 done.countDown();
             }
-
-            @Override
-            public void apiHasBeenDeprecated() {
-                done.countDown();
-            }
         });
         assertTrue(done.await(10, TimeUnit.SECONDS));
         assertEquals(2, searches.get());

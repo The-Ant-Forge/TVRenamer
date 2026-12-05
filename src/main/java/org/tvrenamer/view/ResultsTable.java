@@ -187,8 +187,6 @@ public final class ResultsTable
     // suppressed from the bar (the per-row label still shows percentages).
     private volatile org.tvrenamer.model.WorkPlan activeWorkPlan = null;
 
-    private boolean apiDeprecated = false;
-
     private synchronized void checkDestinationDirectory() {
         boolean success = prefs.ensureDestDir();
         if (!success) {
@@ -714,19 +712,6 @@ public final class ResultsTable
         });
     }
 
-    private synchronized void noteApiFailure() {
-        boolean showDialogBox = !apiDeprecated;
-        apiDeprecated = true;
-        if (showDialogBox) {
-            boolean updateIsAvailable = UpdateChecker.isUpdateAvailable();
-            ui.showMessageBox(
-                SWTMessageBoxType.DLG_ERR,
-                ERROR_LABEL,
-                updateIsAvailable ? GET_UPDATE_MESSAGE : NEED_UPDATE
-            );
-        }
-    }
-
     private TableItem createTableItem(final FileEpisode episode) {
         TableItem item = newTableItem();
 
@@ -816,10 +801,6 @@ public final class ResultsTable
         // We do nothing here; the listener will open the batch dialog when needed.
     }
 
-    /**
-     * Start the provider lookup for a parsed row: movie lookup for movie
-     * rows, show lookup otherwise. Safe to call again after a re-parse.
-     */
     // ---- Movies ----
 
     /** Look up a movie row on TMDB and update the row with the outcome. */
@@ -1047,28 +1028,18 @@ public final class ResultsTable
                 }
                 tableItemFailed(item, episode);
             }
-
-            @Override
-            public void apiHasBeenDeprecated() {
-                noteApiFailure();
-                episode.setApiDiscontinued();
-                tableItemFailed(item, episode);
-            }
         };
     }
 
+    /**
+     * Start the provider lookup for a parsed row: movie lookup for movie
+     * rows, show lookup otherwise. Safe to call again after a re-parse.
+     */
     private void startLookup(final TableItem item, final FileEpisode episode) {
         if (episode.isMovie()) {
             startMovieLookup(item, episode);
             return;
         }
-        synchronized (this) {
-            if (apiDeprecated) {
-                tableItemFailed(item, episode);
-                return;
-            }
-        }
-
         final String showName = episode.getFilenameShow();
         if (StringUtils.isBlank(showName)) {
             logger.fine("no show name found for " + episode);
@@ -1150,15 +1121,6 @@ public final class ResultsTable
         }
     }
 
-    // (removed duplicate declaration)
-
-    /**
-     * Show a single batch dialog for any queued show disambiguations, persist the user's
-     * selections (query string -> series id), then re-trigger lookup for each affected
-     * extracted show name so the table updates.
-     *
-     * @return true if a dialog was shown (or attempted), false if there was nothing to show
-     */
     // Keep a reference so we can stream new pending items into an already-open dialog.
     private BatchShowDisambiguationDialog batchDisambiguationDialog = null;
 
@@ -1168,6 +1130,13 @@ public final class ResultsTable
     // be opened explicitly via the "Select Shows..." button.
     private volatile int lastKnownPendingDisambiguationCount = 0;
 
+    /**
+     * Show a single batch dialog for any queued show disambiguations, persist the user's
+     * selections (query string -> series id), then re-trigger lookup for each affected
+     * extracted show name so the table updates.
+     *
+     * @return true if a dialog was shown (or attempted), false if there was nothing to show
+     */
     private boolean showBatchDisambiguationDialogIfNeeded() {
         logger.info(
             "Batch show disambiguation: checking for pending ambiguities..."
@@ -2302,7 +2271,6 @@ public final class ResultsTable
                 refreshDestinations();
                 break;
             case THEME_MODE:
-                Fields.setThemeMode(prefs.getThemeMode());
                 break;
             case SHOW_NAME_OVERRIDES:
                 // Re-match rows that are unmatched or whose result would change
@@ -3098,7 +3066,6 @@ public final class ResultsTable
 
         display = ui.display;
         themePalette = ThemeManager.createPalette(display);
-        Fields.setThemeMode(themePalette.getMode());
 
         // If the UI is disposed while a move is in progress, cancel pending moves.
         shell.addListener(SWT.Dispose, e -> {

@@ -803,22 +803,6 @@ public class FileEpisode {
     }
 
     /**
-     * Update this object to know that we are unable to look up its show,
-     * apparently because the provider we're using has changed its API.
-     *
-     * (More technically, this means we got a "not found" when we tried to
-     * make the REST call.)
-     *
-     * This causes it to update its replacementText to notify the user as such.
-     *
-     */
-    public synchronized void setApiDiscontinued() {
-        parseStatus = ParseStatus.PARSED;
-        seriesStatus = SeriesStatus.UNFOUND;
-        replacementText = DOWNLOADING_FAILED;
-    }
-
-    /**
      * Updates the status to know that the source file is already in the
      * directory that the user wants it in, and has the best name that it
      * can be given.

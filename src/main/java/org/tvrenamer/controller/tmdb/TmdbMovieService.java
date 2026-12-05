@@ -96,10 +96,4 @@ public class TmdbMovieService {
         searchCache.put(key, results);
         return results;
     }
-
-    /** Drop all cached results (e.g. after the API key changes). */
-    public void clearCache() {
-        searchCache.clear();
-        detailsCache.clear();
-    }
 }
