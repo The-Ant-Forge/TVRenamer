@@ -85,7 +85,7 @@ So dot-separated filenames already query correctly, even when the extracted show
 ### 4) Provider candidates are fetched
 
 `ShowStore.downloadShow(showName)` calls the provider to populate candidates:
-- `TheTVDBProvider.getShowOptions(showName)`
+- `EpisodeDataProvider.getShowOptions(showName)` (`TvMazeProvider` or `TheTVDBv4Provider`, per the Preferences provider setting)
 - Candidates are stored in `showName.getShowOptions()`
 
 ### 5) Selection decision tree (current)

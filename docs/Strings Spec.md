@@ -13,9 +13,9 @@ Strings should be transformed **once**, at the appropriate boundary:
 | **URL query parameter** | URL-encode | When constructing API request URLs |
 | **Filename output** | Sanitize illegal chars | When generating rename target |
 | **Display to user** | Normalize whitespace | When showing in UI (if needed) |
-| **XML from provider** | **None** | Never mutate downloaded XML |
+| **JSON from provider** | **None** | Never mutate the downloaded payload; parse it, then treat the values as data |
 
-**Anti-pattern:** Transforming a string multiple times or at the wrong layer (e.g., URL-encoding an XML payload, or sanitizing a string before it reaches filename construction).
+**Anti-pattern:** Transforming a string multiple times or at the wrong layer (e.g., URL-encoding a JSON payload, or sanitizing a string before it reaches filename construction).
 
 ---
 
@@ -36,8 +36,8 @@ String decoded = StringUtils.decodeUrlQueryParam(encoded);
 ```
 
 **When to use:**
-- Building API request URLs (e.g., TVDB search)
-- Never for XML payloads or filenames
+- Building API request URLs (e.g., a provider show search)
+- Never for JSON payloads or filenames
 
 **Implementation:** Uses `java.net.URLEncoder`/`URLDecoder` with UTF-8.
 
@@ -104,21 +104,23 @@ String query = StringUtils.makeQueryString("Raptor's.Agents.of.D.E.F.E.N.D.");
 6. Convert to lowercase
 
 **When to use:**
-- Preparing show name for TVDB search
+- Preparing show name for a provider search
 - Never for filenames or display
 
 ---
 
-### 4. XML Handling
+### 4. Provider Response Handling
 
-**Rule:** Downloaded XML payloads must **never** be modified.
+**Rule:** Downloaded provider payloads must **never** be modified before parsing.
 
-The provider returns well-formed XML. Any "encoding" or "special character handling" applied to the raw response risks:
-- Corrupting entity references (`&amp;` → `&` → broken XML)
-- Breaking character encoding
+Both providers (TVMaze and TheTVDB v4) return JSON, parsed with Gson. Any "encoding" or "special character handling" applied to the raw response risks:
+- Corrupting JSON string escapes and breaking the parse
+- Breaking character encoding (the body is read as UTF-8)
 - Introducing parse failures
 
-**Historical note:** A method called `encodeSpecialCharacters()` previously attempted to "fix" XML and caused bugs. It has been removed; the codebase now correctly passes XML through unchanged.
+After parsing, string values (show names, episode titles) are plain data: they are sanitized only at the filename boundary (`sanitiseTitle()`).
+
+**Historical note:** The app once used TheTVDB's v1 XML API. A method called `encodeSpecialCharacters()` attempted to "fix" that XML and caused bugs; it was removed together with the XML providers.
 
 ---
 
@@ -174,13 +176,13 @@ These real-world titles exercise edge cases in sanitization:
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                         TVDB API                                    │
-│  GET /api/GetSeries.php?seriesname=raptors+agents+of+defend        │
+│  Provider API (TVMaze or TheTVDB v4)                                │
+│  GET /search/shows?q=raptors+agents+of+defend  (TVMaze)            │
 │                           │                                         │
 │                           ▼                                         │
-│              XML Response (DO NOT MODIFY)                          │
-│              <SeriesName>Raptor's Agents of D.E.F.E.N.D.</...>     │
-│              <EpisodeName>Pilot</EpisodeName>                      │
+│                JSON Response (DO NOT MODIFY)                       │
+│                {"name": "Raptor's Agents of D.E.F.E.N.D."}         │
+│                {"name": "Pilot"}                                   │
 └───────────────────────────┼─────────────────────────────────────────┘
                             │
                             ▼
@@ -224,3 +226,4 @@ See: `StringUtilsTest.java`, `TrickyTitlesTest.java`
 ## Changelog
 
 - **2026-01:** Initial spec documenting encoding responsibilities after audit
+- **2026-12:** Provider responses are JSON (TVMaze, TheTVDB v4); the XML providers and the v1 `GetSeries.php` endpoint are gone

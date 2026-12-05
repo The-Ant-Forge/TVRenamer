@@ -30,9 +30,10 @@ the language of the show name and episode titles written into renamed files
 under the v4 provider.
 
 ## Non-goals / out of scope
-- The v1 provider. It is fixed to English (`/all/en.xml`) and has no
-  translation support; it stays exactly as-is. The Title-language setting is
-  ignored (and its control disabled) when v1 is selected.
+- The TVMaze provider. Its titles are English-only and it has no translation
+  support. The Title-language setting is ignored (and its control disabled)
+  when TVMaze is selected. (An earlier TheTVDB v1 XML provider, also
+  English-only, has been removed.)
 - Changing matching / search behaviour (already language-agnostic).
 - Subtitle language (a separate, unrelated preference).
 - Translating anything other than `%S` and `%t`.
@@ -46,7 +47,7 @@ under the v4 provider.
   English by default, which is the feature's intent.
 - Graceful fallback to the show's primary/default language when a translation
   is unavailable — never a blank title.
-- v4-only; v1 untouched.
+- v4-only; TVMaze is untouched by the setting.
 
 ## Language list
 
@@ -83,13 +84,19 @@ changes:
 - Thread the language code from `TheTVDBv4Provider.getSeriesListing` →
   `fetchAll(...)` → `TvdbV4Client.episodesJson(id, seasonType, lang, page)`,
   building `/series/{id}/episodes/{seasonType}/{lang}?page=N`.
-- Wrap the language request in the **same try/fallback pattern already used for
-  the DVD→default season-type fallback**: if the language-qualified request
-  throws or yields no episodes, retry the un-qualified
-  `/series/{id}/episodes/{seasonType}` (default language). `V4Parser.parseEpisodes`
-  is unchanged — it already reads `name`.
+- Wrap the language request in a try/fallback: if the language-qualified
+  request **throws** (non-200, network or parse failure; `fetchAll`), retry the
+  un-qualified `/series/{id}/episodes/{seasonType}` (default language). An empty
+  200 response is not a failure and is not retried.
+- A language-qualified listing that succeeds can still carry `"name": null` for
+  episodes with no translation (a series with no translated titles at all
+  comes back with every title null). `fillMissingTitles` then fetches the
+  un-qualified listing once and fills each missing title from it, matched by
+  episode id. If that second fetch fails the listing is kept as is: a missing
+  title must not cost the whole listing.
 - Interaction with the existing DVD-order fallback: season-type is chosen first
-  (`dvd` vs `default`, with its existing empty→`default` fallback), then the
+  (`dvd` vs `default`; a DVD fetch that is empty **or fails** falls back to
+  `default`, only a failed `default` fetch is fatal), then the
   language segment is appended to whichever season-type is used; a failed
   language request falls back to that same season-type without a language
   segment.
@@ -113,38 +120,37 @@ would also pollute the disambiguation UI with translated names). Instead:
   language is not the show's already-default, fetch the translation and set the
   override when a non-blank translated name is returned. If the language is
   unavailable, leave the override cleared → original name is used.
+  (As built, the translation is requested for every resolved series, English
+  included; there is no "already default" skip.)
 - The reset-then-maybe-set discipline makes the override deterministic on every
   listings fetch, which also addresses the cross-provider `KNOWN_SERIES` cache
   note deferred from the previous review (a v4-set name can no longer persist
   onto a later v1 lookup of the same series).
 
 ### UI
-- Add a **Title language** dropdown to the existing "TV data provider" group in
-  Preferences → General, populated from `TitleLanguage.values()`.
+- Add a **Title language** dropdown to the "TV data provider" group in
+  Preferences → Data Sources, populated from `TitleLanguage.values()`.
 - Enabled only when the v4 provider is selected (mirror the existing
   enable/disable of the API-key field via `updateProviderControlsEnabled()`);
-  disabled with the v1 provider since v1 is English-only.
+  disabled with TVMaze since TVMaze titles are English-only.
 - Load the current value on open; read back + commit in `savePreferences()`
   (mirror the `themeMode`/provider combo round-trip).
 
-### Re-match on change (decided: applies to subsequently-matched files)
-Changing the title language affects which language titles are fetched **on the
-next match**. It does **not** retroactively re-fetch already-resolved rows in the
-current session. Rationale: episode listings are cached per `Series`
-(`listingsStatus == SUCCESS` returns immediately), so a live refresh of resolved
-rows would require invalidating both the `Series` listings cache and the
-display-name override for affected rows and re-issuing language-qualified
-fetches — materially more complex and risk-prone than the feature warrants.
-`TITLE_LANGUAGE` therefore does **not** get a re-match case in
-`ResultsTable.updateUserPreferences` (it falls into the no-op group); the new
-language takes effect for files added or re-matched after the change (including
-via a provider switch, which already re-drives rows).
+### Re-match on change (as built: existing rows are refreshed)
+Changing the title language (or the DVD-order preference) refreshes rows that
+are already resolved, once per Save. `ResultsTable.updateUserPreferences`
+handles `TITLE_LANGUAGE` and `PREFER_DVD_ORDER` by calling
+`scheduleListingRefresh()`, which defers one pass with `asyncExec` so a Save that
+changes both runs a single refresh. The pass is skipped when the selected
+provider does not support ordering and language (TVMaze). Otherwise it clears
+the cached `Series` and the query cache (a cached `Series` keeps its listing,
+so the old language would be handed back) and re-matches every row that has a
+resolved show. The listing fetch resets and re-applies the display-name
+override, so the series name follows the new language too.
 
-Live retroactive refresh (invalidate the affected `Series` listings +
-display-name override on a `TITLE_LANGUAGE` change, then re-fetch) is a possible
-future enhancement, explicitly out of scope here. **Flag this at the user-review
-gate** — if the user wants language changes to update already-loaded rows
-immediately, the scope grows to include that cache-invalidation work.
+The first version of this feature applied the language only to subsequently
+matched files; that was changed because users expect the visible table to
+follow the setting.
 
 ## Insertion points (from code mapping)
 - `%S` read: `EpisodeReplacementFormatter` `show.getName()`; stored value
@@ -163,6 +169,8 @@ immediately, the scope grows to include that cache-invalidation work.
 3. Episode translation missing → TVDB returns the default per-episode name.
 4. Language-qualified episodes request errors → retry without the language
    segment (same season-type).
+   Language-qualified request succeeds but some titles are null → fill those
+   from the un-qualified listing, matched by episode id.
 5. Never produce an empty `%S`/`%t`.
 
 ## Testing
@@ -176,16 +184,16 @@ Spanish primary name and an English translation, both invented):
   reset when translation absent; episode-language fallback to the un-qualified
   endpoint on error/empty.
 - `getName()` returns the override when set, the original name otherwise.
-- Existing v4/v1 tests remain green.
+- Existing v4 and TVMaze tests remain green.
 
 ## Verification (end-to-end, Windows)
 1. `./gradlew build`; then `shadowJar createExe`.
-2. Preferences → General → v4 selected → set Title language = English; add a
+2. Preferences → Data Sources → v4 selected → set Title language = English; add a
    file for a non-English-primary show → confirm `%S` and `%t` render in
    English. Switch Title language to the show's primary language → confirm the
    original-language title. Switch to a language the show lacks → confirm
    graceful fallback to the primary-language name (no blank).
-3. Confirm the dropdown is disabled under the v1 provider.
+3. Confirm the dropdown is disabled under the TVMaze provider.
 4. `-Dtvrenamer.debug=true`: confirm the episodes request carries the language
    segment and a single translations call per resolved series.
 
@@ -202,6 +210,6 @@ Spanish primary name and an English translation, both invented):
   the per-episode fallback means the user may see a translated show name with
   original-language episode titles. This is TVDB data completeness, not a bug —
   worth noting in the help text.
-- **v1 asymmetry**: the setting silently does nothing under v1. Disabling the
-  control for v1 communicates this, but a user switching providers may be
-  surprised; the help page should state the setting is v4-only.
+- **TVMaze asymmetry**: the setting does nothing under TVMaze. Disabling the
+  control communicates this, but a user switching providers may be surprised;
+  the help page states the setting is TheTVDB v4 only.
