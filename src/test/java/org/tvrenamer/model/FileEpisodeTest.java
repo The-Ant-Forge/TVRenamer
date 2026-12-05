@@ -832,6 +832,25 @@ public class FileEpisodeTest {
                    .build());
     }
 
+    @BeforeAll
+    public static void setupValuesSubtitleLanguageTag() {
+        // A subtitle sidecar keeps its language tag between the renamed base
+        // and the suffix, so it still pairs with its video in that language.
+        values.add(new EpisodeTestData.Builder()
+                   .inputFilename("westmark.academy.s01e02.en.sdh.srt")
+                   .filenameShow("westmark academy")
+                   .properShowName("Westmark Academy")
+                   .seasonNumString("1")
+                   .episodeNumString("2")
+                   .filenameSuffix(".srt")
+                   .episodeResolution("")
+                   .episodeTitle("First Bell")
+                   .episodeId("900047")
+                   .replacementMask("%S S%0sE%0e %t")
+                   .expectedReplacement("Westmark Academy S01E02 First Bell.en.sdh")
+                   .build());
+    }
+
     @Test
     public void testGetReplacementText() {
         prefs.setRenameSelected(true);

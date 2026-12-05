@@ -383,6 +383,24 @@ public class StringUtils {
     }
 
     /**
+     * Count the tokens of a name, split on word separators, that contain at least
+     * one lower-case letter.  Tokens such as "US" or "2019" are qualifiers rather
+     * than words, and do not show that the name is already split into words.
+     */
+    private static int countWordTokens(final String s) {
+        int count = 0;
+        for (String token : PAT_WORD_SEPARATOR.split(s)) {
+            for (int i = 0; i < token.length(); i++) {
+                if (Character.isLowerCase(token.charAt(i))) {
+                    count++;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
      * Transforms a substring from a filename into something more like what a person
      * would type.<p>
      *
@@ -422,11 +440,14 @@ public class StringUtils {
         }
 
         // transform "CamelCaps" => "Camel Caps", but only for a run-together name
-        // ("TheBigShow") that has no word separators of its own.  Once a name is
-        // already split into words, an inner capital is part of the title's own
-        // spelling ("Solar Drift StarBase"), and splitting it makes the provider
-        // search for a different, often unfindable, name.
-        if (!PAT_WORD_SEPARATOR.matcher(s).find()) {
+        // ("TheBigShow").  Once a name is already split into words, an inner capital
+        // is part of the title's own spelling ("Solar Drift StarBase"), and splitting
+        // it makes the provider search for a different, often unfindable, name.
+        // The decision is made per token: a name counts as already split only when
+        // two or more of its tokens are words (contain a lower-case letter), so a
+        // run-together name followed by a country code or year ("TheBigShow.US",
+        // "TheBigShow.2019") is still split.
+        if (countWordTokens(s) < 2) {
             rval = PAT_CAMEL_CAPS.matcher(rval).replaceAll("$1 $2");
         }
 

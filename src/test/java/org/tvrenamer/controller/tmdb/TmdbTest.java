@@ -245,6 +245,23 @@ class TmdbTest {
     // ---- service ----
 
     @Test
+    void serviceSearchesAnyYearWhenYearIsNull() throws Exception {
+        // The chooser's empty year field searches every year, so a film whose
+        // filename year is wrong can still be found even when that wrong year
+        // has results of its own.
+        FakeTransport t = new FakeTransport();
+        t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
+        t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
+        TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY, 0));
+        svc.find("Solar Drift", 1987);
+        MovieMatcher.Result any = svc.find("Solar Drift", null);
+        assertEquals(2, t.urls.size(), "any-year search is not served from the year's cache");
+        assertTrue(t.urls.get(0).contains("year=1987"));
+        assertFalse(t.urls.get(1).contains("year="));
+        assertEquals(3, any.ranked().size());
+    }
+
+    @Test
     void serviceRetriesWithoutYearAndCaches() throws Exception {
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(200, "{\"results\":[]}"));

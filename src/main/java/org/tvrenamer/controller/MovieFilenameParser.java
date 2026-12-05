@@ -119,10 +119,13 @@ public final class MovieFilenameParser {
     );
 
     // A standalone 2-4 digit number. After the year this suggests an episode
-    // number ("Show 2019 103") rather than release junk; letters attached
-    // (x264, 10bit, 1080p) or decimals (5.1) do not count.
+    // number ("Show 2019 103") rather than release junk. Letters attached
+    // (x264, 10bit, 1080p), decimals (5.1, 23.976) and numbers followed by a
+    // unit, with or without a separator ("60 FPS", "10 bit", "10-bit", "6 ch"),
+    // do not count.
     private static final Pattern BARE_NUMBER = Pattern.compile(
-        "(?<![A-Za-z0-9.])\\d{2,4}(?![A-Za-z0-9])"
+        "(?<![A-Za-z0-9.,])\\d{2,4}" +
+            "(?![A-Za-z0-9]|[.,]\\d|[\\s._-]*(?i:fps|bits?|ch)(?![A-Za-z0-9]))"
     );
 
     private static final Pattern RESOLUTION = Pattern.compile(

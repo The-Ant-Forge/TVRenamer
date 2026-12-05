@@ -196,6 +196,28 @@ class MovieRenameTest {
     }
 
     @Test
+    void subtitleSidecarFollowsItsMovieAndKeepsLanguageTag(@TempDir Path tmp) {
+        prefs.setRenameSelected(true);
+        prefs.setMoveSelected(true);
+        prefs.setMovieReplacementMask("%T (%Y)");
+        prefs.setMovieDestinationDirectory(tmp.resolve("Films").toString());
+        FileEpisode video = parsed("Solar.Drift.2019.1080p.BluRay.mkv");
+        FileEpisode tagged = parsed("Solar.Drift.2019.1080p.BluRay.pt-BR.forced.srt");
+        FileEpisode bare = parsed("Solar.Drift.2019.1080p.BluRay.srt");
+        video.setMovie(movie("Solar Drift", 2019));
+        tagged.setMovie(movie("Solar Drift", 2019));
+        bare.setMovie(movie("Solar Drift", 2019));
+        Path films = tmp.resolve("Films");
+        assertEquals(films, tagged.getMoveToPath());
+        assertEquals(films.resolve("Solar Drift (2019).mkv").toString(), video.getReplacementText());
+        assertEquals(films.resolve("Solar Drift (2019).pt-BR.forced.srt").toString(),
+            tagged.getReplacementText());
+        assertEquals("Solar Drift (2019).pt-BR.forced", tagged.getDestinationBasename());
+        assertEquals(".srt", tagged.getFilenameSuffix());
+        assertEquals(films.resolve("Solar Drift (2019).srt").toString(), bare.getReplacementText());
+    }
+
+    @Test
     void blankMovieFolderUsesTvDestination(@TempDir Path tmp) {
         prefs.setMoveSelected(true);
         prefs.setDestinationDirectory(tmp.toString());

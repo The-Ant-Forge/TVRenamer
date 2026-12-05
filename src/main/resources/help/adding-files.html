@@ -39,7 +39,11 @@
     <p>Adding subtitle files (<code>.srt</code>, <code>.ass</code>, <code>.ssa</code>,
     <code>.vtt</code>) alongside their video is worthwhile: both are renamed to the episode's
     name, so they stay paired even if their original names differ, and they can then be merged
-    into the video (see <a href="subtitle-merge.html">Subtitle Merging</a>).</p>
+    into the video (see <a href="subtitle-merge.html">Subtitle Merging</a>). A language tag
+    and descriptors before the extension are kept, so <code>Westmark.Academy.S01E02.en.sdh.srt</code>
+    becomes <code>Westmark Academy S01E02 First Bell.en.sdh.srt</code>. A subtitle for a movie
+    (<code>Solar.Drift.2019.1080p.en.srt</code>) is treated as a movie and renamed and moved
+    with it (see <a href="movies.html">Movies</a>).</p>
 
     <h2>Filename Parsing</h2>
     <p>TVRenamer extracts show name and episode information from filenames. It recognizes patterns like:</p>
