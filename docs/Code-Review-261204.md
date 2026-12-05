@@ -15,7 +15,7 @@ Several findings were confirmed by running small harnesses against
 `build/classes` outside the repo; the lead reviewer re-read the code for every
 High finding.
 
-**Status:** Awaiting approval. Nothing implemented.
+**Status:** #1-36 approved and implemented (2026-12-05, Completed #84). #50 declined. Lows #37-49, #51-65 awaiting decision.
 
 ---
 

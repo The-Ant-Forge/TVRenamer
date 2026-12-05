@@ -1556,6 +1556,43 @@ Completes the code improvement opportunities document (all 24 items done).
   reads "Ignore filenames containing". Trade-off: a file inside a "Sample" folder
   is no longer ignored unless its own name contains the keyword.
 
+### 84) Code Review Round 5: High and Medium findings (#1-36) resolved
+- **Why:** First review since Round 4, covering 108 commits (Movies, TVMaze default,
+  TVDB v4, Preferences reorganisation). Run against the new 23-category
+  `docs/Code Review Spec.md`. The worst findings were silent damage in the move
+  pipeline, which no test ran with more than one file.
+- **Where:** `docs/Code-Review-261204.md` (findings, dispositions, status).
+- **What:**
+  - Move pipeline (tests first, 16 multi-file MoveRunner tests): subtitles no longer
+    clash with their own video; a batch's own files are not conflicts; movie years are
+    not season/episode numbers; Always Overwrite cannot let batch files replace each
+    other; a failed overwrite keeps the existing file (Windows REPLACE_EXISTING deleted
+    the target before trying the move; now an atomic move); same-file guards; case-only
+    renames happen; duplicate cleanup uses the Recycle Bin.
+  - Silent wrong results: season prefix keeps its trailing space on reload; a cleared
+    ignore list stays empty; the episode combo keeps the user's choice; no 99-character
+    cap on folder/format fields; Save writes the TVDB key before switching provider.
+  - Network: one shared transport (`controller.net`) with a per-host rate limiter,
+    Retry-After, retries on 429/5xx/IO, transient failures not cached; lookups always
+    notify listeners; show pins record their provider (bare legacy pins migrate as
+    tvdb); provider-switch race closed; Validate tells "rejected" from "unreachable".
+  - External tools: Windows argument quoting; size-scaled tagging timeout; ffmpeg
+    remux goes through the integrity gate; MP4Box `#` in paths (dropped in Round 4).
+  - Parsing and movies: per-token CamelCase split; frame rate/bit depth stay movies;
+    movie subtitles classified as movies; subtitle language tags kept on rename (TV
+    too, which previously dropped them); year field in Choose Movie.
+  - Preferences and UI: session Move checkbox no longer saved; unreadable prefs.xml
+    backed up and reported; movie folder validated; files in a folder named exactly
+    like an ignore keyword are ignored; in-memory table sort; adding files runs on a
+    worker thread.
+  - Docs, policy, build: help/README drift fixed and pinned by `HelpDocsConsistencyTest`;
+    real names replaced in test data, specs and README; versioned jar is a copy of
+    tvrenamer.jar with a CI Main-Class check; debug mode logs FINE for org.tvrenamer.
+  - Tests now run with `user.home` under `build/test-home` (a test had overwritten the
+    real prefs.xml during this round). Suite: 656 to 793 tests.
+- **Notes:** #50 declined (no notice for files skipped by the type filter). Lows
+  (#37-65) pending a separate decision.
+
 ---
 
 ## Related records
