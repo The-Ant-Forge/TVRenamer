@@ -289,11 +289,24 @@ public class FileUtilities {
         Path actualDest = null;
         try {
             if (overwrite) {
-                actualDest = Files.move(
-                    srcFile,
-                    destFile,
-                    StandardCopyOption.REPLACE_EXISTING
-                );
+                // REPLACE_EXISTING on Windows deletes the target BEFORE the
+                // move, so a rename that then fails (source locked by a
+                // scanner) destroyed the user's existing file.  An atomic
+                // move replaces in one step and leaves both files intact on
+                // failure; fall back only where it is not supported.
+                try {
+                    actualDest = Files.move(
+                        srcFile,
+                        destFile,
+                        StandardCopyOption.ATOMIC_MOVE
+                    );
+                } catch (AtomicMoveNotSupportedException amnse) {
+                    actualDest = Files.move(
+                        srcFile,
+                        destFile,
+                        StandardCopyOption.REPLACE_EXISTING
+                    );
+                }
             } else {
                 actualDest = Files.move(srcFile, destFile);
             }

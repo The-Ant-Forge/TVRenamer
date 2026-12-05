@@ -242,13 +242,25 @@ public class FileMover implements Callable<Boolean> {
      *            The source file we had wanted to move.
      * @param dest
      *            The destination where we tried to move the file.
+     * @param destCreatedByUs
+     *            true only if any file now at {@code dest} was created by
+     *            this attempt.  A file that was already there (the user's
+     *            existing copy, in overwrite mode) is never deleted.
      *
      */
-    private void failToCopy(final Path source, final Path dest) {
+    private void failToCopy(
+        final Path source,
+        final Path dest,
+        final boolean destCreatedByUs
+    ) {
         // Mark failure early; we may add more detail below.
         episode.setFailToMove();
 
-        if (dest != null && Files.exists(dest)) {
+        // Delete the destination only when it is our own incomplete copy AND
+        // the source still exists; otherwise it may be the user's existing
+        // file, or the only remaining copy of the source.
+        if (dest != null && destCreatedByUs && Files.exists(dest)
+            && Files.exists(source)) {
             // An incomplete copy was done. Try to clean it up.
             FileUtilities.deleteFile(dest);
             if (Files.exists(dest)) {
@@ -310,6 +322,7 @@ public class FileMover implements Callable<Boolean> {
         }
 
         // If overwrite is enabled and destination exists, delete it first.
+        // Until that delete succeeds, the file at dest is not ours.
         if (userPrefs.isAlwaysOverwriteDestination() && Files.exists(dest)) {
             logger.info("overwriting existing file (copy path): " + dest);
             if (!FileUtilities.deleteFile(dest)) {
@@ -319,7 +332,7 @@ public class FileMover implements Callable<Boolean> {
                     "failed to delete existing destination for overwrite",
                     null
                 );
-                failToCopy(source, dest);
+                failToCopy(source, dest, false);
                 return;
             }
         }
@@ -340,7 +353,9 @@ public class FileMover implements Callable<Boolean> {
         if (ok) {
             episode.setCopied();
         } else {
-            failToCopy(source, dest);
+            // Any pre-existing dest was deleted above (or never existed), so
+            // whatever is at dest now came from this copy.
+            failToCopy(source, dest, true);
         }
     }
 
@@ -517,6 +532,9 @@ public class FileMover implements Callable<Boolean> {
 
         if (tryRename) {
             boolean overwrite = userPrefs.isAlwaysOverwriteDestination();
+            // A rename that fails leaves a file that was already at destPath
+            // untouched; failToCopy must not mistake it for an incomplete copy.
+            boolean destExistedBefore = Files.exists(destPath);
             Path actualDest = FileUtilities.renameFile(srcPath, destPath, overwrite);
             if (actualDest == null) {
                 setFailureAndLog(
@@ -525,7 +543,7 @@ public class FileMover implements Callable<Boolean> {
                     "unable to rename/move file",
                     null
                 );
-                failToCopy(srcPath, destPath);
+                failToCopy(srcPath, destPath, !destExistedBefore);
                 return;
             }
             if (destPath.equals(actualDest)) {

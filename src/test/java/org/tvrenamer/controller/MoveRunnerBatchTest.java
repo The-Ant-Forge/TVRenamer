@@ -346,7 +346,6 @@ class MoveRunnerBatchTest {
     // ---------- #11: a failed overwrite must not delete the existing file ----------
 
     @Test
-    @Disabled("pins Round 5 #11; enabled by the fix")
     void failedOverwriteRenameKeepsTheExistingDestination() throws IOException {
         prefs.setAlwaysOverwriteDestination(true);
         Path season = seasonDir();
