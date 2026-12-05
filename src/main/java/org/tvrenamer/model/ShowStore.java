@@ -410,7 +410,6 @@ public class ShowStore {
      * @param listener
      *            the listener to notify or register
      */
-    @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
     public static void mapStringToShow(
         String filenameShow,
         ShowInformationListener listener
@@ -423,16 +422,13 @@ public class ShowStore {
         ShowOption showOption = showName.getMatchedShow();
 
         if (showOption == null) {
-            boolean needsDownload;
             // Since "show" is null, we know we haven't downloaded the options for
             // this filenameShow yet; that is, we know we haven't FINISHED doing so.
-            // But we might have started.  If the showName already has one or more
-            // listeners, that means the download is already underway.
-            synchronized (showName) {
-                needsDownload = showName.needsQuery();
-                // We add this listener whether or not the download has been started.
-                showName.addShowInformationListener(listener);
-            }
+            // But we might have started.  If the query string already has one or more
+            // listeners, the download is already underway.  The check and the add are
+            // atomic on the shared QueryString, so two ShowNames with the same query
+            // string cannot both start a search.
+            boolean needsDownload = showName.addListenerAndCheckNeedsQuery(listener);
             // Now we start a download only if we need to.
             if (needsDownload) {
                 downloadShow(showName);

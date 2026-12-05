@@ -327,6 +327,25 @@ public class ShowName {
     }
 
     /**
+     * Atomically register a listener and report whether this registration is the
+     * one that must start the query. The check and the add happen under the shared
+     * QueryString's lock, so two ShowNames that share a query string start one
+     * search, not two.
+     *
+     * @param listener
+     *            the listener registering interest
+     * @return true if the query string had no listener yet (the caller must start
+     *     the download); false if a download is already underway
+     */
+    boolean addListenerAndCheckNeedsQuery(final ShowInformationListener listener) {
+        synchronized (queryString) {
+            boolean needs = !queryString.hasListeners();
+            queryString.addListener(listener);
+            return needs;
+        }
+    }
+
+    /**
      * Notify registered interested parties that the provider has found a show,
      * and we've created a Show object to represent it.
      *

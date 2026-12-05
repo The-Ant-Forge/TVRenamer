@@ -7,6 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.tvrenamer.controller.ShowInformationListener;
 
 /**
  * Dedicated unit tests for the ShowName model class.
@@ -416,6 +417,23 @@ public class ShowNameTest {
             String name = uniqueName("Query Check");
             ShowName sn = ShowName.mapShowName(name);
             assertTrue(sn.needsQuery());
+        }
+
+        @Test
+        @DisplayName("two ShowNames sharing a query string start one search")
+        void sharedQueryStringStartsOneSearch() {
+            String base = uniqueName("Bullpen Shared");
+            ShowName a = ShowName.mapShowName(base);
+            ShowName b = ShowName.mapShowName(base.toUpperCase().replace(' ', '.'));
+            assertNotSame(a, b, "distinct ShowNames expected");
+            ShowInformationListener l = new ShowInformationListener() {
+                public void downloadSucceeded(Show show) {}
+                public void downloadFailed(FailedShow failedShow) {}
+                public void apiHasBeenDeprecated() {}
+            };
+            assertTrue(a.addListenerAndCheckNeedsQuery(l));
+            assertFalse(b.addListenerAndCheckNeedsQuery(l),
+                "the second ShowName shares the query string and must not start a search");
         }
 
         @Test
