@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.tvrenamer.controller.subtitle.SubtitleSwap;
 import org.tvrenamer.controller.tmdb.PosterDownloader;
 import org.tvrenamer.controller.util.ExternalToolDetector;
 import org.tvrenamer.controller.util.ProcessRunner;
@@ -87,7 +88,11 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
         FFMPEG_TOOL.setForTesting(null);
     }
 
-    private static final int PROCESS_TIMEOUT_SECONDS = 30;
+    /** Force the ffmpeg fallback (AtomicParsley absent); tests only. */
+    static void setFfmpegPathForTesting(String path) {
+        AP_TOOL.setForTesting(null);
+        FFMPEG_TOOL.setForTesting(path);
+    }
 
     // Process indirection (constructor-injected), mirroring the mergers:
     // tests can now reach the tagging paths without spawning real binaries.
@@ -101,6 +106,26 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
     // AtomicParsley rewrites the whole file when adding artwork, and ffmpeg
     // always remuxes: allow for multi-GB movies on network storage.
     private static final int MOVIE_TIMEOUT_SECONDS = 600;
+
+    /**
+     * Timeout for tagging an episode, scaled to the file size with the same
+     * formula the subtitle mergers use for their full remux (30 s plus one
+     * second per MB, capped at 600 s, the movie timeout).  The ffmpeg
+     * fallback always rewrites the whole file, and AtomicParsley does too
+     * when the metadata no longer fits in place, so a flat 30 s killed
+     * large episodes on network storage every time.  If the file cannot be
+     * sized, the movie timeout is used.
+     *
+     * @param videoFile the file being tagged
+     * @return the timeout in seconds
+     */
+    static int episodeTimeoutSeconds(Path videoFile) {
+        try {
+            return SubtitleSwap.computeTimeoutSeconds(Files.size(videoFile));
+        } catch (IOException | RuntimeException e) {
+            return MOVIE_TIMEOUT_SECONDS;
+        }
+    }
 
     /** Production constructor: routes through {@link ProcessRunner}. */
     public Mp4MetadataTagger() {
@@ -194,7 +219,7 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
 
     // ---- AtomicParsley ----
 
-    private boolean tagWithAtomicParsley(Path videoFile, String showName,
+    boolean tagWithAtomicParsley(Path videoFile, String showName,
             int season, int episodeNum, String episodeTitle,
             String filenameNoExt, String airDateStr) {
         List<String> cmd = new ArrayList<>();
@@ -232,7 +257,7 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
 
     // ---- ffmpeg fallback ----
 
-    private boolean tagWithFfmpeg(Path videoFile, String showName,
+    boolean tagWithFfmpeg(Path videoFile, String showName,
             int season, int episodeNum, String episodeTitle,
             String filenameNoExt, String airDateStr) {
 
@@ -381,7 +406,7 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
     }
 
     private boolean runProcess(List<String> command, Path videoFile) {
-        return runProcess(command, videoFile, PROCESS_TIMEOUT_SECONDS);
+        return runProcess(command, videoFile, episodeTimeoutSeconds(videoFile));
     }
 
     private boolean runProcess(List<String> command, Path videoFile, int timeoutSeconds) {
