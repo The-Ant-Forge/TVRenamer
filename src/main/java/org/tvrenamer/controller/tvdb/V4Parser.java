@@ -1,17 +1,25 @@
 package org.tvrenamer.controller.tvdb;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonSyntaxException;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.List;
 import org.tvrenamer.model.EpisodeInfo;
+import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
-/** Pure JSON -&gt; model parsing for v4 responses. No I/O. */
+/**
+ * Pure JSON -&gt; model parsing for v4 responses. No I/O.
+ *
+ * <p>A body that is not a JSON object (an HTML error page from a proxy or
+ * captive portal, a truncated download) is a failure, reported as a
+ * {@link TransientIOException} (the page is likely a passing network
+ * condition), never an empty result: an empty result would be cached as
+ * "not found" or "0 episodes".
+ */
 public final class V4Parser {
-
-    private static final Gson GSON = new Gson();
 
     private V4Parser() {}
 
@@ -19,10 +27,12 @@ public final class V4Parser {
 
     public record V4EpisodesPage(List<EpisodeInfo> episodes, boolean hasNext) {}
 
-    public static List<V4SeriesResult> parseSearchSeries(String json) {
+    public static List<V4SeriesResult> parseSearchSeries(String json)
+        throws TVRenamerIOException
+    {
         List<V4SeriesResult> out = new ArrayList<>();
-        JsonObject root = GSON.fromJson(json, JsonObject.class);
-        if (root == null || !root.has("data") || !root.get("data").isJsonArray()) {
+        JsonObject root = parseObject(json, "search");
+        if (!root.has("data") || !root.get("data").isJsonArray()) {
             return out;
         }
         for (JsonElement el : root.getAsJsonArray("data")) {
@@ -54,15 +64,11 @@ public final class V4Parser {
      * number and each alias is an object with a {@code name}.
      *
      * @return the series, or null if the body has no usable id and name
+     * @throws TVRenamerIOException if the body is not a JSON object
      */
-    public static V4SeriesResult parseSeries(String json) {
-        JsonObject root;
-        try {
-            root = GSON.fromJson(json, JsonObject.class);
-        } catch (JsonSyntaxException e) {
-            return null;
-        }
-        if (root == null || !root.has("data") || !root.get("data").isJsonObject()) {
+    public static V4SeriesResult parseSeries(String json) throws TVRenamerIOException {
+        JsonObject root = parseObject(json, "series");
+        if (!root.has("data") || !root.get("data").isJsonObject()) {
             return null;
         }
         JsonObject o = root.getAsJsonObject("data");
@@ -83,42 +89,43 @@ public final class V4Parser {
         return new V4SeriesResult(id, name, parseYear(str(o, "year")), aliases);
     }
 
-    public static V4EpisodesPage parseEpisodes(String json) {
+    /**
+     * Parse one page of a v4 episodes listing.
+     *
+     * @throws TVRenamerIOException if the body is not a JSON object with a
+     *     {@code data} object. The provider's dvd-to-default and language
+     *     fallbacks catch this, so they still fire; when nothing is left to
+     *     fall back to, the listing fails instead of reporting 0 episodes.
+     */
+    public static V4EpisodesPage parseEpisodes(String json) throws TVRenamerIOException {
         List<EpisodeInfo> episodes = new ArrayList<>();
         boolean hasNext = false;
-        JsonObject root;
-        try {
-            root = GSON.fromJson(json, JsonObject.class);
-        } catch (JsonSyntaxException e) {
-            // Malformed body (e.g. HTTP 200 with garbage): treat as an empty
-            // page so the provider's dvd->default / language fallbacks proceed
-            // instead of the whole listing failing.
-            return new V4EpisodesPage(episodes, false);
+        JsonObject root = parseObject(json, "episodes");
+        if (!root.has("data") || !root.get("data").isJsonObject()) {
+            throw new TransientIOException("TheTVDB v4 episodes response has no data");
         }
-        if (root != null && root.has("data") && root.get("data").isJsonObject()) {
-            JsonObject data = root.getAsJsonObject("data");
-            if (data.has("episodes") && data.get("episodes").isJsonArray()) {
-                for (JsonElement el : data.getAsJsonArray("episodes")) {
-                    if (!el.isJsonObject()) {
-                        continue;
-                    }
-                    JsonObject e = el.getAsJsonObject();
-                    String season = str(e, "seasonNumber");
-                    String number = str(e, "number");
-                    if (season == null || number == null) {
-                        continue;
-                    }
-                    episodes.add(new EpisodeInfo.Builder()
-                        .episodeId(str(e, "id"))
-                        .seasonNumber(season)
-                        .episodeNumber(number)
-                        .episodeName(str(e, "name"))
-                        .firstAired(str(e, "aired"))
-                        .build());
+        JsonObject data = root.getAsJsonObject("data");
+        if (data.has("episodes") && data.get("episodes").isJsonArray()) {
+            for (JsonElement el : data.getAsJsonArray("episodes")) {
+                if (!el.isJsonObject()) {
+                    continue;
                 }
+                JsonObject e = el.getAsJsonObject();
+                String season = str(e, "seasonNumber");
+                String number = str(e, "number");
+                if (season == null || number == null) {
+                    continue;
+                }
+                episodes.add(new EpisodeInfo.Builder()
+                    .episodeId(str(e, "id"))
+                    .seasonNumber(season)
+                    .episodeNumber(number)
+                    .episodeName(str(e, "name"))
+                    .firstAired(str(e, "aired"))
+                    .build());
             }
         }
-        if (root != null && root.has("links") && root.get("links").isJsonObject()) {
+        if (root.has("links") && root.get("links").isJsonObject()) {
             JsonElement next = root.getAsJsonObject("links").get("next");
             hasNext = next != null && !next.isJsonNull();
         }
@@ -126,19 +133,33 @@ public final class V4Parser {
     }
 
     /** Parse the translated series name from a v4 /series/{id}/translations/{lang} response. */
-    public static String parseTranslationName(String json) {
-        JsonObject root;
-        try {
-            root = GSON.fromJson(json, JsonObject.class);
-        } catch (JsonSyntaxException e) {
-            // Malformed body: no translation -> caller clears the override and
-            // keeps the original series name.
-            return null;
-        }
-        if (root == null || !root.has("data") || !root.get("data").isJsonObject()) {
+    public static String parseTranslationName(String json) throws TVRenamerIOException {
+        JsonObject root = parseObject(json, "translation");
+        if (!root.has("data") || !root.get("data").isJsonObject()) {
             return null;
         }
         return str(root.getAsJsonObject("data"), "name");
+    }
+
+    /**
+     * Parse a response body that must be a JSON object.
+     *
+     * @param what the kind of response, for the error message
+     * @throws TVRenamerIOException if the body is malformed or not an object
+     */
+    static JsonObject parseObject(String json, String what) throws TVRenamerIOException {
+        JsonElement root;
+        try {
+            root = (json == null) ? null : JsonParser.parseString(json);
+        } catch (JsonParseException | IllegalStateException e) {
+            throw new TransientIOException(
+                "TheTVDB v4 " + what + " response is not valid JSON", e);
+        }
+        if (root == null || !root.isJsonObject()) {
+            throw new TransientIOException(
+                "TheTVDB v4 " + what + " response is not a JSON object");
+        }
+        return root.getAsJsonObject();
     }
 
     /** Leading four-digit year of {@code yr}, or null if absent or not numeric. */

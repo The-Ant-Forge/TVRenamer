@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.ShowInformationListener;
 import org.tvrenamer.controller.TvdbProviders;
@@ -128,6 +129,9 @@ public class ShowStore {
         Executors.newFixedThreadPool(4);
 
     private static final UserPreferences prefs = UserPreferences.getInstance();
+
+    /** Re-searches allowed when the provider changes mid-lookup. */
+    private static final int MAX_PROVIDER_SWITCH_RETRIES = 2;
 
     /**
      * Listener invoked when pending show disambiguations are enqueued/changed.
@@ -311,7 +315,11 @@ public class ShowStore {
         Map<String, String> map = new LinkedHashMap<>(
             prefs.getShowDisambiguationOverrides()
         );
-        map.put(queryString, chosenId);
+        // The chosen id came from the current provider's search results.
+        map.put(
+            queryString,
+            ShowPin.format(prefs.getEpisodeDataProvider(), chosenId)
+        );
         prefs.setShowDisambiguationOverrides(map);
         UserPreferences.store(prefs);
         logger.info(
@@ -550,24 +558,42 @@ public class ShowStore {
     private static void downloadShow(final ShowName showName) {
         Callable<Boolean> showFetcher = () -> {
             ShowOption showOption;
+            EpisodeDataProviderType provider = prefs.getEpisodeDataProvider();
             try {
-                // If the user previously disambiguated this query string, honor it,
-                // even when the provider's name search doesn't return that series.
                 String queryString = showName.getQueryString();
-                String preferredId = prefs.resolveDisambiguatedSeriesId(
-                    queryString
-                );
-                TvdbProviders.current().getShowOptions(showName, preferredId);
+                List<ShowOption> options;
+                ShowSelectionEvaluator.Decision decision;
+                for (int switches = 0; ; switches++) {
+                    provider = prefs.getEpisodeDataProvider();
+                    // If the user previously disambiguated this query string, honor it,
+                    // even when the provider's name search doesn't return that series.
+                    String preferredId = prefs.resolveDisambiguatedSeriesId(
+                        queryString
+                    );
+                    TvdbProviders.forType(provider).getShowOptions(showName, preferredId);
 
-                // Unified decision: use shared evaluator to decide whether we can auto-resolve
-                // or must prompt. This keeps runtime behavior aligned with Preferences validation.
-                List<ShowOption> options = showName.getShowOptions();
-                ShowSelectionEvaluator.Decision decision =
-                    ShowSelectionEvaluator.evaluate(
+                    // Unified decision: use shared evaluator to decide whether we can
+                    // auto-resolve or must prompt. This keeps runtime behavior aligned
+                    // with Preferences validation.
+                    options = showName.getShowOptions();
+                    decision = ShowSelectionEvaluator.evaluate(
                         showName.getExampleFilename(),
                         options,
                         preferredId
                     );
+                    // A provider switch while searching makes these ids the
+                    // old provider's: search again before acting on them.
+                    if (
+                        provider == prefs.getEpisodeDataProvider() ||
+                        switches >= MAX_PROVIDER_SWITCH_RETRIES
+                    ) {
+                        break;
+                    }
+                    logger.info(
+                        "provider switched while looking up " + showName +
+                            "; searching again"
+                    );
+                }
 
                 if (decision.isResolved()) {
                     showOption = decision.getChosen();
@@ -591,7 +617,25 @@ public class ShowStore {
                 showName.apiDiscontinued();
                 return false;
             } catch (TVRenamerIOException e) {
-                showOption = showName.getFailedShow(e);
+                // A rate limit, server error or network failure says nothing
+                // about the show: report it, but don't cache it for the
+                // session, so a later file with this name asks again.
+                showOption = TransientIOException.isTransient(e)
+                    ? showName.getNonCachingFailedShow(e)
+                    : showName.getFailedShow(e);
+            } catch (RuntimeException e) {
+                // Nothing reads the Future, so an exception escaping this task
+                // would vanish: no listener notified, and the query string's
+                // listeners never cleared, leaving every file with this name
+                // "Downloading" for the rest of the session.
+                logger.log(
+                    Level.WARNING,
+                    "unexpected exception looking up " + showName,
+                    e
+                );
+                showOption = showName.getFailedShow(
+                    new TVRenamerIOException("show lookup failed: " + e, e)
+                );
             }
 
             logger.fine(
@@ -599,9 +643,24 @@ public class ShowStore {
             );
             if (showOption.isFailedShow()) {
                 showName.nameNotFound(showOption.asFailedShow());
-            } else {
-                showName.nameResolved(showOption.getShowInstance());
+                return true;
             }
+            Show show;
+            try {
+                show = showOption.getShowInstance(provider);
+            } catch (RuntimeException e) {
+                // e.g. Series.createSeries refusing a clashing id
+                logger.log(
+                    Level.WARNING,
+                    "could not create show for " + showName,
+                    e
+                );
+                showName.nameNotFound(showName.getFailedShow(
+                    new TVRenamerIOException("show lookup failed: " + e, e)
+                ));
+                return true;
+            }
+            showName.nameResolved(show);
             return true;
         };
         submitDownloadTask(showName, showFetcher);

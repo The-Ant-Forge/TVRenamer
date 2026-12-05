@@ -36,10 +36,11 @@ import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Text;
 import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.net.KeyCheck;
+import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.subtitle.SubtitleLanguages;
 import org.tvrenamer.controller.subtitle.SubtitleLanguages.Language;
 import org.tvrenamer.controller.subtitle.SubtitleMergeController;
-import org.tvrenamer.controller.tvdb.JdkHttpTransport;
 import org.tvrenamer.controller.tvdb.TvdbV4Client;
 import org.tvrenamer.controller.util.FileUtilities;
 import org.tvrenamer.controller.util.StringUtils;
@@ -47,6 +48,7 @@ import org.tvrenamer.model.EpisodeDataProviderType;
 import org.tvrenamer.model.ReplacementToken;
 import org.tvrenamer.model.ShowName;
 import org.tvrenamer.model.ShowOption;
+import org.tvrenamer.model.ShowPin;
 import org.tvrenamer.model.ShowSelectionEvaluator;
 import org.tvrenamer.model.ThemeMode;
 import org.tvrenamer.model.TitleLanguage;
@@ -2160,14 +2162,8 @@ class PreferencesDialog extends Dialog {
         }
         prefs.setThemeMode(selectedTheme);
 
-        EpisodeDataProviderType provider =
-            EpisodeDataProviderType.fromString(providerCombo.getText());
-        prefs.setEpisodeDataProvider(
-            provider == null ? EpisodeDataProviderType.TVMAZE : provider);
-        prefs.setTvdbV4ApiKey(tvdbV4KeyText.getText());
-
-        TitleLanguage titleLang = TitleLanguage.fromString(titleLanguageCombo.getText());
-        prefs.setTitleLanguage(titleLang == null ? TitleLanguage.ENGLISH : titleLang);
+        saveProviderSettings(prefs, providerCombo.getText(), tvdbV4KeyText.getText(),
+            titleLanguageCombo.getText());
 
         if (movieSections != null) {
             movieSections.save(prefs);
@@ -2207,6 +2203,25 @@ class PreferencesDialog extends Dialog {
 
         UserPreferences.store(prefs);
         return true;
+    }
+
+    /**
+     * Apply the episode-data provider, TheTVDB key and title language.
+     *
+     * <p>Key and title language go first: the provider change event fires
+     * synchronously and starts lookups at once, so switching to TheTVDB in the
+     * same Save must find the new key (and language) already in place.
+     */
+    static void saveProviderSettings(UserPreferences prefs, String providerText,
+                                     String tvdbV4Key, String titleLanguageText) {
+        prefs.setTvdbV4ApiKey(tvdbV4Key);
+
+        TitleLanguage titleLang = TitleLanguage.fromString(titleLanguageText);
+        prefs.setTitleLanguage(titleLang == null ? TitleLanguage.ENGLISH : titleLang);
+
+        EpisodeDataProviderType provider = EpisodeDataProviderType.fromString(providerText);
+        prefs.setEpisodeDataProvider(
+            provider == null ? EpisodeDataProviderType.TVMAZE : provider);
     }
 
     private boolean matchingIsSaveable() {
@@ -2388,20 +2403,16 @@ class PreferencesDialog extends Dialog {
         }
         setTvdbV4ValidateStatus("Validating…");
         Thread th = new Thread(() -> {
-            boolean ok;
-            String msg;
-            try {
-                TvdbV4Client c = new TvdbV4Client(new JdkHttpTransport(), () -> key);
-                // A successful search implies login succeeded.
-                c.searchSeriesJson("test");
-                ok = true;
-                msg = "API key is valid.";
-            } catch (Exception ex) {
-                ok = false;
-                msg = "Validation failed: " + ex.getMessage();
-            }
-            final boolean fOk = ok;
-            final String fMsg = msg;
+            // A timeout or server error says nothing about the key: only an
+            // explicit refusal is reported (and tinted) as a bad key.
+            KeyCheck check = new TvdbV4Client(SharedHttp.transport(), () -> key).checkKey();
+            final boolean fOk = check == KeyCheck.VALID;
+            final boolean fKnown = check != KeyCheck.UNREACHABLE;
+            final String fMsg = switch (check) {
+                case VALID -> "API key is valid.";
+                case REJECTED -> "TheTVDB rejected the API key.";
+                case UNREACHABLE -> "Could not reach TheTVDB; try again later.";
+            };
             Display display = (preferencesShell != null)
                 ? preferencesShell.getDisplay() : Display.getDefault();
             if (display == null || display.isDisposed()) {
@@ -2411,11 +2422,11 @@ class PreferencesDialog extends Dialog {
                 if (tvdbV4ValidateStatus.isDisposed()) {
                     return;
                 }
-                setTvdbV4ValidateStatus((fOk ? "✓ " : "✗ ") + fMsg);
+                setTvdbV4ValidateStatus((fOk ? "✓ " : fKnown ? "✗ " : "? ") + fMsg);
                 // Additive at-a-glance cue: tint the key field itself. Only ever
                 // reuses the pre-created, theme-appropriate Colors owned by
                 // themePalette -- never allocates a new Color here.
-                if (!tvdbV4KeyText.isDisposed() && themePalette != null) {
+                if (fKnown && !tvdbV4KeyText.isDisposed() && themePalette != null) {
                     tvdbV4KeyText.setBackground(
                         fOk
                             ? themePalette.getValidationSuccessBackground()
@@ -2453,9 +2464,17 @@ class PreferencesDialog extends Dialog {
         final String val
     ) {
         if (type == MatchingRowType.DISAMBIGUATION) {
-            // key=query string, val=series id
+            // key=query string, val=pin (provider-prefixed or bare series id)
             String queryString = key;
-            String seriesId = val;
+            String seriesId = ShowPin.idFor(
+                ShowPin.forProvider(val, prefs.getEpisodeDataProvider()),
+                prefs.getEpisodeDataProvider()
+            );
+            if (seriesId == null) {
+                return ValidationResult.invalid(
+                    "Pinned under the other provider; not used with this one"
+                );
+            }
 
             ShowName sn = ShowName.mapShowName(queryString);
             try {

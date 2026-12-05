@@ -302,4 +302,15 @@ public class TheTVDBv4ProviderTest {
         assertEquals("Second Light",
             s.getEpisode(new org.tvrenamer.model.EpisodePlacement(1, 2)).getTitle());
     }
+
+    @Test
+    public void garbageEpisodesPageFailsTheListing() throws Exception {
+        // HTTP 200 with an HTML body (captive portal) is a failure after the
+        // language fallback, never a listing with 0 episodes.
+        TheTVDBv4Provider provider = new TheTVDBv4Provider(
+            scriptedClient(u -> "<html><body>Sign in to continue</body></html>"));
+        Series series = Series.createSeries(990210, "Portal Page");
+        assertThrows(TVRenamerIOException.class, () -> provider.getSeriesListing(series));
+        assertTrue(series.noEpisodes());
+    }
 }

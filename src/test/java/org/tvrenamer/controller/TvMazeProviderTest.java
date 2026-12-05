@@ -22,7 +22,7 @@ public class TvMazeProviderTest {
                 return new TvdbHttpResponse(200, byUrl.apply(u));
             }
         };
-        return new TvMazeClient(t, 0);
+        return new TvMazeClient(t);
     }
 
     @Test
@@ -62,5 +62,14 @@ public class TvMazeProviderTest {
         assertEquals(1, opts.size());
         assertEquals("990401", opts.get(0).getIdString());
         assertEquals("The Quiet Ones", opts.get(0).getName());
+    }
+
+    @Test
+    public void garbageEpisodesBodyFailsTheListing() {
+        TvMazeProvider p = new TvMazeProvider(
+            clientReturning(u -> "<html><body>Sign in to continue</body></html>"));
+        Series s = Series.createSeries(990110, "Portal Page Maze");
+        assertThrows(org.tvrenamer.model.TVRenamerIOException.class, () -> p.getSeriesListing(s));
+        assertTrue(s.noEpisodes());
     }
 }
