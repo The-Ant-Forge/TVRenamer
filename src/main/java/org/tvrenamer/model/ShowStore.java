@@ -312,7 +312,11 @@ public class ShowStore {
         Map<String, String> map = new LinkedHashMap<>(
             prefs.getShowDisambiguationOverrides()
         );
-        map.put(queryString, chosenId);
+        // The chosen id came from the current provider's search results.
+        map.put(
+            queryString,
+            ShowPin.format(prefs.getEpisodeDataProvider(), chosenId)
+        );
         prefs.setShowDisambiguationOverrides(map);
         UserPreferences.store(prefs);
         logger.info(

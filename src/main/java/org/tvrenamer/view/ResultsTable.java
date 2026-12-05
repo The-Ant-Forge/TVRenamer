@@ -2370,6 +2370,8 @@ public final class ResultsTable
                 // caches so a switch can't reuse or collide with the old provider.
                 Series.clearKnownSeries();
                 ShowName.clearAllQueryCache();
+                // Queued choices list the old provider's candidates and ids.
+                ShowStore.clearPendingDisambiguations();
                 rematchRows(FileEpisode::isShowUnfound, true);
                 break;
             case PREFER_DVD_ORDER:

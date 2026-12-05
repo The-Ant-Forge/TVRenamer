@@ -48,6 +48,7 @@ import org.tvrenamer.model.EpisodeDataProviderType;
 import org.tvrenamer.model.ReplacementToken;
 import org.tvrenamer.model.ShowName;
 import org.tvrenamer.model.ShowOption;
+import org.tvrenamer.model.ShowPin;
 import org.tvrenamer.model.ShowSelectionEvaluator;
 import org.tvrenamer.model.ThemeMode;
 import org.tvrenamer.model.TitleLanguage;
@@ -2450,9 +2451,17 @@ class PreferencesDialog extends Dialog {
         final String val
     ) {
         if (type == MatchingRowType.DISAMBIGUATION) {
-            // key=query string, val=series id
+            // key=query string, val=pin (provider-prefixed or bare series id)
             String queryString = key;
-            String seriesId = val;
+            String seriesId = ShowPin.idFor(
+                ShowPin.forProvider(val, prefs.getEpisodeDataProvider()),
+                prefs.getEpisodeDataProvider()
+            );
+            if (seriesId == null) {
+                return ValidationResult.invalid(
+                    "Pinned under the other provider; not used with this one"
+                );
+            }
 
             ShowName sn = ShowName.mapShowName(queryString);
             try {

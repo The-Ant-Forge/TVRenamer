@@ -421,7 +421,12 @@ public class UserPreferences {
         }
 
         if (disambigOverrides != null) {
-            p.showDisambiguationOverrides.putAll(disambigOverrides);
+            // Bare ids predate provider-prefixed pins (and TVMaze): TheTVDB.
+            disambigOverrides.forEach((query, pin) -> {
+                if (query != null && pin != null) {
+                    p.showDisambiguationOverrides.put(query, ShowPin.migrateLegacy(pin));
+                }
+            });
         }
 
         return p;
@@ -448,8 +453,8 @@ public class UserPreferences {
             String from = entry.getKey();
             if (from != null
                     && StringUtils.makeQueryString(from).equals(extractedQuery)) {
-                String to = entry.getValue();
-                if (to != null && !to.isBlank()) {
+                String to = ShowPin.idFor(entry.getValue(), episodeDataProvider);
+                if (to != null) {
                     return to;
                 }
             }
@@ -488,6 +493,8 @@ public class UserPreferences {
 
     /**
      * Replace the disambiguation map without firing a preference change.
+     * Values may be stored pins ({@code tvdb:123}) or bare ids, which are
+     * taken to belong to the current provider (see {@link ShowPin}).
      *
      * @param overrides the incoming map, or null to clear
      * @return true if the stored map actually changed
@@ -495,8 +502,14 @@ public class UserPreferences {
     private boolean applyShowDisambiguationOverrides(
         final Map<String, String> overrides
     ) {
-        Map<String, String> incoming =
-            (overrides == null) ? Map.of() : overrides;
+        Map<String, String> incoming = new java.util.LinkedHashMap<>();
+        if (overrides != null) {
+            overrides.forEach((query, pin) -> {
+                if (query != null && pin != null) {
+                    incoming.put(query, ShowPin.forProvider(pin, episodeDataProvider));
+                }
+            });
+        }
         if (showDisambiguationOverrides.equals(incoming)) {
             return false;
         }
@@ -549,7 +562,8 @@ public class UserPreferences {
     /**
      * Return the live map of show disambiguation overrides.
      *
-     * @return mapping of normalized provider query string -> chosen provider series id
+     * @return mapping of normalized provider query string -> stored pin, a
+     *     provider-prefixed series id such as {@code tvmaze:123} (see {@link ShowPin})
      */
     public Map<String, String> getShowDisambiguationOverrides() {
         return showDisambiguationOverrides;
@@ -560,7 +574,8 @@ public class UserPreferences {
      * the persisted disambiguation map.
      *
      * @param providerQueryString normalized query string (e.g., ShowName.getQueryString())
-     * @return the chosen provider series id, or null if not configured
+     * @return the chosen series id for the current provider, or null if not
+     *     configured or pinned under another provider
      */
     public String resolveDisambiguatedSeriesId(
         final String providerQueryString
@@ -581,8 +596,8 @@ public class UserPreferences {
         > entry : showDisambiguationOverrides.entrySet()) {
             String from = entry.getKey();
             if (from != null && from.equalsIgnoreCase(key)) {
-                String to = entry.getValue();
-                if (to != null && !to.isBlank()) {
+                String to = ShowPin.idFor(entry.getValue(), episodeDataProvider);
+                if (to != null) {
                     return to;
                 }
             }

@@ -170,6 +170,11 @@ Unit tests (no network; fictional show/episode names):
 - **TVMaze is English-centric**: no Title-language benefit (that stays a v4
   feature). Fine — TVMaze is the keyless "just works" default; v4 remains the
   option for translated titles.
-- **Id-namespace mixing in persisted disambiguation overrides**: a TVMaze id
-  stored under one provider and used under the other simply won't match
-  candidates → graceful fallback to normal selection. Acceptable.
+- **Id-namespace mixing in persisted disambiguation overrides**: resolved by
+  storing each pin with its provider (`tvmaze:123`, `tvdb:123`, see
+  `model.ShowPin`). A pin is only applied under the provider it was made with;
+  under the other provider the show goes through normal selection. (Relying on
+  a foreign id "not matching candidates" stopped being safe once a pinned id
+  missing from the search results is fetched directly by id.) Bare values in
+  older prefs files predate TVMaze and load as TheTVDB pins. Pending
+  disambiguations are cleared on a provider switch.
