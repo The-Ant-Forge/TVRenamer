@@ -1898,39 +1898,35 @@ public final class ResultsTable
             return;
         }
 
+        // Read each row's value once and sort in memory (a stable sort, so rows
+        // with equal values keep their order). If the order is unchanged there
+        // is nothing to move and no editor to rebuild: Rename calls this before
+        // every batch.
+        final Field field = column.field;
+        final TableItem[] items = swtTable.getItems();
+        final String[] values = new String[items.length];
+        for (int i = 0; i < items.length; i++) {
+            values[i] = field.getItemTextValue(items[i]);
+        }
+        final int[] order = ResultsTableSortOrder.sortedOrder(
+            values, COLLATOR::compare, sortDirection != SWT.DOWN);
+        swtTable.setSortDirection(sortDirection);
+        swtTable.setSortColumn(column.swtColumn);
+        if (ResultsTableSortOrder.isUnchanged(order)) {
+            return;
+        }
+
         // Sorting can temporarily mis-paint TableEditor controls (notably Combos used
         // when there are multiple "Proposed File Name" options). Reduce visible
         // glitches by suspending redraw during row shuffling and forcing a refresh
         // once done.
         swtTable.setRedraw(false);
         try {
-            Field field = column.field;
-
-            // Get the items
-            TableItem[] items = swtTable.getItems();
-
-            // Go through the item list and bubble rows up to the top as appropriate
-            for (int i = 1; i < items.length; i++) {
-                String value1 = field.getItemTextValue(items[i]);
-                for (int j = 0; j < i; j++) {
-                    String value2 = field.getItemTextValue(items[j]);
-                    // Compare the two values and order accordingly
-                    int comparison = COLLATOR.compare(value1, value2);
-                    if (
-                        ((comparison < 0) && (sortDirection == SWT.UP)) ||
-                        ((comparison > 0) && (sortDirection == SWT.DOWN))
-                    ) {
-                        // Insert a copy of row i at position j, and then delete
-                        // row i. Then fetch the list of items anew, since we
-                        // just modified it.
-                        setSortedItem(items[i], j);
-                        items = swtTable.getItems();
-                        break;
-                    }
-                }
+            // SWT cannot move a row, so re-create each row at the end of the
+            // table in sorted order; the originals are disposed as we go.
+            for (final int index : order) {
+                setSortedItem(items[index], swtTable.getItemCount());
             }
-            swtTable.setSortDirection(sortDirection);
-            swtTable.setSortColumn(column.swtColumn);
 
             // Rebuild any Combo/TableEditor controls after sorting.
             // During sorting we reattach existing Combo controls to new TableItems, and SWT can
