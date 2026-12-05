@@ -2365,7 +2365,11 @@ public final class ResultsTable
     private void updateUserPreferences(final UserPreference userPref) {
         logger.fine("Preference change event: " + userPref);
 
-        switch (userPref) {
+        // A switch EXPRESSION, so the compiler rejects a UserPreference value
+        // that is not listed here: a new preference must choose a case (even
+        // an explicit no-op) instead of being silently ignored. The yielded
+        // value only says whether the table was touched, for the log below.
+        final boolean tableUpdated = switch (userPref) {
             case RENAME_SELECTED:
             case MOVE_SELECTED:
             case DEST_DIR:
@@ -2379,10 +2383,10 @@ public final class ResultsTable
             case SEASON_PREFIX:
             case LEADING_ZERO:
                 destinationRefresh.request();
-                break;
+                yield true;
             case THEME_MODE:
                 Fields.setThemeMode(prefs.getThemeMode());
-                break;
+                yield true;
             case SHOW_NAME_OVERRIDES:
                 // Re-match rows that are unmatched or whose result would change
                 // under the new overrides/disambiguations. Suppressed while the
@@ -2394,7 +2398,7 @@ public final class ResultsTable
                 if (!suppressOverrideRematch) {
                     rematchRows(ep -> ep.rematchWouldChangeResult(prefs), true);
                 }
-                break;
+                yield true;
             case EPISODE_DATA_PROVIDER:
                 // Switching providers: retry rows that failed under the old
                 // provider. Forget each row's cached failure first so the new
@@ -2407,15 +2411,16 @@ public final class ResultsTable
                 // Queued choices list the old provider's candidates and ids.
                 ShowStore.clearPendingDisambiguations();
                 rematchRows(FileEpisode::isShowUnfound, true);
-                break;
+                yield true;
             case PREFER_DVD_ORDER:
             case TITLE_LANGUAGE:
                 // Both shape the listings TheTVDB v4 returns, and listings are
                 // cached per Series, so rows already in the table would keep the
                 // old ordering or language. Refresh them, once per Save.
                 scheduleListingRefresh();
-                break;
+                yield true;
             case IGNORE_REGEX:
+            case ALLOWED_EXTENSIONS:
             case ADD_SUBDIRS:
             case REMOVE_EMPTY:
             case DELETE_ROWS:
@@ -2424,18 +2429,24 @@ public final class ResultsTable
             case OVERWRITE_DESTINATION:
             case CLEANUP_DUPLICATES:
             case TAG_VIDEO_METADATA:
+            case MERGE_SUBTITLES:
+            case DEFAULT_SUBTITLE_LANGUAGE:
+            case DELETE_SUBTITLES_AFTER_MERGE:
             case TVDB_V4_API_KEY:
                 // These changes don't require an immediate table update here
-                break;
+                yield false;
             case MOVIE_SETTINGS:
                 destinationRefresh.request();
-                break;
+                yield true;
             case MOVIE_API_KEYS:
                 // New key or rating country: drop cached results and retry
                 // movie rows that are not matched yet.
                 MovieLookup.reset();
                 relookupUnmatchedMovies();
-                break;
+                yield true;
+        };
+        if (!tableUpdated) {
+            logger.fine("Preference " + userPref + " needs no table update");
         }
     }
 

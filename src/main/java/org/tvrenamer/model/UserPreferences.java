@@ -1586,11 +1586,15 @@ public class UserPreferences {
         if (valuesAreDifferent(specifiedIgnoreKeywords, ignoreWordsString)) {
             specifiedIgnoreKeywords = ignoreWordsString;
             List<String> parsed = new ArrayList<>();
-            String[] ignoreWords = ignoreWordsString.split(
+            String[] ignoreWords = ignoreWordsString.trim().split(
                 IGNORE_WORDS_SPLIT_REGEX
             );
             for (String ignorable : ignoreWords) {
-                // Be careful not to allow empty string as a "keyword."
+                if (ignorable.isEmpty()) {
+                    // "a,,b" or a trailing separator: nothing to add or warn about.
+                    continue;
+                }
+                // Be careful not to allow a one-character "keyword."
                 if (ignorable.length() > 1) {
                     // Note: further normalization (e.g., commas-to-pipes for regex, punctuation handling)
                     // is tracked for future work in docs/todo.md.
@@ -1659,8 +1663,12 @@ public class UserPreferences {
     }
 
     /**
-     * Normalise a user-entered extension list: split on commas, semicolons
-     * and whitespace; drop a leading "*" and dots; lower-case.
+     * Normalise a user-entered extension list: split on commas and
+     * semicolons (the same separators as the ignore keywords); trim each
+     * entry; drop a leading "*" and dots; lower-case. Whitespace is not a
+     * separator, so "mkv mp4" is ONE entry (which matches no file); it is
+     * kept rather than dropped so a typo narrows the filter instead of
+     * silently emptying the list, which would allow every file.
      *
      * @param text the raw list
      * @return an immutable set of bare extensions, e.g. {"mkv", "srt"}
@@ -1668,10 +1676,14 @@ public class UserPreferences {
     static Set<String> parseExtensionList(String text) {
         Set<String> result = new LinkedHashSet<>();
         if (text != null) {
-            for (String token : text.split("[,;\\s]+")) {
-                String ext = token.replaceFirst("^\\*?\\.*", "")
+            for (String token : text.split("[,;]")) {
+                String ext = token.trim().replaceFirst("^\\*?\\.*", "")
                     .toLowerCase(Locale.ROOT);
                 if (!ext.isEmpty()) {
+                    if (ext.matches(".*\\s.*")) {
+                        logger.warning("File type \"" + ext + "\" contains a space;"
+                            + " separate file types with commas or semicolons");
+                    }
                     result.add(ext);
                 }
             }
