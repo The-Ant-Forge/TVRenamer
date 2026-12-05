@@ -71,10 +71,14 @@ public class Series extends Show {
      */
     private DownloadStatus listingsStatus = DownloadStatus.NOT_STARTED;
 
+    /** The provider whose id this is; listings are always fetched from it. */
+    private final EpisodeDataProviderType provider;
+
     // private constructor; assumes idNum > 0 and that no Series instance already exists with
     // the given idNum.  That's what the factory method is for.
-    private Series(int idNum, String name) {
+    private Series(int idNum, String name, EpisodeDataProviderType provider) {
         super(idNum, String.valueOf(idNum), name);
+        this.provider = provider;
     }
 
     /**
@@ -96,6 +100,20 @@ public class Series extends Show {
      * @return an instance of Series with the given ID and name, if here is no error.
      */
     public static Series createSeries(int id, String name) {
+        return createSeries(id, name, UserPreferences.getInstance().getEpisodeDataProvider());
+    }
+
+    /**
+     * Create a Series for an id from the given provider.  See
+     * {@link #createSeries(int, String)}.
+     *
+     * @param id the series id, from {@code provider}
+     * @param name the proper name of this series, from the provider
+     * @param provider the provider the id belongs to; its listings are fetched
+     *     from that provider even if the user switches provider meanwhile
+     * @return an instance of Series with the given ID and name
+     */
+    public static Series createSeries(int id, String name, EpisodeDataProviderType provider) {
         if (id <= 0) {
             throw new IllegalArgumentException("Series ID num must be positive");
         }
@@ -111,7 +129,8 @@ public class Series extends Show {
             throw new IllegalArgumentException("Series ID num must be unique");
         }
 
-        Series created = new Series(id, name);
+        Series created = new Series(id, name,
+            (provider == null) ? EpisodeDataProviderType.TVMAZE : provider);
         Series race = KNOWN_SERIES.putIfAbsent(idString, created);
         return (race != null) ? race : created;
     }
@@ -143,6 +162,14 @@ public class Series extends Show {
      */
     public int getId() {
         return idNum;
+    }
+
+    /**
+     * @return the provider this Series's id belongs to, and that its listings
+     *     are fetched from
+     */
+    public EpisodeDataProviderType getProvider() {
+        return provider;
     }
 
     /**

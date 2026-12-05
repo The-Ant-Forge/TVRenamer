@@ -15,12 +15,18 @@ public final class TvdbProviders {
     private TvdbProviders() {}
 
     public static EpisodeDataProvider current() {
+        return forType(UserPreferences.getInstance().getEpisodeDataProvider());
+    }
+
+    /**
+     * @param type a provider type
+     * @return the provider for that type (TVMaze for null)
+     */
+    public static EpisodeDataProvider forType(EpisodeDataProviderType type) {
         EpisodeDataProvider override = testOverride;
         if (override != null) {
             return override;
         }
-        EpisodeDataProviderType type =
-            UserPreferences.getInstance().getEpisodeDataProvider();
         return (type == EpisodeDataProviderType.TVDB_V4) ? V4 : TVMAZE;
     }
 

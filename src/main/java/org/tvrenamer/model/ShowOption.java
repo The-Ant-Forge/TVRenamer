@@ -75,6 +75,17 @@ public class ShowOption {
      * @return a version of this ShowOption that is an instance of a Show
      */
     public Show getShowInstance() {
+        return getShowInstance(UserPreferences.getInstance().getEpisodeDataProvider());
+    }
+
+    /**
+     * Return a Show that represents this Show option, recording the provider
+     * whose id it carries if a Series has to be created.
+     *
+     * @param provider the provider this option's id came from
+     * @return a version of this ShowOption that is an instance of a Show
+     */
+    public Show getShowInstance(EpisodeDataProviderType provider) {
         if (this instanceof Show) {
             return (Show) this;
         }
@@ -88,7 +99,7 @@ public class ShowOption {
         Integer parsedId;
         try {
             parsedId = Integer.parseInt(idString);
-            return Series.createSeries(parsedId, name);
+            return Series.createSeries(parsedId, name, provider);
         } catch (NumberFormatException e) {
             String msg = "ShowOption could not be created with ID " + idString;
             logger.info(msg);

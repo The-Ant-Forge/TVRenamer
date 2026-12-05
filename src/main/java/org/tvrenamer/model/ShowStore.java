@@ -130,6 +130,9 @@ public class ShowStore {
 
     private static final UserPreferences prefs = UserPreferences.getInstance();
 
+    /** Re-searches allowed when the provider changes mid-lookup. */
+    private static final int MAX_PROVIDER_SWITCH_RETRIES = 2;
+
     /**
      * Listener invoked when pending show disambiguations are enqueued/changed.
      *
@@ -555,24 +558,42 @@ public class ShowStore {
     private static void downloadShow(final ShowName showName) {
         Callable<Boolean> showFetcher = () -> {
             ShowOption showOption;
+            EpisodeDataProviderType provider = prefs.getEpisodeDataProvider();
             try {
-                // If the user previously disambiguated this query string, honor it,
-                // even when the provider's name search doesn't return that series.
                 String queryString = showName.getQueryString();
-                String preferredId = prefs.resolveDisambiguatedSeriesId(
-                    queryString
-                );
-                TvdbProviders.current().getShowOptions(showName, preferredId);
+                List<ShowOption> options;
+                ShowSelectionEvaluator.Decision decision;
+                for (int switches = 0; ; switches++) {
+                    provider = prefs.getEpisodeDataProvider();
+                    // If the user previously disambiguated this query string, honor it,
+                    // even when the provider's name search doesn't return that series.
+                    String preferredId = prefs.resolveDisambiguatedSeriesId(
+                        queryString
+                    );
+                    TvdbProviders.forType(provider).getShowOptions(showName, preferredId);
 
-                // Unified decision: use shared evaluator to decide whether we can auto-resolve
-                // or must prompt. This keeps runtime behavior aligned with Preferences validation.
-                List<ShowOption> options = showName.getShowOptions();
-                ShowSelectionEvaluator.Decision decision =
-                    ShowSelectionEvaluator.evaluate(
+                    // Unified decision: use shared evaluator to decide whether we can
+                    // auto-resolve or must prompt. This keeps runtime behavior aligned
+                    // with Preferences validation.
+                    options = showName.getShowOptions();
+                    decision = ShowSelectionEvaluator.evaluate(
                         showName.getExampleFilename(),
                         options,
                         preferredId
                     );
+                    // A provider switch while searching makes these ids the
+                    // old provider's: search again before acting on them.
+                    if (
+                        provider == prefs.getEpisodeDataProvider() ||
+                        switches >= MAX_PROVIDER_SWITCH_RETRIES
+                    ) {
+                        break;
+                    }
+                    logger.info(
+                        "provider switched while looking up " + showName +
+                            "; searching again"
+                    );
+                }
 
                 if (decision.isResolved()) {
                     showOption = decision.getChosen();
@@ -626,7 +647,7 @@ public class ShowStore {
             }
             Show show;
             try {
-                show = showOption.getShowInstance();
+                show = showOption.getShowInstance(provider);
             } catch (RuntimeException e) {
                 // e.g. Series.createSeries refusing a clashing id
                 logger.log(
