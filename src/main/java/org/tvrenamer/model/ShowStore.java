@@ -602,9 +602,7 @@ public class ShowStore {
                             ")"
                     );
                     queuePendingDisambiguation(showName, options, decision.getScoredOptions());
-                    showOption = showName.getNonCachingFailedShow(
-                        new TVRenamerIOException("show selection required")
-                    );
+                    showOption = showName.getSelectionRequiredShow();
                 } else {
                     // NOT_FOUND: preserve existing failure behavior.
                     showOption = showName.selectShowOption();

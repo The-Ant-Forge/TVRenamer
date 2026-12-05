@@ -488,14 +488,24 @@ public class ShowName {
      * deferred pending user disambiguation, without caching that failure in the
      * QueryString mapping.
      *
-     * This prevents "show selection required" from poisoning the in-memory cache for
+     * This prevents a selection-required result from poisoning the in-memory cache for
      * this query string across the current session.
      *
      * @param err a TVRenamerIOException describing the deferred state (may be null)
      * @return a FailedShow instance (NOT cached into the QueryString mapping)
      */
     public FailedShow getNonCachingFailedShow(TVRenamerIOException err) {
-        return new FailedShow(foundName, err);
+        return new FailedShow(foundName, err, false);
+    }
+
+    /**
+     * A stand-in for a lookup that found several candidates and is waiting for
+     * the user to choose. Like {@link #getNonCachingFailedShow}, it is not cached.
+     *
+     * @return a FailedShow flagged {@link FailedShow#isSelectionRequired()}
+     */
+    public FailedShow getSelectionRequiredShow() {
+        return new FailedShow(foundName, new TVRenamerIOException("show selection required"), true);
     }
 
     /**

@@ -6,6 +6,7 @@ public class FailedShow extends ShowOption {
 
     private final TVRenamerIOException err;
     private final boolean didTimeout;
+    private final boolean selectionRequired;
 
     /**
      * Create a FailedShow
@@ -21,8 +22,25 @@ public class FailedShow extends ShowOption {
      *   certainly may be null
      */
     public FailedShow(String name, TVRenamerIOException err) {
+        this(name, err, false);
+    }
+
+    /**
+     * Create a FailedShow, saying whether the lookup is merely waiting for the
+     * user to choose between several matches.
+     *
+     * @param name
+     *   the name of the show we were looking for
+     * @param err
+     *   an exception, if one occurred; may be null
+     * @param selectionRequired
+     *   true if the provider found several candidates and the user must pick
+     *   one; such a result is not an error to show
+     */
+    public FailedShow(String name, TVRenamerIOException err, boolean selectionRequired) {
         super(null, name);
         this.err = err;
+        this.selectionRequired = selectionRequired;
         boolean timeout = false;
         Throwable exception = err;
         while (exception != null) {
@@ -43,6 +61,14 @@ public class FailedShow extends ShowOption {
      */
     public boolean isTimeout() {
         return didTimeout;
+    }
+
+    /**
+     * @return true if the lookup is waiting for the user to choose between
+     *     several matches (a typed flag, so callers need not match message text)
+     */
+    public boolean isSelectionRequired() {
+        return selectionRequired;
     }
 
     @Override

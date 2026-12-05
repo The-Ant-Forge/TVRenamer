@@ -437,6 +437,15 @@ public class ShowNameTest {
         }
 
         @Test
+        @DisplayName("selection-required result carries a typed flag, other failures do not")
+        void selectionRequiredIsTyped() {
+            ShowName sn = ShowName.mapShowName(uniqueName("Flag Check"));
+            assertTrue(sn.getSelectionRequiredShow().isSelectionRequired());
+            assertFalse(sn.getNonCachingFailedShow(new TVRenamerIOException("boom")).isSelectionRequired());
+            assertFalse(sn.getFailedShow(null).isSelectionRequired());
+        }
+
+        @Test
         @DisplayName("toString includes the foundName")
         void toStringIncludesName() {
             String name = uniqueName("ToString Test");

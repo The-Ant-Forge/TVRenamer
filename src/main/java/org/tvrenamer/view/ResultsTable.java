@@ -1006,6 +1006,57 @@ public final class ResultsTable
         }
     }
 
+    /**
+     * The one listener used for every show lookup (first match and re-match):
+     * applies the show to the row and starts the episode listing, or marks the
+     * row failed. A lookup waiting for the user to choose between several
+     * matches is not a failure; the row shows "Select Show" instead.
+     */
+    private ShowInformationListener newShowListener(
+        final TableItem item,
+        final FileEpisode episode
+    ) {
+        return new ShowInformationListener() {
+            @Override
+            public void downloadSucceeded(Show show) {
+                episode.setEpisodeShow(show);
+                display.asyncExec(() -> {
+                    if (tableContainsTableItem(item)) {
+                        setProposedDestColumn(item, episode);
+                        STATUS_FIELD.setCellImage(item, ADDED);
+                        item.setText(STATUS_FIELD.column.id, EMPTY_STRING);
+                    }
+                });
+                if (show.isValidSeries()) {
+                    getSeriesListings(show.asSeries(), item, episode);
+                }
+            }
+
+            @Override
+            public void downloadFailed(FailedShow failedShow) {
+                episode.setFailedShow(failedShow);
+                if (failedShow.isSelectionRequired()) {
+                    // Resolved through the batch disambiguation dialog, so do
+                    // not surface it as an "unable to find show" error.
+                    display.asyncExec(() -> {
+                        if (tableContainsTableItem(item)) {
+                            setSelectShowPending(item);
+                        }
+                    });
+                    return;
+                }
+                tableItemFailed(item, episode);
+            }
+
+            @Override
+            public void apiHasBeenDeprecated() {
+                noteApiFailure();
+                episode.setApiDiscontinued();
+                tableItemFailed(item, episode);
+            }
+        };
+    }
+
     private void startLookup(final TableItem item, final FileEpisode episode) {
         if (episode.isMovie()) {
             startMovieLookup(item, episode);
@@ -1024,65 +1075,7 @@ public final class ResultsTable
             return;
         }
 
-        ShowStore.mapStringToShow(
-            showName,
-            new ShowInformationListener() {
-                @Override
-                public void downloadSucceeded(Show show) {
-                    episode.setEpisodeShow(show);
-                    display.asyncExec(() -> {
-                        if (tableContainsTableItem(item)) {
-                            setProposedDestColumn(item, episode);
-                            STATUS_FIELD.setCellImage(item, ADDED);
-                            item.setText(
-                                STATUS_FIELD.column.id,
-                                EMPTY_STRING
-                            );
-                        }
-                    });
-                    if (show.isValidSeries()) {
-                        getSeriesListings(show.asSeries(), item, episode);
-                    }
-                }
-
-                @Override
-                public void downloadFailed(FailedShow failedShow) {
-                    episode.setFailedShow(failedShow);
-
-                    // If the failure is due to pending show disambiguation, do not surface it
-                    // as an immediate user-visible "unable to find show" error. We'll prompt
-                    // the user in the batch disambiguation dialog and then re-run lookup.
-                    String msg = null;
-                    try {
-                        msg = failedShow.toString();
-                    } catch (Exception e) {
-                        logger.fine("Could not get failure message: " + e.getMessage());
-                    }
-                    if (
-                        msg != null &&
-                        msg
-                            .toLowerCase(Locale.ROOT)
-                            .contains("show selection required")
-                    ) {
-                        display.asyncExec(() -> {
-                            if (tableContainsTableItem(item)) {
-                                setSelectShowPending(item);
-                            }
-                        });
-                        return;
-                    }
-
-                    tableItemFailed(item, episode);
-                }
-
-                @Override
-                public void apiHasBeenDeprecated() {
-                    noteApiFailure();
-                    episode.setApiDiscontinued();
-                    tableItemFailed(item, episode);
-                }
-            }
-        );
+        ShowStore.mapStringToShow(showName, newShowListener(item, episode));
     }
 
     // Guard against re-entrancy / multiple dialogs opening at once.
@@ -2185,8 +2178,8 @@ public final class ResultsTable
      * applied) show name, so both name overrides and disambiguation overrides
      * key consistently with the parse-time lookup.  Provider callbacks are
      * marshalled to the UI thread and guard against rows removed mid-flight.
-     * "Show selection required" failures are left in the downloading state so
-     * the batch disambiguation dialog can resolve them.
+     * "Show selection required" failures show "Select Show" so the batch
+     * disambiguation dialog can resolve them.
      *
      * @param selector chooses which episodes to re-match
      */
@@ -2285,67 +2278,7 @@ public final class ResultsTable
             );
             STATUS_FIELD.setCellImage(item, DOWNLOADING);
 
-            ShowStore.mapStringToShow(
-                newName,
-                new ShowInformationListener() {
-                    @Override
-                    public void downloadSucceeded(Show show) {
-                        ep.setEpisodeShow(show);
-                        display.asyncExec(() -> {
-                            if (tableContainsTableItem(item)) {
-                                setProposedDestColumn(item, ep);
-                                STATUS_FIELD.setCellImage(item, ADDED);
-                                item.setText(
-                                    STATUS_FIELD.column.id,
-                                    EMPTY_STRING
-                                );
-                            }
-                        });
-                        if (show.isValidSeries()) {
-                            getSeriesListings(
-                                show.asSeries(), item, ep
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void downloadFailed(FailedShow failedShow) {
-                        ep.setFailedShow(failedShow);
-
-                        // Suppress "show selection required" failures: those are
-                        // resolved via the batch disambiguation dialog, so keep
-                        // the row downloading rather than marking it failed.
-                        String msg = null;
-                        try {
-                            msg = failedShow.toString();
-                        } catch (Exception e) {
-                            logger.fine("Could not get failure message: " + e.getMessage());
-                        }
-                        if (
-                            msg != null &&
-                            msg
-                                .toLowerCase(Locale.ROOT)
-                                .contains("show selection required")
-                        ) {
-                            display.asyncExec(() -> {
-                                if (tableContainsTableItem(item)) {
-                                    STATUS_FIELD.setCellImage(item, DOWNLOADING);
-                                }
-                            });
-                            return;
-                        }
-
-                        tableItemFailed(item, ep);
-                    }
-
-                    @Override
-                    public void apiHasBeenDeprecated() {
-                        noteApiFailure();
-                        ep.setApiDiscontinued();
-                        tableItemFailed(item, ep);
-                    }
-                }
-            );
+            ShowStore.mapStringToShow(newName, newShowListener(item, ep));
         }
     }
 
