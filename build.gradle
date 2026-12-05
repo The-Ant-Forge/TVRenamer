@@ -333,3 +333,9 @@ tasks.named('createExe') {
     // build/libs/tvrenamer-*.jar.
     dependsOn(tasks.named('versionedJar'))
 }
+
+// The application and shadow plugins register distribution tasks that nothing here uses
+// (releases ship the fat JAR and the EXE). Disable them so build/CI stops producing zips and tars.
+tasks.matching { it.name in ['distZip', 'distTar', 'shadowDistZip', 'shadowDistTar', 'startScripts', 'shadowStartScripts'] }.configureEach {
+    enabled = false
+}

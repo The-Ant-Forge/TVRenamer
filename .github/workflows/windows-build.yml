@@ -33,6 +33,14 @@ jobs:
       - name: Verify jar manifests
         run: ./gradlew verifyJarManifests
 
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: SpotBugs-Report
+          path: build/reports/spotbugs/main.html
+          if-no-files-found: ignore
+
       - name: Upload Windows Executable
         uses: actions/upload-artifact@v6
         with:
