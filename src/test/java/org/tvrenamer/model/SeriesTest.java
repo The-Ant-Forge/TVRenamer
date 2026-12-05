@@ -149,7 +149,7 @@ public class SeriesTest {
         @Test
         @DisplayName("listingsFailed notifies registered listeners with exception")
         void listingsFailedNotifiesListeners() {
-            Series s = Series.createSeries(uniqueId(), "Crimson Tide");
+            Series s = Series.createSeries(uniqueId(), "Crimson Reef");
             Exception[] received = { null };
             s.registrations.add(new org.tvrenamer.controller.ShowListingsListener() {
                 @Override public void listingsDownloadComplete() { fail("Should not succeed"); }

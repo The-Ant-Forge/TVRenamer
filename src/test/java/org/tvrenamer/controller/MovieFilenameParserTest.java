@@ -62,7 +62,7 @@ class MovieFilenameParserTest {
         "Show Season 1 Episode 2.mkv",
         "Show_Series_1_-_02.mkv",
         "Show.S0102.mkv",
-        "Daily Show 2024.03.15.mkv",
+        "Nightly Desk 2024.03.15.mkv",
     })
     void detectsStrongEpisodeMarkers(String name) {
         assertTrue(MovieFilenameParser.hasStrongEpisodeMarker(name), name);
@@ -162,7 +162,7 @@ class MovieFilenameParserTest {
         value = {
             // Keywords that are part of a title (before the year) are left alone.
             "Uncut Harbor (2019).mkv|Uncut Harbor",
-            "Westmark Bigger Longer Uncut (2011).mkv|Westmark Bigger Longer Uncut",
+            "Westmark Taller Wider Uncut (2011).mkv|Westmark Taller Wider Uncut",
             "Remastered The Quiet Ones (2019).mkv|Remastered The Quiet Ones",
             "Uncut Harbor.mkv|Uncut Harbor",
             // A title that is nothing but a keyword is kept as the title.

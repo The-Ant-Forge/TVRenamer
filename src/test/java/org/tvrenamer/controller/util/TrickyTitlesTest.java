@@ -21,11 +21,11 @@ public class TrickyTitlesTest {
     // -------------------------------------------------------------------------
 
     @Test
-    public void testSanitiseTitle_MissionImpossible() {
+    public void testSanitiseTitle_OperationUnlikely() {
         // Colon is illegal in Windows filenames; replaced with hyphen
         assertEquals(
-            "Mission- Impossible - Fallout (2018)",
-            sanitiseTitle("Mission: Impossible - Fallout (2018)")
+            "Operation- Unlikely - Aftermath (2018)",
+            sanitiseTitle("Operation: Unlikely - Aftermath (2018)")
         );
     }
 
@@ -51,9 +51,9 @@ public class TrickyTitlesTest {
     }
 
     @Test
-    public void testSanitiseTitle_SWAT() {
+    public void testSanitiseTitle_DottedAcronym() {
         // Dots are legal in filenames; unchanged
-        assertEquals("S.W.A.T. (2017)", sanitiseTitle("S.W.A.T. (2017)"));
+        assertEquals("R.A.P.T. (2017)", sanitiseTitle("R.A.P.T. (2017)"));
     }
 
     @Test
@@ -63,9 +63,9 @@ public class TrickyTitlesTest {
     }
 
     @Test
-    public void testSanitiseTitle_Woodstock99() {
+    public void testSanitiseTitle_Brookfest99() {
         // Single quotes/apostrophes are legal; unchanged
-        assertEquals("Woodstock '99", sanitiseTitle("Woodstock '99"));
+        assertEquals("Brookfest '99", sanitiseTitle("Brookfest '99"));
     }
 
     @Test
@@ -98,8 +98,8 @@ public class TrickyTitlesTest {
     public void testReplaceIllegalCharacters_PreservesWhitespace() {
         // Unlike sanitiseTitle, replaceIllegalCharacters does NOT trim whitespace
         assertEquals(
-            "  Mission- Impossible  ",
-            replaceIllegalCharacters("  Mission: Impossible  ")
+            "  Operation- Unlikely  ",
+            replaceIllegalCharacters("  Operation: Unlikely  ")
         );
     }
 
@@ -108,11 +108,11 @@ public class TrickyTitlesTest {
     // -------------------------------------------------------------------------
 
     @Test
-    public void testMakeQueryString_MissionImpossible() {
+    public void testMakeQueryString_OperationUnlikely() {
         // Colons become spaces, then normalized
         assertEquals(
-            "mission impossible fallout (2018)",
-            makeQueryString("Mission: Impossible - Fallout (2018)")
+            "operation unlikely aftermath (2018)",
+            makeQueryString("Operation: Unlikely - Aftermath (2018)")
         );
     }
 
@@ -123,15 +123,15 @@ public class TrickyTitlesTest {
     }
 
     @Test
-    public void testMakeQueryString_SWAT() {
+    public void testMakeQueryString_DottedAcronym() {
         // Dots in acronyms are condensed by the acronym-detection logic
-        assertEquals("swat (2017)", makeQueryString("S.W.A.T. (2017)"));
+        assertEquals("rapt (2017)", makeQueryString("R.A.P.T. (2017)"));
     }
 
     @Test
-    public void testMakeQueryString_Woodstock99() {
+    public void testMakeQueryString_Brookfest99() {
         // Apostrophes are removed entirely for query normalization
-        assertEquals("woodstock 99", makeQueryString("Woodstock '99"));
+        assertEquals("brookfest 99", makeQueryString("Brookfest '99"));
     }
 
     @Test
@@ -148,8 +148,8 @@ public class TrickyTitlesTest {
     public void testSanitiseTitle_NonAscii() {
         // Non-ASCII characters (accented letters) should pass through unchanged
         // (they are legal in Windows filenames)
-        assertEquals("Café Society", sanitiseTitle("Café Society"));
-        assertEquals("Amélie", sanitiseTitle("Amélie"));
+        assertEquals("Café Meridian", sanitiseTitle("Café Meridian"));
+        assertEquals("Océane", sanitiseTitle("Océane"));
         assertEquals("El Niño", sanitiseTitle("El Niño"));
     }
 
@@ -192,7 +192,7 @@ public class TrickyTitlesTest {
     @Test
     public void testMakeQueryString_PreservesParenthesesAndAmpersand() {
         // Parentheses and ampersand are preserved in query strings
-        assertEquals("law & order (uk)", makeQueryString("Law & Order (UK)"));
+        assertEquals("fair & square (uk)", makeQueryString("Fair & Square (UK)"));
     }
 
     @Test

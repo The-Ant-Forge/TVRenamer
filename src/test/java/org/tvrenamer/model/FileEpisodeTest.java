@@ -122,7 +122,7 @@ public class FileEpisodeTest {
                    .properShowName("NTAC")
                    .seasonNumString("13")
                    .episodeNumString("04")
-                   .filenameSuffix(".hdtv-lol")
+                   .filenameSuffix(".hdtv-zub")
                    .episodeTitle("Double Trouble")
                    .episodeId("900004")
                    .replacementMask("%S S%0sE%0e %t")
@@ -563,7 +563,7 @@ public class FileEpisodeTest {
                    .expectedReplacement("The Good Counsel S05E20 The Deep Web")
                    .build());
         values.add(new EpisodeTestData.Builder()
-                   .filenameShow("veep")
+                   .filenameShow("sarge")
                    .properShowName("POTUS")
                    .seasonNumString("3")
                    .episodeNumString("5")
