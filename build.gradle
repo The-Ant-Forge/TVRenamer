@@ -86,6 +86,13 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // Keep tests away from the real ~/.tvrenamer: UserPreferences loads and
+    // stores prefs.xml under user.home.
+    def testHome = layout.buildDirectory.dir('test-home').get().asFile
+    systemProperty 'user.home', testHome.absolutePath
+    doFirst {
+        testHome.mkdirs()
+    }
 }
 
 application {
