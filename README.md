@@ -153,6 +153,7 @@ version). Exact versions are deliberately not duplicated here.
 
 Runtime dependencies:
 - SWT (Windows x64) — native UI toolkit
+- Gson - JSON parsing (metadata providers, movie tagging)
 - JDK built-in XML (javax.xml) and HTTP (java.net.http) APIs
 
 Optional external tools (only used when the matching feature is enabled in Preferences):

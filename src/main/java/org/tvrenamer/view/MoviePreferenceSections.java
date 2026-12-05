@@ -142,8 +142,8 @@ final class MoviePreferenceSections {
         plexEditionsCheckbox.setText(
             "Support Plex editions: add {edition-Director's Cut} etc. from the file name");
         plexEditionsCheckbox.setToolTipText(
-            "Recognises Criterion, Director's Cut, Unrated, Ultimate, Uncut, Extended, IMAX,\n"
-            + "Special Edition, Colorized and Remastered after the year in the original name.\n"
+            "Recognises common edition keywords (cuts, extended or unrated versions, special\n"
+            + "editions, large-format releases, colorized and remastered) after the year in the original name.\n"
             + "Existing {edition-...} tags are always kept (and misspelled ones repaired).");
         plexEditionsCheckbox.setSelection(prefs.isMoviePlexEditions());
         ThemeManager.applyPalette(page, palette);

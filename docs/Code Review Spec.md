@@ -33,6 +33,9 @@ comes first**. Count the commits since the last review with
 4. Implement approved items in focused commits.
 5. Re-run tests after each change (`./gradlew build`; `./gradlew clean build`
    before pushing).
+6. **Close out.** Out-of-scope items from the review are added to
+   `docs/TODO.md` in the same commit as the review document, so they are not
+   lost between the review and the next one.
 
 ---
 

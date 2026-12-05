@@ -69,10 +69,10 @@ public class FileEpisodeTest {
                    .seasonNumString("9")
                    .episodeNumString("21")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("King of the Fallen")
+                   .episodeTitle("Queen of the Risen")
                    .episodeId("900003")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Shadowcraft S09E21 King of the Fallen")
+                   .expectedReplacement("Shadowcraft S09E21 Queen of the Risen")
                    .build());
     }
 
@@ -85,11 +85,11 @@ public class FileEpisodeTest {
                    .seasonNumString("05")
                    .episodeNumString("08")
                    .filenameSuffix(".avi")
-                   .episodeTitle("The One With The Holiday Flashbacks"
-                                 + " (a.k.a. The One With All The Holidays)")
+                   .episodeTitle("The One With The Harbor Flashbacks"
+                                 + " (a.k.a. The One With All The Tides)")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Flatmates S05E08 The One With The Holiday Flashbacks"
-                                        + " (a.k.a. The One With All The Holidays)")
+                   .expectedReplacement("Flatmates S05E08 The One With The Harbor Flashbacks"
+                                        + " (a.k.a. The One With All The Tides)")
                    .build());
     }
 
@@ -102,15 +102,15 @@ public class FileEpisodeTest {
                    .seasonNumString("01")
                    .episodeNumString("05")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Dan and Rick and Jay and Silent Pete and"
-                                 + " a Bunch of New Characters and Lando,"
+                   .episodeTitle("Mara and Joss and Tilly and Quiet Bram and"
+                                 + " a Bunch of New Recruits and Lando,"
                                  + " Take Part in a Whole Bunch of Genre Parodies"
-                                 + " Including But Not Exclusive To, The Bad News League,"
-                                 + " The Last Pilot, Indiana James and the Temple"
-                                 + " of Gloom, Plus a HS Reunion")
+                                 + " Including But Not Exclusive To, The Bad Weather League,"
+                                 + " The Last Voyage, Indiana Jane and the Temple"
+                                 + " of Dust, Plus a HS Reunion")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Shopkeepers S01E05 Dan and Rick and Jay and Silent Pete"
-                                        + " and a Bunch of New Characters and Lando, Take Pa")
+                   .expectedReplacement("Shopkeepers S01E05 Mara and Joss and Tilly and Quiet Bram"
+                                        + " and a Bunch of New Recruits and Lando, Take Pa")
                    .build());
     }
 
@@ -140,10 +140,10 @@ public class FileEpisodeTest {
                    .episodeNumString("1")
                    .filenameSuffix(".mkv")
                    .episodeResolution("720p")
-                   .episodeTitle("Don Hoberman")
+                   .episodeTitle("Vera Pellham")
                    .episodeId("900005")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Cut-Stitch S06E01 Don Hoberman")
+                   .expectedReplacement("Cut-Stitch S06E01 Vera Pellham")
                    .build());
         // Parenthetical year in show name
         values.add(new EpisodeTestData.Builder()
@@ -191,10 +191,10 @@ public class FileEpisodeTest {
                    .seasonNumString("2")
                    .episodeNumString("10")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Yousaf")
+                   .episodeTitle("Okonkwo")
                    .episodeId("900009")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("The Operatives (2013) S02E10 Yousaf")
+                   .expectedReplacement("The Operatives (2013) S02E10 Okonkwo")
                    .build());
         // Country suffix in parentheses
         values.add(new EpisodeTestData.Builder()
@@ -228,10 +228,10 @@ public class FileEpisodeTest {
                    .seasonNumString("5")
                    .episodeNumString("1")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("The Wars to Come")
+                   .episodeTitle("The Tides to Come")
                    .episodeId("900011")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Realm of Shadows S05E01 The Wars to Come")
+                   .expectedReplacement("Realm of Shadows S05E01 The Tides to Come")
                    .build());
         // Numeric show name; colons in episode title become dashes
         values.add(new EpisodeTestData.Builder()
@@ -241,10 +241,10 @@ public class FileEpisodeTest {
                    .episodeNumString("1")
                    .filenameSuffix(".mkv")
                    .episodeResolution("720p")
-                   .episodeTitle("Day 8: 4:00 P.M. - 5:00 P.M.")
+                   .episodeTitle("Hour 8: 4:00 P.M. - 5:00 P.M.")
                    .episodeId("900012")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("42 S08E01 Day 8- 4-00 P.M. - 5-00 P.M.")
+                   .expectedReplacement("42 S08E01 Hour 8- 4-00 P.M. - 5-00 P.M.")
                    .build());
     }
 
@@ -257,10 +257,10 @@ public class FileEpisodeTest {
                    .episodeNumString("18")
                    .filenameSuffix(".mkv")
                    .episodeResolution("720p")
-                   .episodeTitle("Day 7: 1:00 A.M. - 2:00 A.M.")
+                   .episodeTitle("Hour 7: 1:00 A.M. - 2:00 A.M.")
                    .episodeId("900013")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("42 S07E18 Day 7- 1-00 A.M. - 2-00 A.M.")
+                   .expectedReplacement("42 S07E18 Hour 7- 1-00 A.M. - 2-00 A.M.")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("ashford")
@@ -281,10 +281,10 @@ public class FileEpisodeTest {
                    .seasonNumString("10")
                    .episodeNumString("1")
                    .filenameSuffix(".avi")
-                   .episodeTitle("Hail and Farewell, Part II (2)")
+                   .episodeTitle("Salt and Starlight, Part II (2)")
                    .episodeId("900015")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("TAC S10E01 Hail and Farewell, Part II (2)")
+                   .expectedReplacement("TAC S10E01 Salt and Starlight, Part II (2)")
                    .build());
     }
 
@@ -335,10 +335,10 @@ public class FileEpisodeTest {
                    .seasonNumString("3")
                    .episodeNumString("15")
                    .filenameSuffix(".avi")
-                   .episodeTitle("The Sixteen Year Old Question")
+                   .episodeTitle("The Seventeen Year Old Question")
                    .episodeId("900019")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Rumour Mill S03E15 The Sixteen Year Old Question")
+                   .expectedReplacement("Rumour Mill S03E15 The Seventeen Year Old Question")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("brookfield")
@@ -373,10 +373,10 @@ public class FileEpisodeTest {
                    .episodeNumString("18")
                    .filenameSuffix(".mkv")
                    .episodeResolution("720p")
-                   .episodeTitle("The Pants Alternative")
+                   .episodeTitle("The Hat Alternative")
                    .episodeId("900022")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("The Cosmic Array Theory S03E18 The Pants Alternative")
+                   .expectedReplacement("The Cosmic Array Theory S03E18 The Hat Alternative")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("ashford")
@@ -395,10 +395,10 @@ public class FileEpisodeTest {
                    .seasonNumString("2")
                    .episodeNumString("7")
                    .filenameSuffix(".mkv")
-                   .episodeTitle("The Other 48 Days")
+                   .episodeTitle("The Other 62 Nights")
                    .episodeId("900024")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Found S02E07 The Other 48 Days")
+                   .expectedReplacement("Found S02E07 The Other 62 Nights")
                    .build());
     }
 
@@ -421,10 +421,10 @@ public class FileEpisodeTest {
                    .seasonNumString("3")
                    .episodeNumString("7")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Waning Minutes")
+                   .episodeTitle("Fading Hours")
                    .episodeId("900026")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Nexus Point S03E07 Waning Minutes")
+                   .expectedReplacement("Nexus Point S03E07 Fading Hours")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("deductive")
@@ -432,10 +432,10 @@ public class FileEpisodeTest {
                    .seasonNumString("2")
                    .episodeNumString("23")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Art in the Blood")
+                   .episodeTitle("Ink in the Veins")
                    .episodeId("900027")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Deductive S02E23 Art in the Blood")
+                   .expectedReplacement("Deductive S02E23 Ink in the Veins")
                    .build());
     }
 
@@ -447,10 +447,10 @@ public class FileEpisodeTest {
                    .seasonNumString("12")
                    .episodeNumString("19")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Meg Stinks!")
+                   .episodeTitle("Tilly Sulks!")
                    .episodeId("900028")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Neighbourhood Dad S12E19 Meg Stinks!")
+                   .expectedReplacement("Neighbourhood Dad S12E19 Tilly Sulks!")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("duluth")
@@ -458,10 +458,10 @@ public class FileEpisodeTest {
                    .seasonNumString("1")
                    .episodeNumString("1")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("The Crocodile's Dilemma")
+                   .episodeTitle("The Heron's Dilemma")
                    .episodeId("900029")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Duluth S01E01 The Crocodile's Dilemma")
+                   .expectedReplacement("Duluth S01E01 The Heron's Dilemma")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("gals")
@@ -469,10 +469,10 @@ public class FileEpisodeTest {
                    .seasonNumString("3")
                    .episodeNumString("11")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("I Saw You")
+                   .episodeTitle("I Heard You")
                    .episodeId("900030")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Gals S03E11 I Saw You")
+                   .expectedReplacement("Gals S03E11 I Heard You")
                    .build());
     }
 
@@ -484,10 +484,10 @@ public class FileEpisodeTest {
                    .seasonNumString("3")
                    .episodeNumString("19")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Nobody Knows the Trubel I've Seen")
+                   .episodeTitle("Nobody Knows the Tangle I've Seen")
                    .episodeId("900031")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Fable S03E19 Nobody Knows the Trubel I've Seen")
+                   .expectedReplacement("Fable S03E19 Nobody Knows the Tangle I've Seen")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("new gal")
@@ -506,10 +506,10 @@ public class FileEpisodeTest {
                    .seasonNumString("6")
                    .episodeNumString("4")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Jungle Love")
+                   .episodeTitle("Harbor Love")
                    .episodeId("900033")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Doctor Hale S06E04 Jungle Love")
+                   .expectedReplacement("Doctor Hale S06E04 Harbor Love")
                    .build());
     }
 
@@ -521,10 +521,10 @@ public class FileEpisodeTest {
                    .seasonNumString("5")
                    .episodeNumString("1")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Back in the Game")
+                   .episodeTitle("Back in the Harbor")
                    .episodeId("900034")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Progeny S05E01 Back in the Game")
+                   .expectedReplacement("Progeny S05E01 Back in the Harbor")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("tin rooster")
@@ -532,10 +532,10 @@ public class FileEpisodeTest {
                    .seasonNumString("7")
                    .episodeNumString("4")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Rebel Appliance")
+                   .episodeTitle("Rowdy Appliance")
                    .episodeId("900035")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Tin Rooster S07E04 Rebel Appliance")
+                   .expectedReplacement("Tin Rooster S07E04 Rowdy Appliance")
                    .build());
     }
 
@@ -547,10 +547,10 @@ public class FileEpisodeTest {
                    .seasonNumString("7")
                    .episodeNumString("23")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("The Gorilla Dissolution")
+                   .episodeTitle("The Walrus Dissolution")
                    .episodeId("900036")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("The Cosmic Array Theory S07E23 The Gorilla Dissolution")
+                   .expectedReplacement("The Cosmic Array Theory S07E23 The Walrus Dissolution")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("the good counsel")
@@ -558,9 +558,9 @@ public class FileEpisodeTest {
                    .seasonNumString("5")
                    .episodeNumString("20")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("The Deep Web")
+                   .episodeTitle("The Deep Reef")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("The Good Counsel S05E20 The Deep Web")
+                   .expectedReplacement("The Good Counsel S05E20 The Deep Reef")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("sarge")
@@ -594,10 +594,10 @@ public class FileEpisodeTest {
                    .seasonNumString("5")
                    .episodeNumString("4")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Savage Seduction")
+                   .episodeTitle("Gentle Persuasion")
                    .episodeId("900039")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Depot 17 S05E04 Savage Seduction")
+                   .expectedReplacement("Depot 17 S05E04 Gentle Persuasion")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("the 200")
@@ -605,10 +605,10 @@ public class FileEpisodeTest {
                    .seasonNumString("2")
                    .episodeNumString("8")
                    .filenameSuffix(".mp4")
-                   .episodeTitle("Spacewalker")
+                   .episodeTitle("Cloudwalker")
                    .episodeId("900040")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("The 200 S02E08 Spacewalker")
+                   .expectedReplacement("The 200 S02E08 Cloudwalker")
                    .build());
     }
 
@@ -618,30 +618,30 @@ public class FileEpisodeTest {
                    .filenameShow("starhopper")
                    .properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("1").episodeId("900101")
-                   .filenameSuffix(".mp4").episodeTitle("Serenity")
+                   .filenameSuffix(".mp4").episodeTitle("Lanternfall")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E01 Serenity").build());
+                   .expectedReplacement("Starhopper S01E01 Lanternfall").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper")
                    .properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("2").episodeId("900102")
-                   .filenameSuffix(".mp4").episodeTitle("The Cargo Run")
+                   .filenameSuffix(".mp4").episodeTitle("The Ferry Run")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E02 The Cargo Run").build());
+                   .expectedReplacement("Starhopper S01E02 The Ferry Run").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper")
                    .properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("3").episodeId("900103")
-                   .filenameSuffix(".mp4").episodeTitle("Bushwhacked")
+                   .filenameSuffix(".mp4").episodeTitle("Stormcaught")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E03 Bushwhacked").build());
+                   .expectedReplacement("Starhopper S01E03 Stormcaught").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper")
                    .properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("4").episodeId("900104")
-                   .filenameSuffix(".mp4").episodeTitle("Shindig")
+                   .filenameSuffix(".mp4").episodeTitle("Hullabaloo")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E04 Shindig").build());
+                   .expectedReplacement("Starhopper S01E04 Hullabaloo").build());
     }
 
     @BeforeAll
@@ -649,27 +649,27 @@ public class FileEpisodeTest {
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("5").episodeId("900105")
-                   .filenameSuffix(".mp4").episodeTitle("Safe")
+                   .filenameSuffix(".mp4").episodeTitle("Anchored")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E05 Safe").build());
+                   .expectedReplacement("Starhopper S01E05 Anchored").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("6").episodeId("900106")
-                   .filenameSuffix(".mp4").episodeTitle("Our Mrs. Reynolds")
+                   .filenameSuffix(".mp4").episodeTitle("Our Mrs. Whitlock")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E06 Our Mrs. Reynolds").build());
+                   .expectedReplacement("Starhopper S01E06 Our Mrs. Whitlock").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("7").episodeId("900107")
-                   .filenameSuffix(".mp4").episodeTitle("Jaynestown")
+                   .filenameSuffix(".mp4").episodeTitle("Corbintown")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E07 Jaynestown").build());
+                   .expectedReplacement("Starhopper S01E07 Corbintown").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("8").episodeId("900108")
-                   .filenameSuffix(".mp4").episodeTitle("Out of Gas")
+                   .filenameSuffix(".mp4").episodeTitle("Out of Tide")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E08 Out of Gas").build());
+                   .expectedReplacement("Starhopper S01E08 Out of Tide").build());
     }
 
     @BeforeAll
@@ -677,27 +677,27 @@ public class FileEpisodeTest {
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("9").episodeId("900109")
-                   .filenameSuffix(".mp4").episodeTitle("Ariel")
+                   .filenameSuffix(".mp4").episodeTitle("Marisol")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E09 Ariel").build());
+                   .expectedReplacement("Starhopper S01E09 Marisol").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("10").episodeId("900110")
-                   .filenameSuffix(".mp4").episodeTitle("War Stories")
+                   .filenameSuffix(".mp4").episodeTitle("Sea Stories")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E10 War Stories").build());
+                   .expectedReplacement("Starhopper S01E10 Sea Stories").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("11").episodeId("900111")
-                   .filenameSuffix(".mp4").episodeTitle("Trash")
+                   .filenameSuffix(".mp4").episodeTitle("Salvage")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E11 Trash").build());
+                   .expectedReplacement("Starhopper S01E11 Salvage").build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("starhopper").properShowName("Starhopper")
                    .seasonNumString("1").episodeNumString("12").episodeId("900112")
-                   .filenameSuffix(".mp4").episodeTitle("The Message")
+                   .filenameSuffix(".mp4").episodeTitle("The Telegram")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("Starhopper S01E12 The Message").build());
+                   .expectedReplacement("Starhopper S01E12 The Telegram").build());
     }
 
     @BeforeAll

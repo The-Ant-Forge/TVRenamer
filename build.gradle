@@ -74,7 +74,7 @@ dependencies {
         transitive = false
     }
 
-    // JSON parsing for the TheTVDB v4 provider
+    // JSON parsing for all metadata providers and movie tagging
     implementation libs.gson
 
     // XML persistence and HTTP use JDK built-in APIs (javax.xml, java.net.http)
@@ -100,9 +100,8 @@ application {
 }
 
 // Build metadata generated at build time.
-// - tvrenamer.version: 1.0.<buildNumber>, where buildNumber is:
-//     - GitHub Actions run number when available (monotonically increasing per workflow), else
-//     - git commit count (best-effort).
+// - tvrenamer.version: 1.0.<buildNumber>, where buildNumber is the git commit count
+//   (best-effort; "0" when git is unavailable).
 // - tvrenamer.builddate: YYMMDD (UTC)
 // - tvrenamer.commit: full git SHA (or "unknown")
 def computeBuildNumber = {
@@ -174,9 +173,15 @@ tasks.register('generateBuildMetadataFiles') {
     outputs.file(layout.buildDirectory.file("generated/version/tvrenamer.version"))
     outputs.file(layout.buildDirectory.file("generated/version/tvrenamer.builddate"))
     outputs.file(layout.buildDirectory.file("generated/version/tvrenamer.commit"))
+    // Declared inputs so a non-clean build after a new commit regenerates the files.
+    // (The build date is intentionally not an input: it would invalidate every day.)
+    def inputBuildNumber = computedBuildNumber
+    def inputCommitSha = computeCommitSha()
+    inputs.property("buildNumber", inputBuildNumber)
+    inputs.property("commitSha", inputCommitSha)
     doLast {
-        def buildNumber = computedBuildNumber
-        def sha = computeCommitSha()
+        def buildNumber = inputBuildNumber
+        def sha = inputCommitSha
         def builtOn = computeBuildDateYYMMDDUtc()
 
         def outDir = layout.buildDirectory.dir("generated/version").get().asFile
@@ -191,9 +196,6 @@ tasks.register('generateBuildMetadataFiles') {
 def generatedVersionFile = layout.buildDirectory.file("generated/version/tvrenamer.version")
 def generatedBuildDateFile = layout.buildDirectory.file("generated/version/tvrenamer.builddate")
 def generatedCommitFile = layout.buildDirectory.file("generated/version/tvrenamer.commit")
-
-// Shared SWT manifest attributes required for fat-JAR compatibility (SWT 3.130+).
-// Upstream issue: https://github.com/eclipse-platform/eclipse.platform.swt/issues/2928
 
 // Shared closure: adds generated build metadata files into a CopySpec-aware task.
 def addBuildMetadata = { task ->
@@ -326,4 +328,10 @@ tasks.named('createExe') {
     // Package the versioned jar alongside the EXE: the CI workflow uploads
     // build/libs/tvrenamer-*.jar.
     dependsOn(tasks.named('versionedJar'))
+}
+
+// The application and shadow plugins register distribution tasks that nothing here uses
+// (releases ship the fat JAR and the EXE). Disable them so build/CI stops producing zips and tars.
+tasks.matching { it.name in ['distZip', 'distTar', 'shadowDistZip', 'shadowDistTar', 'startScripts', 'shadowStartScripts'] }.configureEach {
+    enabled = false
 }
