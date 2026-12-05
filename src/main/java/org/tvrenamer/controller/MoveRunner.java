@@ -237,7 +237,9 @@ public class MoveRunner implements Runnable {
      */
     static void addIndices(List<FileMover> moves, Set<Path> existing) {
         int index = existing.size();
-        moves.sort((m1, m2) -> (int) (m2.getFileSize() - m1.getFileSize()));
+        // Largest first.  Long.compare: an int cast of the difference wrapped
+        // past 2 GB and handed the clean name to the smaller file.
+        moves.sort((m1, m2) -> Long.compare(m2.getFileSize(), m1.getFileSize()));
         for (FileMover move : moves) {
             index++;
             if (index > 1) {

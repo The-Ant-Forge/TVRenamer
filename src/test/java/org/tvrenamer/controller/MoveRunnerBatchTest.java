@@ -442,7 +442,6 @@ class MoveRunnerBatchTest {
     }
 
     @Test
-    @Disabled("pins Round 5 #43; enabled by the fix")
     void largestFileKeepsTheCleanNameEvenPastTwoGigabytes() {
         prefs.setMoveSelected(false);
         FileMover small = new SizedMover(tmp, "a.mkv", 500L);
