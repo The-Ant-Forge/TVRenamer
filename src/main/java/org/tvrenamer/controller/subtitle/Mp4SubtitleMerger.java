@@ -213,12 +213,38 @@ public final class Mp4SubtitleMerger extends AbstractSubtitleMerger {
             String lang = entry.langCode3() == null ? "" : entry.langCode3();
             String safeName = sanitiseTrackName(entry.trackName());
             cmd.add("-add");
-            cmd.add(entry.file().toString() + ":lang=" + lang + ":name=" + safeName);
+            cmd.add(addSource(entry.file()) + ":lang=" + lang + ":name=" + safeName);
         }
         cmd.add("-out");
         cmd.add(temp.toString());
         cmd.add(mediaFile.toString());
         return cmd;
+    }
+
+    /**
+     * Render a subtitle path as the source part of an {@code -add} argument.
+     *
+     * <p>MP4Box reads {@code -add} as {@code path[#selector][:opt...]}.  A
+     * {@code #} in the path (as in {@code Solar Drift #1.en.srt}) can be
+     * taken as a track selector: GPAC 0.8 split at the last {@code #}
+     * anywhere in the path and then tried to open the truncated name, and
+     * current builds still search the whole path when the file name has no
+     * extension.  MP4Box has no escape for {@code #}, so when the path
+     * contains one we append an empty selector: every version splits at that
+     * final {@code #}, which leaves the real path intact, and an empty
+     * selector imports all tracks (a subtitle file has one).  Recent
+     * versions log "ID must be an unsigned integer (got ), using 0" for it,
+     * which is harmless.  Paths without {@code #} are passed unchanged.
+     *
+     * <p>{@code :} needs no handling on Windows: it cannot appear in a file
+     * name, and MP4Box skips a drive letter's colon.
+     *
+     * @param subtitle the subtitle file
+     * @return the path text to place before the {@code :lang=} options
+     */
+    static String addSource(Path subtitle) {
+        String path = subtitle.toString();
+        return (path.indexOf('#') >= 0) ? path + "#" : path;
     }
 
     /**

@@ -54,6 +54,46 @@ class Mp4SubtitleMergerTest {
         SubtitleSwap.resetMoveOperation();
     }
 
+    // ---------- buildCommand (Round-5 #21: '#' in the subtitle path) ----------
+
+    @Test
+    void buildCommand_plainPathUnchanged() {
+        Path media = Path.of("Media", "Solar Drift 1x01.mp4");
+        Path temp = Path.of("Media", "Solar Drift 1x01.merging.mp4");
+        Path srt = Path.of("Media", "Solar Drift 1x01.en.srt");
+        SubtitleEntry sub = new SubtitleEntry(srt, "eng", "English",
+            EnumSet.noneOf(Descriptor.class));
+
+        List<String> cmd = Mp4SubtitleMerger.buildCommand(media, temp, List.of(sub));
+
+        assertEquals(List.of(FAKE_MP4BOX,
+            "-add", srt + ":lang=eng:name=English",
+            "-out", temp.toString(), media.toString()), cmd);
+    }
+
+    @Test
+    void buildCommand_hashInPathGetsEmptyTrackSelector() {
+        Path media = Path.of("Media", "Solar Drift #1.mp4");
+        Path temp = Path.of("Media", "Solar Drift #1.merging.mp4");
+        Path fileHashSrt = Path.of("Media", "Solar Drift #1.en.srt");
+        Path dirHashSrt = Path.of("Disc #2", "ep.fre.srt");
+        SubtitleEntry fileHash = new SubtitleEntry(fileHashSrt, "eng", "English",
+            EnumSet.noneOf(Descriptor.class));
+        SubtitleEntry dirHash = new SubtitleEntry(dirHashSrt, "fre", "French: SDH",
+            EnumSet.noneOf(Descriptor.class));
+
+        List<String> cmd = Mp4SubtitleMerger.buildCommand(media, temp, List.of(fileHash, dirHash));
+
+        // The trailing '#' is an empty selector, so MP4Box splits there and
+        // the whole path (including its own '#') survives; options follow.
+        assertEquals(List.of(FAKE_MP4BOX,
+            "-add", fileHashSrt + "#:lang=eng:name=English",
+            "-add", dirHashSrt + "#:lang=fre:name=French_ SDH",
+            "-out", temp.toString(), media.toString()), cmd);
+        assertTrue(cmd.get(2).startsWith("Media"), "path itself is not altered: " + cmd);
+        assertTrue(cmd.get(2).contains("Solar Drift #1.en.srt#:"), cmd.get(2));
+    }
+
     // ---------- supportsContainerExtension ----------
 
     @Test
