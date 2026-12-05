@@ -15,6 +15,7 @@ import java.util.logging.Logger;
  * the source.  This class concentrates the pre-swap integrity gate, the swap itself
  * (with retry against transient Windows AV/indexer locks), and the timeout calculation
  * used to bound the merger process runtime, so both backends behave identically.
+ * The MP4 metadata tagger's ffmpeg remux uses the same gate, swap and timeout.
  *
  * <p>This is a pure utility class: no instance state, no constructor.
  *
@@ -160,7 +161,7 @@ public final class SubtitleSwap {
                 return true;
             } catch (IOException ioe) {
                 logger.log(Level.FINE,
-                    "Subtitle swap attempt " + (i + 1) + " of " + attempts
+                    "Temp-file swap attempt " + (i + 1) + " of " + attempts
                         + " failed for " + src + " (temp " + tmp + ")",
                     ioe);
                 // Don't sleep after the final attempt — we're about to give up.
@@ -171,12 +172,12 @@ public final class SubtitleSwap {
                     Thread.sleep(SWAP_BACKOFF_MILLIS[i]);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
-                    logger.fine("Subtitle swap interrupted during backoff for " + src);
+                    logger.fine("Temp-file swap interrupted during backoff for " + src);
                     return false;
                 }
             }
         }
-        logger.warning("Subtitle swap failed after " + attempts
+        logger.warning("Temp-file swap failed after " + attempts
             + " attempts; preserving temp file for manual recovery: " + tmp);
         return false;
     }

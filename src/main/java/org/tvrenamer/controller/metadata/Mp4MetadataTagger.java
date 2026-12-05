@@ -3,7 +3,6 @@ package org.tvrenamer.controller.metadata;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +11,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.tvrenamer.controller.subtitle.SubtitleSwap;
 import org.tvrenamer.controller.tmdb.PosterDownloader;
 import org.tvrenamer.controller.util.ExternalToolDetector;
 import org.tvrenamer.controller.util.ProcessRunner;
@@ -87,7 +87,11 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
         FFMPEG_TOOL.setForTesting(null);
     }
 
-    private static final int PROCESS_TIMEOUT_SECONDS = 30;
+    /** Force the ffmpeg fallback (AtomicParsley absent); tests only. */
+    static void setFfmpegPathForTesting(String path) {
+        AP_TOOL.setForTesting(null);
+        FFMPEG_TOOL.setForTesting(path);
+    }
 
     // Process indirection (constructor-injected), mirroring the mergers:
     // tests can now reach the tagging paths without spawning real binaries.
@@ -101,6 +105,26 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
     // AtomicParsley rewrites the whole file when adding artwork, and ffmpeg
     // always remuxes: allow for multi-GB movies on network storage.
     private static final int MOVIE_TIMEOUT_SECONDS = 600;
+
+    /**
+     * Timeout for tagging an episode, scaled to the file size with the same
+     * formula the subtitle mergers use for their full remux (30 s plus one
+     * second per MB, capped at 600 s, the movie timeout).  The ffmpeg
+     * fallback always rewrites the whole file, and AtomicParsley does too
+     * when the metadata no longer fits in place, so a flat 30 s killed
+     * large episodes on network storage every time.  If the file cannot be
+     * sized, the movie timeout is used.
+     *
+     * @param videoFile the file being tagged
+     * @return the timeout in seconds
+     */
+    static int episodeTimeoutSeconds(Path videoFile) {
+        try {
+            return SubtitleSwap.computeTimeoutSeconds(Files.size(videoFile));
+        } catch (IOException | RuntimeException e) {
+            return MOVIE_TIMEOUT_SECONDS;
+        }
+    }
 
     /** Production constructor: routes through {@link ProcessRunner}. */
     public Mp4MetadataTagger() {
@@ -194,7 +218,7 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
 
     // ---- AtomicParsley ----
 
-    private boolean tagWithAtomicParsley(Path videoFile, String showName,
+    boolean tagWithAtomicParsley(Path videoFile, String showName,
             int season, int episodeNum, String episodeTitle,
             String filenameNoExt, String airDateStr) {
         List<String> cmd = new ArrayList<>();
@@ -232,7 +256,7 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
 
     // ---- ffmpeg fallback ----
 
-    private boolean tagWithFfmpeg(Path videoFile, String showName,
+    boolean tagWithFfmpeg(Path videoFile, String showName,
             int season, int episodeNum, String episodeTitle,
             String filenameNoExt, String airDateStr) {
 
@@ -247,9 +271,8 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
                 showName, season, episodeNum, episodeTitle, filenameNoExt, airDateStr);
 
             boolean ok = runProcess(cmd, videoFile);
-            if (ok) {
-                Files.move(tempFile, videoFile, StandardCopyOption.REPLACE_EXISTING);
-                tempFile = null; // moved successfully
+            if (ok && swapInRemux(tempFile, videoFile)) {
+                tempFile = null; // swapped in successfully
                 return true;
             }
             return false;
@@ -258,13 +281,54 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
             logger.log(Level.WARNING, "Failed ffmpeg tagging for: " + videoFile, e);
             return false;
         } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
-                    // best effort
-                }
-            }
+            discardTemp(tempFile, videoFile);
+        }
+    }
+
+    /**
+     * Replace the original with a finished ffmpeg remux, through the same
+     * integrity gate (temp at least 80% of the original's size) and retrying
+     * swap the subtitle mergers use.  ffmpeg can exit 0 with a truncated
+     * output (disk full, a network share dropping), and a transient
+     * antivirus or indexer lock should be retried rather than failing.
+     *
+     * @param tempFile  the remuxed, tagged copy
+     * @param videoFile the original it replaces
+     * @return true when the original now holds the tagged copy
+     * @throws IOException if the original cannot be sized
+     */
+    static boolean swapInRemux(Path tempFile, Path videoFile) throws IOException {
+        if (!SubtitleSwap.integrityGate(tempFile, videoFile)) {
+            logger.warning("ffmpeg tagging output for " + videoFile
+                + " is missing or under 80% of the original's size; original kept");
+            return false;
+        }
+        if (!SubtitleSwap.swap(tempFile, videoFile)) {
+            logger.warning("Could not replace " + videoFile
+                + " with its tagged copy; original kept");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Delete a leftover remux temp file.  It is kept only in the unexpected
+     * case that the original has gone, since the temp may then be the only
+     * copy of the video.
+     */
+    private static void discardTemp(Path tempFile, Path videoFile) {
+        if (tempFile == null || !Files.exists(tempFile)) {
+            return;
+        }
+        if (!Files.exists(videoFile)) {
+            logger.warning("Original " + videoFile + " is missing; keeping tagged copy at "
+                + tempFile + " for manual recovery");
+            return;
+        }
+        try {
+            Files.deleteIfExists(tempFile);
+        } catch (IOException ignored) {
+            // best effort
         }
     }
 
@@ -362,26 +426,22 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
             boolean ok = runProcess(MovieTagBuilder.ffmpegCommand(
                 currentToolPath(), videoFile, tempFile, movie), videoFile, MOVIE_TIMEOUT_SECONDS);
             if (ok) {
-                Files.move(tempFile, videoFile, StandardCopyOption.REPLACE_EXISTING);
-                tempFile = null;
+                ok = swapInRemux(tempFile, videoFile);
+                if (ok) {
+                    tempFile = null;
+                }
             }
             return ok;
         } catch (IOException e) {
             logger.log(Level.WARNING, "Failed ffmpeg movie tagging for: " + videoFile, e);
             return false;
         } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException ignored) {
-                    // best effort
-                }
-            }
+            discardTemp(tempFile, videoFile);
         }
     }
 
     private boolean runProcess(List<String> command, Path videoFile) {
-        return runProcess(command, videoFile, PROCESS_TIMEOUT_SECONDS);
+        return runProcess(command, videoFile, episodeTimeoutSeconds(videoFile));
     }
 
     private boolean runProcess(List<String> command, Path videoFile, int timeoutSeconds) {

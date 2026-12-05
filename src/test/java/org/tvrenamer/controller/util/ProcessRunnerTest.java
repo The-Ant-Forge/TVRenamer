@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -176,5 +179,116 @@ public class ProcessRunnerTest {
         assertTrue(result.success(),
             "a throwing line consumer must not fail the process run");
         assertFalse(result.output().isBlank());
+    }
+
+    // ---------- Round-5 #17: Windows argv quoting ----------
+
+    @Test
+    public void testQuoteLeavesPlainArgumentsAlone() {
+        assertEquals("--title", ProcessRunner.quoteWindowsArgument("--title"));
+        assertEquals("title=Solar", ProcessRunner.quoteWindowsArgument("title=Solar"));
+        // Backslashes not followed by a quote are literal: no doubling.
+        assertEquals("C:\\Media\\Solar\\", ProcessRunner.quoteWindowsArgument("C:\\Media\\Solar\\"));
+    }
+
+    @Test
+    public void testQuoteWrapsSpacesAndTabs() {
+        assertEquals("\"Solar Drift\"", ProcessRunner.quoteWindowsArgument("Solar Drift"));
+        assertEquals("\"a\tb\"", ProcessRunner.quoteWindowsArgument("a\tb"));
+    }
+
+    @Test
+    public void testQuoteEmptyAndNull() {
+        assertEquals("\"\"", ProcessRunner.quoteWindowsArgument(""));
+        assertEquals("\"\"", ProcessRunner.quoteWindowsArgument(null));
+    }
+
+    @Test
+    public void testQuoteEscapesEmbeddedQuotes() {
+        assertEquals("\"She said \\\"go home now\\\" and left\"",
+            ProcessRunner.quoteWindowsArgument("She said \"go home now\" and left"));
+        // A quote with no whitespace still needs escaping, or the child drops it.
+        assertEquals("\"say\\\"hi\"", ProcessRunner.quoteWindowsArgument("say\"hi"));
+        // An argument that already looks quoted is data, not pre-quoting.
+        assertEquals("\"\\\"x\\\"\"", ProcessRunner.quoteWindowsArgument("\"x\""));
+        assertEquals("\"\\\"\"", ProcessRunner.quoteWindowsArgument("\""));
+    }
+
+    @Test
+    public void testQuoteDoublesBackslashesBeforeQuotes() {
+        // a\"b  ->  "a\\\"b": one literal backslash (doubled) plus escaped quote.
+        assertEquals("\"a\\\\\\\"b\"", ProcessRunner.quoteWindowsArgument("a\\\"b"));
+        // Trailing backslash inside a wrapped argument is doubled so it does
+        // not escape the closing quote.
+        assertEquals("\"C:\\Media Files\\\\\"",
+            ProcessRunner.quoteWindowsArgument("C:\\Media Files\\"));
+        // Backslashes in the middle stay single.
+        assertEquals("\"C:\\Media Files\\x.mp4\"",
+            ProcessRunner.quoteWindowsArgument("C:\\Media Files\\x.mp4"));
+    }
+
+    @Test
+    public void testPrepareCommandQuotesArgumentsButNotExecutable() {
+        List<String> cmd = List.of("C:\\Program Files\\Tool\\tool.exe",
+            "--longdesc", "He said \"no\"");
+        List<String> prepared = ProcessRunner.prepareCommand(cmd, true);
+        assertEquals(List.of("C:\\Program Files\\Tool\\tool.exe",
+            "--longdesc", "\"He said \\\"no\\\"\""), prepared);
+    }
+
+    @Test
+    public void testPrepareCommandUnchangedOffWindowsAndForBatchFiles() {
+        List<String> cmd = List.of("tool", "a \"b\"");
+        assertSame(cmd, ProcessRunner.prepareCommand(cmd, false));
+        List<String> bat = List.of("C:\\Tools\\wrap.cmd", "a \"b\"");
+        assertSame(bat, ProcessRunner.prepareCommand(bat, true));
+        List<String> empty = List.of();
+        assertSame(empty, ProcessRunner.prepareCommand(empty, true));
+    }
+
+    /**
+     * End-to-end on Windows: a child JVM (whose launcher parses its command
+     * line with the Microsoft rules) must receive every argument intact.
+     * Before the fix the first argument arrived as three.
+     */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    public void testChildReceivesArgumentsIntactOnWindows(@TempDir Path dir)
+            throws IOException {
+        Path src = dir.resolve("ArgEcho.java");
+        Files.writeString(src, """
+            public class ArgEcho {
+                public static void main(String[] args) {
+                    System.out.println("count=" + args.length);
+                    for (String a : args) {
+                        System.out.println("<" + a + ">");
+                    }
+                }
+            }
+            """);
+        ProcessRunner.Result compiled = ProcessRunner.run(
+            List.of("javac", "-d", dir.toString(), src.toString()), 60);
+        assertTrue(compiled.success(), "test setup: javac must compile ArgEcho: "
+            + compiled.output());
+
+        List<String> args = List.of(
+            "She said \"go home now\" and left",
+            "say\"hi",
+            "\"already quoted\"",
+            "C:\\Media Files\\",
+            "a\\\"b",
+            "",
+            "plain",
+            "tab\there");
+        List<String> cmd = new ArrayList<>(List.of("java", "-cp", dir.toString(), "ArgEcho"));
+        cmd.addAll(args);
+        ProcessRunner.Result result = ProcessRunner.run(cmd, 60);
+        assertTrue(result.success(), "child must run: " + result.output());
+
+        List<String> lines = result.output().lines().toList();
+        assertEquals("count=" + args.size(), lines.get(0), result.output());
+        for (int i = 0; i < args.size(); i++) {
+            assertEquals("<" + args.get(i) + ">", lines.get(i + 1));
+        }
     }
 }
