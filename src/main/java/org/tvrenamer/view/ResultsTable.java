@@ -2495,8 +2495,8 @@ public final class ResultsTable
         DuplicateCleanupDialog dialog = new DuplicateCleanupDialog(shell, duplicates);
         java.util.List<java.nio.file.Path> toDelete = dialog.open();
         if (toDelete != null && !toDelete.isEmpty()) {
-            int deleted = org.tvrenamer.controller.util.FileUtilities.deleteFiles(toDelete);
-            logger.fine("Deleted " + deleted + " of " + toDelete.size() + " duplicate file(s)");
+            int deleted = org.tvrenamer.controller.util.FileUtilities.trashOrDeleteFiles(toDelete);
+            logger.fine("Removed " + deleted + " of " + toDelete.size() + " duplicate file(s)");
         }
     }
 

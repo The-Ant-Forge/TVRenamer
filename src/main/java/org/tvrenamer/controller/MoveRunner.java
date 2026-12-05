@@ -1008,17 +1008,21 @@ public class MoveRunner implements Runnable {
             }
         }
 
-        // Now collect duplicates, excluding any that match successfully moved files.
+        // Now collect duplicates, excluding any that match successfully moved
+        // files.  Several movers into one folder find the same duplicate, so
+        // each path is listed once.
+        Set<Path> unique = new java.util.LinkedHashSet<>();
         for (FileMover mover : movers) {
             List<Path> dups = mover.getFoundDuplicates();
             if (dups != null && !dups.isEmpty()) {
                 for (Path dup : dups) {
                     if (!successfullyMovedFiles.contains(dup)) {
-                        aggregatedDuplicates.add(dup);
+                        unique.add(dup);
                     }
                 }
             }
         }
+        aggregatedDuplicates.addAll(unique);
 
         if (!aggregatedDuplicates.isEmpty()) {
             logger.info("Aggregated " + aggregatedDuplicates.size() +

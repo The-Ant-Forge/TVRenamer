@@ -371,4 +371,41 @@ public class FileUtilsTest {
             "file from ensureWritableDirectory is a directory"
         );
     }
+
+    // ---------- duplicate cleanup removal (Code Review R5 #22) ----------
+
+    @Test
+    public void removeFilesTrashesEachFileOnce() throws IOException {
+        Path a = Files.writeString(tempFolder.resolve("Solar Drift S01E01.avi"), "a");
+        Path b = Files.writeString(tempFolder.resolve("Solar Drift S01E01.mp4"), "b");
+        java.util.List<Path> trashed = new java.util.ArrayList<>();
+
+        int removed = removeFiles(java.util.List.of(a, b, a), p -> {
+            trashed.add(p);
+            return true;
+        });
+
+        assertEquals(2, removed);
+        assertEquals(java.util.List.of(a, b), trashed);
+    }
+
+    @Test
+    public void removeFilesKeepsAFileTheTrashRefuses() throws IOException {
+        Path a = Files.writeString(tempFolder.resolve("Solar Drift S01E02.avi"), "a");
+
+        int removed = removeFiles(java.util.List.of(a), p -> false);
+
+        assertEquals(0, removed);
+        assertTrue(Files.exists(a), "a refused file must not be deleted permanently instead");
+    }
+
+    @Test
+    public void removeFilesWithoutTrashDeletesEachFileOnce() throws IOException {
+        Path a = Files.writeString(tempFolder.resolve("Solar Drift S01E03.avi"), "a");
+
+        int removed = removeFiles(java.util.List.of(a, a), null);
+
+        assertEquals(1, removed);
+        assertFalse(Files.exists(a));
+    }
 }

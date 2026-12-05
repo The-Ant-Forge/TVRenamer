@@ -906,7 +906,85 @@ public class FileUtilities {
     }
 
     /**
-     * Delete the specified files.
+     * True if files can be moved to the Recycle Bin (desktop trash) on this
+     * system.
+     *
+     * @return true if {@link java.awt.Desktop} supports MOVE_TO_TRASH
+     */
+    public static boolean canMoveToTrash() {
+        try {
+            return java.awt.Desktop.isDesktopSupported()
+                && java.awt.Desktop.getDesktop()
+                    .isSupported(java.awt.Desktop.Action.MOVE_TO_TRASH);
+        } catch (RuntimeException | LinkageError e) {
+            logger.log(Level.FINE, "desktop trash not available", e);
+            return false;
+        }
+    }
+
+    /**
+     * Moves the given files to the Recycle Bin where the system supports it,
+     * otherwise deletes them.  Each file is handled once, however often it
+     * appears in the list.
+     *
+     * <p>When the trash is supported but refuses a file, that file is kept
+     * (and logged), never silently deleted permanently instead.
+     *
+     * @param files the files to remove
+     * @return number of files removed
+     */
+    public static int trashOrDeleteFiles(java.util.List<Path> files) {
+        if (!canMoveToTrash()) {
+            return removeFiles(files, null);
+        }
+        java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
+        return removeFiles(files, file -> desktop.moveToTrash(file.toFile()));
+    }
+
+    /**
+     * Removes files with {@code trash}, or with {@link Files#delete} when
+     * {@code trash} is null.  Package-private seam for tests.
+     *
+     * @param files the files to remove; duplicates are handled once
+     * @param trash moves one file to the trash, returning true on success;
+     *        or null to delete permanently
+     * @return number of files removed
+     */
+    static int removeFiles(
+        java.util.List<Path> files,
+        java.util.function.Predicate<Path> trash
+    ) {
+        if (files == null || files.isEmpty()) {
+            return 0;
+        }
+        java.util.Set<Path> unique = new java.util.LinkedHashSet<>(files);
+        if (trash == null) {
+            return deleteFiles(new java.util.ArrayList<>(unique));
+        }
+        int removed = 0;
+        for (Path file : unique) {
+            if (!Files.exists(file)) {
+                logger.fine("File does not exist (already removed?): " + file);
+                continue;
+            }
+            boolean ok = false;
+            try {
+                ok = trash.test(file);
+            } catch (RuntimeException e) {
+                logger.log(Level.WARNING, "Failed to move to Recycle Bin: " + file, e);
+            }
+            if (ok) {
+                logger.log(Level.FINE, () -> "Moved to Recycle Bin: " + file);
+                removed++;
+            } else {
+                logger.warning("Could not move to Recycle Bin; file kept: " + file);
+            }
+        }
+        return removed;
+    }
+
+    /**
+     * Delete the specified files permanently.
      *
      * @param files the files to delete
      * @return number of files successfully deleted
