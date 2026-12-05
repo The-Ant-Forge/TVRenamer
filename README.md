@@ -5,7 +5,7 @@
 
 ## About
 TVRenamer is a Java GUI utility to rename TV episodes from TV listings.
-It will take an ugly filename like **Solar.Drift.[3x08].DD51.720p.WEB-DL.AVC-FUSiON.mkv** and rename it to **Solar Drift S03E08 Into the Rings.mkv**
+It will take an ugly filename like **Solar.Drift.[3x08].DD51.720p.WEB-DL.AVC-ZORiAX.mkv** and rename it to **Solar Drift S03E08 Into the Rings.mkv**
 
 ## Fork / provenance
 This repository was originally forked from the abandoned yet incredibly useful https://github.com/tvrenamer/tvrenamer

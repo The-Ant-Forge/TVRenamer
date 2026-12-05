@@ -51,8 +51,8 @@ String decoded = StringUtils.decodeUrlQueryParam(encoded);
 
 ```java
 // Full sanitization (trims whitespace + replaces illegal chars)
-String safe = StringUtils.sanitiseTitle("Mission: Impossible?");
-// Result: "Mission- Impossible"
+String safe = StringUtils.sanitiseTitle("Operation: Unlikely?");
+// Result: "Operation- Unlikely"
 
 // Just replace illegal chars (preserves whitespace)
 String replaced = StringUtils.replaceIllegalCharacters("  Test: File  ");
@@ -91,14 +91,14 @@ String replaced = StringUtils.replaceIllegalCharacters("  Test: File  ");
 **Purpose:** Transform a filename substring into a provider-friendly search query.
 
 ```java
-String query = StringUtils.makeQueryString("Marvel's.Agents.of.S.H.I.E.L.D.");
-// Result: "marvels agents of shield"
+String query = StringUtils.makeQueryString("Raptor's.Agents.of.D.E.F.E.N.D.");
+// Result: "raptors agents of defend"
 ```
 
 **Transformations applied:**
 1. Remove apostrophes (e.g., "Bob's" → "Bobs")
 2. Expand CamelCase (e.g., "MythBusters" → "Myth Busters")
-3. Condense acronyms (e.g., "S.H.I.E.L.D." → "SHIELD")
+3. Condense acronyms (e.g., "D.E.F.E.N.D." → "DEFEND")
 4. Replace punctuation with spaces
 5. Collapse multiple spaces
 6. Convert to lowercase
@@ -128,14 +128,14 @@ These real-world titles exercise edge cases in sanitization:
 
 | Original Title | After `sanitiseTitle()` | Notes |
 |----------------|------------------------|-------|
-| `Mission: Impossible - Fallout (2018)` | `Mission- Impossible - Fallout (2018)` | Colon replaced |
+| `Operation: Unlikely - Aftermath (2018)` | `Operation- Unlikely - Aftermath (2018)` | Colon replaced |
 | `V/H/S` | `V-H-S` | Slashes replaced |
 | `? (2021)` | ` (2021)` | Question mark removed (space preserved) |
 | `Why?` | `Why` | Question mark removed |
 | `"What" (2013)` | `'What' (2013)` | Double quotes → apostrophes |
-| `S.W.A.T. (2017)` | `S.W.A.T. (2017)` | Dots are legal, unchanged |
+| `R.A.P.T. (2017)` | `R.A.P.T. (2017)` | Dots are legal, unchanged |
 | `*batteries not included` | `-batteries not included` | Asterisk replaced |
-| `Woodstock '99` | `Woodstock '99` | Apostrophe is legal, unchanged |
+| `Brookfest '99` | `Brookfest '99` | Apostrophe is legal, unchanged |
 | `Fish & Chips` | `Fish & Chips` | Ampersand is legal in filenames |
 | `C**tgate` | `C--tgate` | Asterisks replaced, preserving word shape |
 
@@ -146,7 +146,7 @@ These real-world titles exercise edge cases in sanitization:
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                         FILENAME PARSING                            │
-│  "Marvels.Agents.of.S.H.I.E.L.D.S01E01.720p.mkv"                   │
+│  "Raptors.Agents.of.D.E.F.E.N.D.S01E01.720p.mkv"                   │
 │                           │                                         │
 │                           ▼                                         │
 │              ┌────────────────────────┐                            │
@@ -154,32 +154,32 @@ These real-world titles exercise edge cases in sanitization:
 │              │  (extract show name)   │                            │
 │              └────────────────────────┘                            │
 │                           │                                         │
-│              "Marvels.Agents.of.S.H.I.E.L.D."                      │
+│              "Raptors.Agents.of.D.E.F.E.N.D."                      │
 │                           │                                         │
 │                           ▼                                         │
 │              ┌────────────────────────┐                            │
 │              │  makeQueryString()     │  ◄── Normalize for search  │
 │              └────────────────────────┘                            │
 │                           │                                         │
-│              "marvels agents of shield"                            │
+│              "raptors agents of defend"                            │
 │                           │                                         │
 │                           ▼                                         │
 │              ┌────────────────────────┐                            │
 │              │  encodeUrlQueryParam() │  ◄── Encode for URL        │
 │              └────────────────────────┘                            │
 │                           │                                         │
-│              "marvels+agents+of+shield"                            │
+│              "raptors+agents+of+defend"                            │
 │                           │                                         │
 └───────────────────────────┼─────────────────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │                         TVDB API                                    │
-│  GET /api/GetSeries.php?seriesname=marvels+agents+of+shield        │
+│  GET /api/GetSeries.php?seriesname=raptors+agents+of+defend        │
 │                           │                                         │
 │                           ▼                                         │
 │              XML Response (DO NOT MODIFY)                          │
-│              <SeriesName>Marvel's Agents of S.H.I.E.L.D.</...>     │
+│              <SeriesName>Raptor's Agents of D.E.F.E.N.D.</...>     │
 │              <EpisodeName>Pilot</EpisodeName>                      │
 └───────────────────────────┼─────────────────────────────────────────┘
                             │
@@ -193,7 +193,7 @@ These real-world titles exercise edge cases in sanitization:
 │              └────────────────────────┘                            │
 │                           │                                         │
 │              Template: "%S S%0sE%0e %t"                            │
-│              Show: "Marvel's Agents of S.H.I.E.L.D."               │
+│              Show: "Raptor's Agents of D.E.F.E.N.D."               │
 │              Episode: "Pilot"                                       │
 │                           │                                         │
 │                           ▼                                         │
@@ -201,7 +201,7 @@ These real-world titles exercise edge cases in sanitization:
 │              │  sanitiseTitle()       │  ◄── Final sanitization    │
 │              └────────────────────────┘                            │
 │                           │                                         │
-│              "Marvel's Agents of S.H.I.E.L.D. S01E01 Pilot.mkv"   │
+│              "Raptor's Agents of D.E.F.E.N.D. S01E01 Pilot.mkv"   │
 │              (No illegal chars in this example)                    │
 └─────────────────────────────────────────────────────────────────────┘
 ```
