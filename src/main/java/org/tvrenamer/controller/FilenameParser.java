@@ -5,6 +5,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.tvrenamer.controller.subtitle.SubtitleNames;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.FileEpisode;
 import org.tvrenamer.model.MediaKind;
@@ -253,8 +254,10 @@ public class FilenameParser {
      * Decide whether a file is a movie rather than a TV episode, and if so
      * record it on the FileEpisode.
      *
-     * <p>Rules: the file must be .mkv/.mp4 and have no strong season/episode
-     * marker. Then it is a movie if it has a release year with nothing
+     * <p>Rules: the file must be .mkv/.mp4, or a subtitle sidecar
+     * (.srt/.ass/.ssa/.vtt) so that it follows its movie, and have no strong
+     * season/episode marker. A subtitle's language tag ("Solar.Drift.2019.en.srt")
+     * is ignored here; the rename keeps it. Then it is a movie if it has a release year with nothing
      * episode-like after it ("Solar Drift 2019 1080p"), or if none of the
      * TV patterns match at all ("Solar Drift.mkv"). Names that only match a
      * loose TV pattern and have no year ("show.407.720p") stay TV.
@@ -271,7 +274,8 @@ public class FilenameParser {
         if (justName == null) {
             return false;
         }
-        String bareName = justName.toString();
+        // A subtitle's language tag is not part of the title ("Solar Drift en").
+        String bareName = SubtitleNames.withoutLanguageTag(justName.toString());
         MediaKind forced = episode.getForcedKind();
         if (forced == MediaKind.EPISODE) {
             return false;
@@ -290,7 +294,8 @@ public class FilenameParser {
         }
         if (
             !UserPreferences.getInstance().isMovieDetection() ||
-            !MovieFilenameParser.hasMovieExtension(bareName) ||
+            !(MovieFilenameParser.hasMovieExtension(bareName) ||
+                SubtitleNames.isSubtitle(bareName)) ||
             MovieFilenameParser.hasStrongEpisodeMarker(withShowName)
         ) {
             return false;

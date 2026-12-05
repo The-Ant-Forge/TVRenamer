@@ -22,12 +22,13 @@
     </ol>
 
     <h2>How files are classified</h2>
-    <p>A file is treated as a movie when it is an <code>.mkv</code> or <code>.mp4</code>, has no episode marker (such as <code>S01E02</code>, <code>1x03</code> or a date like <code>2024.03.15</code>), and either:</p>
+    <p>A file is treated as a movie when it is an <code>.mkv</code> or <code>.mp4</code> (or a subtitle file, <code>.srt</code>, <code>.ass</code>, <code>.ssa</code> or <code>.vtt</code>), has no episode marker (such as <code>S01E02</code>, <code>1x03</code> or a date like <code>2024.03.15</code>), and either:</p>
     <ul>
         <li>has a release year with nothing episode-like after it, e.g. <code>Solar.Drift.2019.1080p.mkv</code>, or</li>
         <li>matches no TV pattern at all, e.g. <code>Solar Drift.mkv</code>.</li>
     </ul>
     <p>A bare number after the year, as in <code>Westmark Academy 2019 103.mkv</code>, looks like an episode number. Decimals and numbers followed by fps, bit or ch, such as <code>23.976fps</code>, <code>60 FPS</code> or <code>10 bit</code>, are release details and do not.</p>
+    <p>Subtitle files follow the same rules, ignoring any language tag, so <code>Solar.Drift.2019.1080p.en.srt</code> is the movie <em>Solar Drift</em> (2019), not season 20 episode 19 of a show. Added alongside its video, it is renamed to the same name and moved to the same folder, keeping its tag: <code>Solar Drift (2019).en.srt</code>.</p>
     <p>Right-click a row and use <strong>Treat as Movie</strong> or <strong>Treat as TV Episode</strong> to correct a wrong guess. Turn movie detection off entirely with the checkbox in the Movies section of the Data Sources tab.</p>
 
     <h2>Matching</h2>

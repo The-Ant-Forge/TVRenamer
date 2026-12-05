@@ -22,6 +22,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.tvrenamer.controller.FilenameParser;
+import org.tvrenamer.controller.subtitle.SubtitleNames;
 import org.tvrenamer.controller.util.StringUtils;
 
 public class FileEpisode {
@@ -101,6 +102,12 @@ public class FileEpisode {
     // If the file does actually have a suffix, this variable *includes* the leading
     // dot.
     private final String filenameSuffix;
+
+    // A subtitle sidecar's language tag and descriptors, as written, with the
+    // leading dot (".en" for "Solar.Drift.2019.en.srt"), or "". Kept between the
+    // renamed base and the suffix so the sidecar still pairs with its video in
+    // the right language.
+    private final String subtitleTag;
 
     // These fields reflect the information derived from the filename. Historically,
     // filenameShow was both:
@@ -247,6 +254,7 @@ public class FileEpisode {
         }
         fileNameString = justNamePath.toString();
         filenameSuffix = StringUtils.getExtension(fileNameString);
+        subtitleTag = SubtitleNames.languageTag(fileNameString);
         originalBasename = StringUtils.removeLast(
             fileNameString,
             filenameSuffix
@@ -278,6 +286,7 @@ public class FileEpisode {
         }
         fileNameString = justNamePath.toString();
         filenameSuffix = StringUtils.getExtension(fileNameString);
+        subtitleTag = SubtitleNames.languageTag(fileNameString);
         originalBasename = StringUtils.removeLast(
             fileNameString,
             filenameSuffix
@@ -1224,7 +1233,7 @@ public class FileEpisode {
                 ? originalBasename
                 : MovieReplacementFormatter.format(
                     userPrefs.getMovieReplacementMask(), movie, filenameResolution,
-                    getMovieEdition());
+                    getMovieEdition()) + subtitleTag;
         }
 
         if (actualShow == null) {
@@ -1257,7 +1266,7 @@ public class FileEpisode {
             filenameResolution,
             multiEpisodeStart,
             multiEpisodeEnd
-        );
+        ) + subtitleTag;
     }
 
     /**
@@ -1534,7 +1543,7 @@ public class FileEpisode {
         if (userPrefs.isRenameSelected() && movie != null) {
             baseForRename = MovieReplacementFormatter.format(
                 userPrefs.getMovieReplacementMask(), movie, filenameResolution,
-                getMovieEdition());
+                getMovieEdition()) + subtitleTag;
             name = baseForRename + filenameSuffix;
         }
         replacementOptions.add(

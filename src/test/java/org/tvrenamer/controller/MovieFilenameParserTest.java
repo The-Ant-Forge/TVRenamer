@@ -226,6 +226,11 @@ class MovieFilenameParserTest {
         "Solar Drift (2019) 2160p 23.976fps.mkv",
         "Solar Drift (2019) 10 bit.mkv",
         "Solar Drift (2019) 60 FPS.mkv",
+        // Subtitle sidecars follow their movie, including language-tagged ones.
+        "Solar.Drift.2019.1080p.srt",
+        "Solar Drift (2019).en.srt",
+        "Solar Drift (2019).pt-BR.forced.ass",
+        "Solar.Drift.2019.1080p.eng.vtt",
     })
     void classifiesMovies(String path) {
         FileEpisode ep = parsed(path);
@@ -241,10 +246,21 @@ class MovieFilenameParserTest {
         "Westmark Academy 2019 103.mkv",
         "Westmark [2x07].mp4",
         "Solar.Drift.2019.1080p.avi",
+        "Westmark.Academy.S01E02.en.srt",
+        "Westmark Academy 2019 103.srt",
     })
     void keepsEpisodesAsEpisodes(String path) {
         FileEpisode ep = parsed(path);
         assertEquals(MediaKind.EPISODE, ep.getMediaKind(), path);
+    }
+
+    @Test
+    void subtitleSidecarIsNotReadAsSeasonAndEpisode() {
+        FileEpisode ep = parsed("Solar.Drift.2019.1080p.en.srt");
+        assertEquals(MediaKind.MOVIE, ep.getMediaKind());
+        assertEquals("Solar Drift", ep.getMovieTitle());
+        assertEquals(Integer.valueOf(2019), ep.getMovieYear());
+        assertEquals("1080p", ep.getFilenameResolution());
     }
 
     @Test
