@@ -191,6 +191,23 @@ public class UserPreferences {
         return INSTANCE;
     }
 
+    private static void warnInvalidPref(String key, String badValue, Object used) {
+        logger.warning("Invalid preference " + key + " value \"" + badValue
+            + "\" in preferences file; using default \"" + used + "\"");
+    }
+
+    private static boolean parseBooleanPref(String key, String val, boolean dflt) {
+        String t = val.trim();
+        if ("true".equalsIgnoreCase(t)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(t)) {
+            return false;
+        }
+        warnInvalidPref(key, val, dflt);
+        return dflt;
+    }
+
     /**
      * Create a UserPreferences instance from parsed XML data.
      * Fields not present in the map retain their default values.
@@ -231,7 +248,7 @@ public class UserPreferences {
 
         val = scalars.get("seasonPrefixLeadingZero");
         if (val != null) {
-            p.seasonPrefixLeadingZero = Boolean.parseBoolean(val);
+            p.seasonPrefixLeadingZero = parseBooleanPref("seasonPrefixLeadingZero", val, p.seasonPrefixLeadingZero);
         }
 
         // Handle legacy alias: moveEnabled -> moveSelected
@@ -240,7 +257,7 @@ public class UserPreferences {
             val = scalars.get("moveEnabled");
         }
         if (val != null) {
-            p.moveSelected = Boolean.parseBoolean(val);
+            p.moveSelected = parseBooleanPref("moveSelected", val, p.moveSelected);
         }
 
         // Handle legacy alias: renameEnabled -> renameSelected
@@ -249,17 +266,17 @@ public class UserPreferences {
             val = scalars.get("renameEnabled");
         }
         if (val != null) {
-            p.renameSelected = Boolean.parseBoolean(val);
+            p.renameSelected = parseBooleanPref("renameSelected", val, p.renameSelected);
         }
 
         val = scalars.get("removeEmptiedDirectories");
         if (val != null) {
-            p.removeEmptiedDirectories = Boolean.parseBoolean(val);
+            p.removeEmptiedDirectories = parseBooleanPref("removeEmptiedDirectories", val, p.removeEmptiedDirectories);
         }
 
         val = scalars.get("deleteRowAfterMove");
         if (val != null) {
-            p.deleteRowAfterMove = Boolean.parseBoolean(val);
+            p.deleteRowAfterMove = parseBooleanPref("deleteRowAfterMove", val, p.deleteRowAfterMove);
         }
 
         val = scalars.get("renameReplacementMask");
@@ -269,7 +286,7 @@ public class UserPreferences {
 
         val = scalars.get("checkForUpdates");
         if (val != null) {
-            p.checkForUpdates = Boolean.parseBoolean(val);
+            p.checkForUpdates = parseBooleanPref("checkForUpdates", val, p.checkForUpdates);
         }
 
         // Handle legacy alias: theme -> themeMode
@@ -289,6 +306,10 @@ public class UserPreferences {
         val = scalars.get("episodeDataProvider");
         if (val != null) {
             EpisodeDataProviderType t = EpisodeDataProviderType.fromString(val);
+            if (t == null) {
+                warnInvalidPref("episodeDataProvider", val,
+                    EpisodeDataProviderType.TVMAZE);
+            }
             p.episodeDataProvider =
                 (t == null) ? EpisodeDataProviderType.TVMAZE : t;
         }
@@ -300,50 +321,45 @@ public class UserPreferences {
         val = scalars.get("titleLanguage");
         if (val != null) {
             TitleLanguage t = TitleLanguage.fromString(val);
+            if (t == null) {
+                warnInvalidPref("titleLanguage", val, TitleLanguage.ENGLISH);
+            }
             p.titleLanguage = (t == null) ? TitleLanguage.ENGLISH : t;
         }
 
         val = scalars.get("recursivelyAddFolders");
         if (val != null) {
-            p.recursivelyAddFolders = Boolean.parseBoolean(val);
+            p.recursivelyAddFolders = parseBooleanPref("recursivelyAddFolders", val, p.recursivelyAddFolders);
         }
 
         val = scalars.get("preserveFileModificationTime");
         if (val != null) {
-            p.preserveFileModificationTime = Boolean.parseBoolean(val);
+            p.preserveFileModificationTime = parseBooleanPref("preserveFileModificationTime", val, p.preserveFileModificationTime);
         }
 
         val = scalars.get("preferDvdOrderIfPresent");
         if (val != null) {
-            p.preferDvdOrderIfPresent = Boolean.parseBoolean(val);
+            p.preferDvdOrderIfPresent = parseBooleanPref("preferDvdOrderIfPresent", val, p.preferDvdOrderIfPresent);
         }
 
         val = scalars.get("alwaysOverwriteDestination");
         if (val != null) {
-            p.alwaysOverwriteDestination = Boolean.parseBoolean(val);
+            p.alwaysOverwriteDestination = parseBooleanPref("alwaysOverwriteDestination", val, p.alwaysOverwriteDestination);
         }
 
         val = scalars.get("cleanupDuplicateVideoFiles");
         if (val != null) {
-            p.cleanupDuplicateVideoFiles = Boolean.parseBoolean(val);
+            p.cleanupDuplicateVideoFiles = parseBooleanPref("cleanupDuplicateVideoFiles", val, p.cleanupDuplicateVideoFiles);
         }
 
         val = scalars.get("tagVideoMetadata");
         if (val != null) {
-            try {
-                p.tagVideoMetadata = Boolean.parseBoolean(val);
-            } catch (Exception ignored) {
-                // keep default
-            }
+            p.tagVideoMetadata = parseBooleanPref("tagVideoMetadata", val, p.tagVideoMetadata);
         }
 
         val = scalars.get("mergeSubtitles");
         if (val != null) {
-            try {
-                p.mergeSubtitles = Boolean.parseBoolean(val);
-            } catch (Exception ignored) {
-                // keep default
-            }
+            p.mergeSubtitles = parseBooleanPref("mergeSubtitles", val, p.mergeSubtitles);
         }
 
         val = scalars.get("defaultSubtitleLanguage");
@@ -352,25 +368,22 @@ public class UserPreferences {
             if (isValidSubtitleLanguageFormat(trimmed)) {
                 p.defaultSubtitleLanguage = trimmed;
             } else {
-                // Forward-compat: silently substitute the default for unknown
-                // or malformed values. We only validate format here; semantic
-                // membership in SubtitleLanguages.ALL is enforced by callers.
+                // Substitute the default for malformed values (logged). We
+                // only validate format here; semantic membership in
+                // SubtitleLanguages.ALL is enforced by callers.
+                warnInvalidPref("defaultSubtitleLanguage", val, "eng");
                 p.defaultSubtitleLanguage = "eng";
             }
         }
 
         val = scalars.get("deleteSubtitlesAfterMerge");
         if (val != null) {
-            try {
-                p.deleteSubtitlesAfterMerge = Boolean.parseBoolean(val);
-            } catch (Exception ignored) {
-                // keep default
-            }
+            p.deleteSubtitlesAfterMerge = parseBooleanPref("deleteSubtitlesAfterMerge", val, p.deleteSubtitlesAfterMerge);
         }
 
         val = scalars.get("movieDetection");
         if (val != null) {
-            p.movieDetection = Boolean.parseBoolean(val);
+            p.movieDetection = parseBooleanPref("movieDetection", val, p.movieDetection);
         }
         val = scalars.get("tmdbApiKey");
         if (val != null) {
@@ -389,24 +402,30 @@ public class UserPreferences {
             p.movieReplacementMask = val;
         }
         val = scalars.get("movieCertificationCountry");
-        if (val != null && val.trim().matches("[A-Za-z]{2}")) {
-            p.movieCertificationCountry = val.trim().toUpperCase(java.util.Locale.ROOT);
+        if (val != null) {
+            if (val.trim().matches("[A-Za-z]{2}")) {
+                p.movieCertificationCountry =
+                    val.trim().toUpperCase(java.util.Locale.ROOT);
+            } else {
+                warnInvalidPref("movieCertificationCountry", val,
+                    p.movieCertificationCountry);
+            }
         }
         val = scalars.get("movieCoverArt");
         if (val != null) {
-            p.movieCoverArt = Boolean.parseBoolean(val);
+            p.movieCoverArt = parseBooleanPref("movieCoverArt", val, p.movieCoverArt);
         }
         val = scalars.get("moviePlexEditions");
         if (val != null) {
-            p.moviePlexEditions = Boolean.parseBoolean(val);
+            p.moviePlexEditions = parseBooleanPref("moviePlexEditions", val, p.moviePlexEditions);
         }
 
         val = scalars.get("processedFileCount");
         if (val != null) {
             try {
                 p.processedFileCount = Long.parseLong(val);
-            } catch (NumberFormatException ignored) {
-                // keep default
+            } catch (NumberFormatException e) {
+                warnInvalidPref("processedFileCount", val, p.processedFileCount);
             }
         }
 
@@ -421,7 +440,17 @@ public class UserPreferences {
         // Absent keeps the default keyword; present but empty means the
         // user cleared the list.
         if (keywords != null) {
-            p.ignoreKeywords = List.copyOf(keywords);
+            List<String> kept = new ArrayList<>();
+            for (String k : keywords) {
+                if (k != null && k.length() > 1) {
+                    kept.add(k);
+                } else {
+                    logger.warning("Invalid preference ignoreKeywords entry \""
+                        + k + "\" in preferences file: keywords must be at"
+                        + " least two characters; dropped");
+                }
+            }
+            p.ignoreKeywords = List.copyOf(kept);
         }
         p.buildIgnoredKeywordsString();
 
