@@ -14,6 +14,7 @@ import java.util.concurrent.Callable;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.metadata.MetadataTaggingController;
+import org.tvrenamer.controller.subtitle.SubtitleNames;
 import org.tvrenamer.controller.util.FileUtilities;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.FileEpisode;
@@ -612,6 +613,21 @@ public class FileMover implements Callable<Boolean> {
     }
 
     /**
+     * The destination filename with the version index added.  A subtitle's
+     * language tag stays last, after the index ("Name (2).en.srt"), so the
+     * sidecar still pairs with the video "Name (2).mkv".
+     */
+    String versionedFilename() {
+        final String desired = destBasename + destSuffix;
+        final String tag = SubtitleNames.languageTag(desired);
+        if (!tag.isEmpty() && destBasename.endsWith(tag)) {
+            return destBasename.substring(0, destBasename.length() - tag.length())
+                + versionString() + tag + destSuffix;
+        }
+        return destBasename + versionString() + destSuffix;
+    }
+
+    /**
      * Create the version string for the destination filename.
      *
      * @return destination filename with a version added
@@ -682,7 +698,7 @@ public class FileMover implements Callable<Boolean> {
                 destDir = destRoot.resolve(DUPLICATES_DIRECTORY);
                 usingDuplicatesDir = true;
             }
-            filename = destBasename + versionString() + destSuffix;
+            filename = versionedFilename();
         }
 
         // Skip writability probe if MoveRunner already verified this directory.
