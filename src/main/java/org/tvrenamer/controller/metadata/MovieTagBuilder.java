@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.Movie;
@@ -20,6 +22,8 @@ import org.tvrenamer.model.Movie;
  * show the same fields (see docs/Movies Spec.md).
  */
 final class MovieTagBuilder {
+
+    private static final Logger LOGGER = Logger.getLogger(MovieTagBuilder.class.getName());
 
     /** Name the cover attachment gets inside MKV files. */
     static final String MKV_COVER_NAME = "cover.jpg";
@@ -154,6 +158,19 @@ final class MovieTagBuilder {
 
     /** AtomicParsley command writing iTunes movie atoms and, optionally, artwork. */
     static List<String> atomicParsleyCommand(String tool, Path video, Movie m, Path cover) {
+        return atomicParsleyCommand(
+            tool, video, m, cover,
+            org.tvrenamer.model.UserPreferences.getInstance().getMovieCertificationCountry());
+    }
+
+    /**
+     * @param ratingCountry the country the movie's certification belongs to;
+     *     AtomicParsley's --contentRating expects US (MPAA/TV) values, so
+     *     the argument is skipped for any other country
+     */
+    static List<String> atomicParsleyCommand(
+        String tool, Path video, Movie m, Path cover, String ratingCountry
+    ) {
         List<String> cmd = new ArrayList<>();
         cmd.add(tool);
         cmd.add(video.toString());
@@ -166,7 +183,12 @@ final class MovieTagBuilder {
         add(cmd, "--longdesc", m.overview());
         cmd.add("--stik");
         cmd.add("Movie");
-        add(cmd, "--contentRating", m.certification());
+        if ("US".equalsIgnoreCase(ratingCountry)) {
+            add(cmd, "--contentRating", m.certification());
+        } else {
+            LOGGER.log(Level.FINE, () -> "not writing contentRating: rating country "
+                + ratingCountry + " is not US");
+        }
         if (m.imdbId() != null && m.imdbId().matches("tt\\d+")) {
             // Freeform iTunes atom ----:com.apple.iTunes:IMDB, the usual home
             // for an IMDb id in MP4 files.

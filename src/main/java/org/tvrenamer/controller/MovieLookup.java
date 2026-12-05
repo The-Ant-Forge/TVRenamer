@@ -148,6 +148,29 @@ public final class MovieLookup {
         });
     }
 
+    /**
+     * Re-fetch a matched movie's details under the current rating country and
+     * hand back the same movie with only its certification replaced (the
+     * user's poster choice and everything else stay). Does nothing when there
+     * is no key or the lookup fails.
+     */
+    public static void refreshCertification(
+        Movie current, java.util.function.Consumer<Movie> whenDone
+    ) {
+        POOL.execute(() -> {
+            try {
+                TmdbMovieService svc = service();
+                if (svc == null) {
+                    return;
+                }
+                Movie fresh = details(svc, current.tmdbId());
+                whenDone.accept(current.withCertification(fresh.certification()));
+            } catch (Exception e) {
+                logger.log(Level.FINE, "certification refresh failed for " + current.tmdbId(), e);
+            }
+        });
+    }
+
     /** Drop the cached service and results (e.g. after the API keys change). */
     public static void reset() {
         synchronized (LOCK) {

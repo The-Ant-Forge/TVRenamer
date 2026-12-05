@@ -78,6 +78,16 @@ class MovieTaggingTest {
     }
 
     @Test
+    void atomicParsleySkipsContentRatingOutsideTheUs() {
+        List<String> de = MovieTagBuilder.atomicParsleyCommand(
+            "AtomicParsley", Path.of("a.mp4"), MOVIE, null, "DE");
+        assertFalse(de.contains("--contentRating"));
+        List<String> us = MovieTagBuilder.atomicParsleyCommand(
+            "AtomicParsley", Path.of("a.mp4"), MOVIE, null, "US");
+        assertEquals("R", us.get(us.indexOf("--contentRating") + 1));
+    }
+
+    @Test
     void atomicParsleyCommandWritesMovieAtoms() {
         List<String> cmd = MovieTagBuilder.atomicParsleyCommand(
             "AtomicParsley", Path.of("a.mp4"), MOVIE, Path.of("c.jpg"));

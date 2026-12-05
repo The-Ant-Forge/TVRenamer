@@ -993,7 +993,10 @@ public final class ResultsTable
         }
     }
 
-    /** Re-run lookup for movie rows that failed or are pending (e.g. after a key change). */
+    /**
+     * Re-run lookup for movie rows that failed or are pending (e.g. after a key
+     * change), and refresh the certification of matched rows.
+     */
     private void relookupUnmatchedMovies() {
         if (swtTable.isDisposed()) {
             return;
@@ -1002,6 +1005,11 @@ public final class ResultsTable
             FileEpisode ep = movieEpisodeFor(item);
             if (ep != null && ep.getMovie() == null) {
                 startMovieLookup(item, ep);
+            } else if (ep != null) {
+                // Matched rows keep their match; only the rating may change
+                // with the country.
+                final Movie matched = ep.getMovie();
+                MovieLookup.refreshCertification(matched, ep::setMovie);
             }
         }
     }
