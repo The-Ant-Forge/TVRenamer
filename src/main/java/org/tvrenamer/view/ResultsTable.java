@@ -166,16 +166,8 @@ public final class ResultsTable
     // Guard flag to prevent Combo ModifyListener re-entry during chain propagation.
     private boolean propagatingChain = false;
 
-    // Session-only override for "move selected" (does not persist to preferences).
-    // null means "no override; follow preferences".
-    private Boolean sessionMoveSelectedOverride = null;
-
-    // The move-selected value from preferences at app startup.
-    // We use this so the session checkbox can temporarily override move behavior
-    // and still revert to the saved preference on restart.
-    private final boolean initialMoveSelected = prefs.isMoveSelected();
-
-    // Bottom-bar "Move [ ]" control (session-only).
+    // Bottom-bar "Move [ ]" control (session-only; see
+    // UserPreferences.setSessionMoveOverride, which is never persisted).
     private Button sessionMoveCheckbox;
 
     // Aggregate overall copy progress for copy+delete operations only.
@@ -2000,11 +1992,9 @@ public final class ResultsTable
     }
 
     private boolean isMoveSelectedForSession() {
-        // If the user has toggled the session checkbox, prefer that.
-        // Otherwise, follow the saved preference (initial value at startup).
-        return (sessionMoveSelectedOverride != null)
-            ? sessionMoveSelectedOverride.booleanValue()
-            : initialMoveSelected;
+        // The live value: the session checkbox override if set, otherwise the
+        // saved preference (which the Preferences dialog may have changed).
+        return prefs.isMoveSelected();
     }
 
     private void refreshSessionMoveToggleUi() {
@@ -2866,19 +2856,15 @@ public final class ResultsTable
             new SelectionAdapter() {
                 @Override
                 public void widgetSelected(SelectionEvent e) {
-                    // Checkbox state is the session override value; lasts only for this run.
+                    // Checkbox state is the session override value; lasts only
+                    // for this run and is never written to prefs.xml. Changing
+                    // "Move" in Preferences clears it.
                     final boolean selected = sessionMoveCheckbox.getSelection();
-                    sessionMoveSelectedOverride = Boolean.valueOf(selected);
+                    prefs.setSessionMoveOverride(Boolean.valueOf(selected));
 
-                    // Option 1: make the session toggle affect real behavior by temporarily
-                    // updating the in-memory UserPreferences. We do NOT persist preferences
-                    // from here; the Preferences dialog Save is what persists to disk.
-                    prefs.setMoveSelected(selected);
-
-                    // Refresh UI that depends on move-selected.
-                    setColumnDestText();
-                    setActionButtonText(actionButton);
-                    refreshDestinations();
+                    // Refresh everything that depends on move-selected, as a
+                    // saved-setting change would.
+                    updateUserPreferences(UserPreference.MOVE_SELECTED);
                 }
             }
         );

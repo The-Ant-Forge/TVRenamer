@@ -712,7 +712,7 @@ class PreferencesDialog extends Dialog {
             prefs.isRenameSelected(), masters, GridData.BEGINNING, 1);
         moveSelectedCheckbox = createCheckbox(
             MOVE_SELECTED_TEXT, MOVE_SELECTED_TOOLTIP,
-            prefs.isMoveSelected(), masters, GridData.BEGINNING, 1);
+            prefs.isMoveSelectedSaved(), masters, GridData.BEGINNING, 1);
         rmdirEmptyCheckbox = createCheckbox(
             REMOVE_EMPTIED_TEXT, REMOVE_EMPTIED_TOOLTIP,
             prefs.isRemoveEmptiedDirectories(), masters, GridData.BEGINNING, 1);

@@ -236,6 +236,43 @@ public class UserPreferencesPersistenceTest {
     }
 
     @Test
+    @DisplayName("Session Move override is never persisted")
+    void sessionMoveOverrideNotPersisted(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setDestinationDirectory(tmpDir.resolve("tv").toString());
+        assertFalse(prefs.isMoveSelected());
+
+        prefs.setSessionMoveOverride(Boolean.TRUE);
+        assertTrue(prefs.isMoveSelected(), "the override applies this session");
+        assertFalse(prefs.isMoveSelectedSaved());
+
+        UserPreferences loaded = roundTrip(prefs, tmpDir);
+        assertFalse(loaded.isMoveSelected(),
+                "the saved setting, not the session toggle, is written");
+    }
+
+    @Test
+    @DisplayName("Changing the saved Move setting clears the session override")
+    void savedMoveChangeClearsOverride(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setDestinationDirectory(tmpDir.resolve("tv").toString());
+        prefs.setMoveSelected(true);
+
+        prefs.setSessionMoveOverride(Boolean.FALSE);
+        assertFalse(prefs.isMoveSelected());
+
+        // Saving the dialog without changing Move keeps the session choice.
+        prefs.setMoveSelected(true);
+        assertFalse(prefs.isMoveSelected());
+
+        // Changing Move in Preferences wins.
+        prefs.setMoveSelected(false);
+        prefs.setMoveSelected(true);
+        assertTrue(prefs.isMoveSelected());
+        assertTrue(prefs.isMoveSelectedSaved());
+    }
+
+    @Test
     @DisplayName("Ignore keywords: absent keeps default; empty and custom round-trip")
     void ignoreKeywordsPersistence(@TempDir Path tmpDir) throws Exception {
         // A prefs file with no ignoreKeywords element gets the default.

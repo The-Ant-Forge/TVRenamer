@@ -78,7 +78,8 @@ public class UserPreferencesPersistence {
         appendElement(xml, "destDir", prefs.getDestinationDirectoryName());
         appendElement(xml, "seasonPrefix", prefs.getSeasonPrefix());
         appendElement(xml, "seasonPrefixLeadingZero", prefs.isSeasonPrefixLeadingZero());
-        appendElement(xml, "moveSelected", prefs.isMoveSelected());
+        // The saved setting, never the main window's session-only override.
+        appendElement(xml, "moveSelected", prefs.isMoveSelectedSaved());
         appendElement(xml, "renameSelected", prefs.isRenameSelected());
         appendElement(xml, "removeEmptiedDirectories", prefs.isRemoveEmptiedDirectories());
         appendElement(xml, "deleteRowAfterMove", prefs.isDeleteRowAfterMove());

@@ -45,7 +45,12 @@ public class UserPreferences {
     private String destDir;
     private String seasonPrefix;
     private boolean seasonPrefixLeadingZero;
+    // The saved "Move" setting (Preferences dialog; persisted).
     private boolean moveSelected;
+    // Session-only override from the main window's Move checkbox. Never
+    // persisted: persist() writes isMoveSelectedSaved(). null = no override.
+    // Cleared whenever the saved setting changes (Review R5 #24).
+    private transient volatile Boolean sessionMoveOverride = null;
     private boolean renameSelected;
     private boolean removeEmptiedDirectories;
     private boolean deleteRowAfterMove;
@@ -825,7 +830,7 @@ public class UserPreferences {
      *         otherwise the TV destination; null if move is not selected
      */
     public Path getMovieDestinationDirectory() {
-        if (!moveSelected) {
+        if (!isMoveSelected()) {
             return null;
         }
         if (movieDestDir.isBlank()) {
@@ -1161,7 +1166,7 @@ public class UserPreferences {
      *         directory does not exist and could not be created.
      */
     public boolean ensureDestDir() {
-        if (!moveSelected) {
+        if (!isMoveSelected()) {
             // It doesn't matter if the directory exists or not if move is not selected.
             return true;
         }
@@ -1220,7 +1225,7 @@ public class UserPreferences {
      * @return the directory if move is enabled, null if not.
      */
     public Path getDestinationDirectory() {
-        if (moveSelected) {
+        if (isMoveSelected()) {
             return destDirPath;
         } else {
             return null;
@@ -1237,21 +1242,46 @@ public class UserPreferences {
     public void setMoveSelected(boolean moveSelected) {
         if (valuesAreDifferent(this.moveSelected, moveSelected)) {
             this.moveSelected = moveSelected;
+            // A deliberate change of the saved setting wins over the
+            // session toggle.
+            sessionMoveOverride = null;
             ensureDestDir();
             preferenceChanged(UserPreference.MOVE_SELECTED);
         }
     }
 
     /**
-     * Get whether or not the user has requested that the FileMover move files to
-     * a destination directory. This can be true even if the destination directory
-     * is invalid.
+     * Get whether or not files should be moved to a destination directory in
+     * this session: the session override if the user toggled the main
+     * window's Move checkbox, otherwise the saved setting. This can be true
+     * even if the destination directory is invalid.
      *
-     * @return true if the user requested that the FileMover move files to a
-     *         destination directory
+     * @return true if files should be moved to a destination directory
      */
     public boolean isMoveSelected() {
+        Boolean override = sessionMoveOverride;
+        return (override != null) ? override : moveSelected;
+    }
+
+    /**
+     * @return the saved "Move" setting, ignoring any session override; this
+     *         is what gets persisted and what the Preferences dialog shows
+     */
+    public boolean isMoveSelectedSaved() {
         return moveSelected;
+    }
+
+    /**
+     * Set or clear the session-only Move override (the main window's Move
+     * checkbox). The override is never persisted and fires no preference
+     * event; the caller refreshes its own UI.
+     *
+     * @param override true/false to override the saved setting for this
+     *                 session, or null to follow the saved setting again
+     */
+    public void setSessionMoveOverride(Boolean override) {
+        sessionMoveOverride = override;
+        ensureDestDir();
     }
 
     /**
@@ -1265,7 +1295,7 @@ public class UserPreferences {
      *         directory.
      */
     public boolean isMoveEnabled() {
-        return moveSelected && !destDirProblem;
+        return isMoveSelected() && !destDirProblem;
     }
 
     /**
