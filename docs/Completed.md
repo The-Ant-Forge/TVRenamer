@@ -1591,7 +1591,53 @@ Completes the code improvement opportunities document (all 24 items done).
   - Tests now run with `user.home` under `build/test-home` (a test had overwritten the
     real prefs.xml during this round). Suite: 656 to 793 tests.
 - **Notes:** #50 declined (no notice for files skipped by the type filter). Lows
-  (#37-65) pending a separate decision.
+  (#37-65) handled in #85.
+
+### 85) Code Review Round 5: Low findings (#37-49, #51-65) resolved
+- **Why:** The Lows from `docs/Code-Review-261204.md`, implemented as recommended
+  in the review.
+- **Where:** Four branches merged together: build/CI/policy, move/tools/movies,
+  providers/dead code, preferences/UI.
+- **What:**
+  - Build and CI: Gradle wrapper 9.9.2 (checksum verified), GitHub Actions pinned
+    to commit SHAs, CLAUDE.md and the review spec updated (parsing-token and
+    player-name exceptions, out-of-scope items go to TODO in the same commit).
+  - Move and names: a subtitle follows its video's `versions\` index ("Name (2).en.srt");
+    the episode basename goes through `sanitisePathComponent` (reserved names,
+    trailing dots and spaces) and falls back to the original name when nothing is
+    left; Save refuses a TV format with no season, episode or title token; quotes
+    are stripped from the TV folder.
+  - Movies: mask tokens expanded in one pass; `--contentRating` only for US, and a
+    country change refreshes matched rows' certification; title matching keeps
+    letters and digits of any script.
+  - External tools: PATH hits resolved to absolute paths at detection; a killed
+    process is awaited before returning.
+  - Providers: a rejected TVDB v4 key is not resent until it changes; null-id
+    episodes skipped; one search per shared query string; a non-JSON TMDB body is
+    a transient failure, not a cached "not found"; typed selection-required flag
+    and one show-listener factory (rematch shows "Select Show"); Select Show
+    marking uses the override-applied query.
+  - Network: a non-retryable HTTP status (404) is no longer retried by the download
+    loop (it caught its own exception). `TvdbV4Transport` is now
+    `controller.net.HttpTransport`, `JdkHttpTransport` moved to `controller.net`,
+    `TvdbProviders` renamed `EpisodeDataProviders`; JSON helpers shared in
+    `JsonFields`.
+  - Dead code removed: the discontinued-API chain, `XPathUtilities`, `Fields.themeMode`
+    and about a dozen unused constants.
+  - Preferences and UI: invalid prefs.xml values logged with the default used
+    (a non-boolean now keeps the default, one-character ignore keywords dropped);
+    Preferences theme palette disposed with its shell; one destination refresh per
+    Save; both lists split on commas and semicolons only (a space is part of an
+    ignore keyword); sentence-case labels without colons; `updateUserPreferences`
+    is an exhaustive switch.
+  - Text and docs: provider tooltip, missing-key message and ignore tooltip match
+    behaviour; help names the real action buttons (Dry Run, Rename, Move, Full),
+    pinned by a test; specials-on-TVMaze note; Movies, Strings, Unified Evaluator
+    and Title Language specs refreshed.
+  - Suite: 793 to 836 tests.
+- **Notes:** Deferred to TODO: provider `getShowOptions` sharing, the subtitle
+  index edge case in `versions\`, and a denylist scan for real names. Earlier
+  entries keep the class names that were current when they were written.
 
 ---
 

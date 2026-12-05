@@ -74,7 +74,7 @@ New package `org.tvrenamer.controller.tvmaze`:
 - `EpisodeDataProviderType`: **remove `TVDB_V1`, add `TVMAZE("TVMaze")`** (the
   enum takes only a display label — no `code()`, unlike `TitleLanguage`).
   `TVDB_V4` unchanged. Keep the existing `fromString(...)` case-insensitive match.
-- `TvdbProviders.current()`: `TVMAZE → TvMazeProvider`, `TVDB_V4 →
+- `EpisodeDataProviders.current()`: `TVMAZE → TvMazeProvider`, `TVDB_V4 →
   TheTVDBv4Provider`. Remove the v1 branch and the `TheTVDBLegacyProvider`
   singleton.
 - `UserPreferences` default `episodeDataProvider = TVMAZE`.
@@ -145,7 +145,7 @@ Unit tests (no network; fictional show/episode names):
   Series + setPreferDvd(false).
 - `EpisodeDataProviderType`: `TVMAZE` present, `TVDB_V1` gone; `fromString("TVDB_V1")`
   → null (→ default TVMaze); default is TVMAZE.
-- `TvdbProviders.current()`: TVMAZE→TvMazeProvider, TVDB_V4→TheTVDBv4Provider.
+- `EpisodeDataProviders.current()`: TVMAZE→TvMazeProvider, TVDB_V4→TheTVDBv4Provider.
 - Cache clear: after `clearKnownSeries()`, a previously-cached id can be
   re-created with a different name without throwing.
 - Existing v4 tests stay green; v1 tests removed.

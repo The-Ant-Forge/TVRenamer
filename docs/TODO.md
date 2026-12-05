@@ -194,6 +194,17 @@ as an actual problem.
 - **Format preview from EpisodeReplacementFormatter** instead of a duplicated
   replace chain.
 - **SpotBugs ratcheting baseline** (fail on new bugs only).
+- **Denylist scan for real names:** a test or CI step that flags real show,
+  company and release-group names in docs, comments and test data. Needs design
+  first: the list itself would contain the names the policy keeps out of the repo
+  (for example, keep it outside the repo or store hashes).
+- **Subtitle index clash in `versions\`:** when a subtitle already got its own
+  "(N)" from an existing subtitle at the destination, `alignSubtitleIndices`
+  replaces it with its video's index, which could name a file already in
+  `versions\`. Rare; the move still checks the target before writing.
+- **Provider show-options duplication:** `getShowOptions`/`addShowOptionById`
+  are near-identical in the TVMaze and TVDB v4 providers; worth sharing only if
+  a third provider arrives.
 
 ---
 

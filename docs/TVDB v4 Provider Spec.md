@@ -59,11 +59,11 @@ public interface EpisodeDataProvider {
   itself is left **byte-for-byte unchanged** (smallest possible diff; v1 truly
   untouched).
 - `TheTVDBv4Provider` — new (v4 JSON), described below.
-- `TvdbProviders` — a small selector: `current()` reads the provider preference
+- `EpisodeDataProviders` - a small selector: `current()` reads the provider preference
   and returns the active `EpisodeDataProvider` singleton.
 
 ### Integration points (4 call sites)
-Replace direct static calls with `TvdbProviders.current()`:
+Replace direct static calls with `EpisodeDataProviders.current()`:
 - `getShowOptions`: `ShowStore.java:468`, `PreferencesDialog.java:2291`, `PreferencesDialog.java:2320`
 - `getSeriesListing`: `ListingsLookup.java:62`
 
