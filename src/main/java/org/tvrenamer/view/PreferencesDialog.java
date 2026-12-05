@@ -2162,14 +2162,8 @@ class PreferencesDialog extends Dialog {
         }
         prefs.setThemeMode(selectedTheme);
 
-        EpisodeDataProviderType provider =
-            EpisodeDataProviderType.fromString(providerCombo.getText());
-        prefs.setEpisodeDataProvider(
-            provider == null ? EpisodeDataProviderType.TVMAZE : provider);
-        prefs.setTvdbV4ApiKey(tvdbV4KeyText.getText());
-
-        TitleLanguage titleLang = TitleLanguage.fromString(titleLanguageCombo.getText());
-        prefs.setTitleLanguage(titleLang == null ? TitleLanguage.ENGLISH : titleLang);
+        saveProviderSettings(prefs, providerCombo.getText(), tvdbV4KeyText.getText(),
+            titleLanguageCombo.getText());
 
         if (movieSections != null) {
             movieSections.save(prefs);
@@ -2209,6 +2203,25 @@ class PreferencesDialog extends Dialog {
 
         UserPreferences.store(prefs);
         return true;
+    }
+
+    /**
+     * Apply the episode-data provider, TheTVDB key and title language.
+     *
+     * <p>Key and title language go first: the provider change event fires
+     * synchronously and starts lookups at once, so switching to TheTVDB in the
+     * same Save must find the new key (and language) already in place.
+     */
+    static void saveProviderSettings(UserPreferences prefs, String providerText,
+                                     String tvdbV4Key, String titleLanguageText) {
+        prefs.setTvdbV4ApiKey(tvdbV4Key);
+
+        TitleLanguage titleLang = TitleLanguage.fromString(titleLanguageText);
+        prefs.setTitleLanguage(titleLang == null ? TitleLanguage.ENGLISH : titleLang);
+
+        EpisodeDataProviderType provider = EpisodeDataProviderType.fromString(providerText);
+        prefs.setEpisodeDataProvider(
+            provider == null ? EpisodeDataProviderType.TVMAZE : provider);
     }
 
     private boolean matchingIsSaveable() {
