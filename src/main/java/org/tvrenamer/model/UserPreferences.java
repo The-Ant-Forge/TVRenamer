@@ -45,7 +45,12 @@ public class UserPreferences {
     private String destDir;
     private String seasonPrefix;
     private boolean seasonPrefixLeadingZero;
+    // The saved "Move" setting (Preferences dialog; persisted).
     private boolean moveSelected;
+    // Session-only override from the main window's Move checkbox. Never
+    // persisted: persist() writes isMoveSelectedSaved(). null = no override.
+    // Cleared whenever the saved setting changes (Review R5 #24).
+    private transient volatile Boolean sessionMoveOverride = null;
     private boolean renameSelected;
     private boolean removeEmptiedDirectories;
     private boolean deleteRowAfterMove;
@@ -115,12 +120,15 @@ public class UserPreferences {
     // For the ignore keywords, we do some processing. So we also preserve exactly
     // what the user specified.
     private transient String specifiedIgnoreKeywords;
-    private final List<String> ignoreKeywords;
+    // An immutable list, replaced wholesale on change, so EpisodeDb's
+    // file-adding worker thread can read it without locking.
+    private volatile List<String> ignoreKeywords;
 
     // Extensions accepted when adding files. The text is kept exactly as the
     // user typed it (and is what gets persisted); the set is its normalised
-    // form (lower case, no leading dot), replaced wholesale on change so the
-    // file-adding threads can read it without locking. Empty set = allow all.
+    // form (lower case, no leading dot), replaced wholesale on change so
+    // EpisodeDb's file-adding worker thread can read it without locking.
+    // Empty set = allow all.
     private String allowedExtensionsText;
     private volatile Set<String> allowedExtensions;
 
@@ -167,8 +175,7 @@ public class UserPreferences {
 
         preferDvdOrderIfPresent = false;
         processedFileCount = 0L;
-        ignoreKeywords = new ArrayList<>();
-        ignoreKeywords.add(DEFAULT_IGNORED_KEYWORD);
+        ignoreKeywords = List.of(DEFAULT_IGNORED_KEYWORD);
         buildIgnoredKeywordsString();
         allowedExtensionsText = DEFAULT_ALLOWED_EXTENSIONS;
         allowedExtensions = parseExtensionList(DEFAULT_ALLOWED_EXTENSIONS);
@@ -212,6 +219,7 @@ public class UserPreferences {
 
         val = scalars.get("destDir");
         if (val != null) {
+            val = val.trim();
             p.destDir = val;
             p.destDirPath = Paths.get(val);
         }
@@ -286,7 +294,7 @@ public class UserPreferences {
         }
         val = scalars.get("tvdbV4ApiKey");
         if (val != null) {
-            p.tvdbV4ApiKey = val;
+            p.tvdbV4ApiKey = val.trim();
         }
 
         val = scalars.get("titleLanguage");
@@ -374,7 +382,7 @@ public class UserPreferences {
         }
         val = scalars.get("movieDestDir");
         if (val != null) {
-            p.movieDestDir = val.trim();
+            p.movieDestDir = cleanFolderText(val);
         }
         val = scalars.get("movieReplacementMask");
         if (val != null && !val.isBlank()) {
@@ -410,9 +418,10 @@ public class UserPreferences {
             p.allowedExtensions = parseExtensionList(val);
         }
 
-        if (keywords != null && !keywords.isEmpty()) {
-            p.ignoreKeywords.clear();
-            p.ignoreKeywords.addAll(keywords);
+        // Absent keeps the default keyword; present but empty means the
+        // user cleared the list.
+        if (keywords != null) {
+            p.ignoreKeywords = List.copyOf(keywords);
         }
         p.buildIgnoredKeywordsString();
 
@@ -837,17 +846,43 @@ public class UserPreferences {
      *         otherwise the TV destination; null if move is not selected
      */
     public Path getMovieDestinationDirectory() {
-        if (!moveSelected) {
+        if (!isMoveSelected()) {
             return null;
         }
         if (movieDestDir.isBlank()) {
             return destDirPath;
         }
-        return Paths.get(movieDestDir);
+        try {
+            return Paths.get(movieDestDir);
+        } catch (java.nio.file.InvalidPathException e) {
+            // The dialog validates at Save; this guards hand-edited files.
+            // Never throw here: it runs on the UI thread for every movie row.
+            logger.warning("Invalid movie folder '" + movieDestDir
+                + "'; movies stay where they are: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Clean a folder path as typed or pasted: trims it and removes one pair
+     * of surrounding double quotes (Explorer's "Copy as path" adds them).
+     *
+     * @param text the text; may be null
+     * @return the cleaned text, never null
+     */
+    public static String cleanFolderText(String text) {
+        if (text == null) {
+            return "";
+        }
+        String t = text.trim();
+        if (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) {
+            t = t.substring(1, t.length() - 1).trim();
+        }
+        return t;
     }
 
     public void setMovieDestinationDirectory(String dir) {
-        String resolved = (dir == null) ? "" : dir.trim();
+        String resolved = cleanFolderText(dir);
         if (valuesAreDifferent(this.movieDestDir, resolved)) {
             this.movieDestDir = resolved;
             preferenceChanged(UserPreference.MOVIE_SETTINGS);
@@ -1033,8 +1068,58 @@ public class UserPreferences {
      */
     @SuppressWarnings("SameParameterValue")
     public static void store(UserPreferences prefs) {
+        if (storeBlocked) {
+            // prefs.xml was unreadable and could not be backed up: never
+            // overwrite the only copy of the user's settings.
+            logger.warning("Not saving preferences: " + PREFERENCES_FILE
+                + " was unreadable and could not be backed up");
+            return;
+        }
         UserPreferencesPersistence.persist(prefs, PREFERENCES_FILE);
         logger.fine("Successfully saved/updated preferences");
+    }
+
+    // Set at load when prefs.xml existed but could not be read (Review R5 #25).
+    // The message is shown once, after the main window is up.
+    private static volatile String loadProblemMessage = null;
+    // True when the unreadable file could not be backed up either.
+    private static volatile boolean storeBlocked = false;
+
+    /**
+     * Return, and forget, the message describing a preferences file that
+     * could not be read at startup. Returns null if the file loaded normally
+     * or the message has already been taken, so the UI shows it once.
+     *
+     * @return the message, or null
+     */
+    public static String takeLoadProblemMessage() {
+        String msg = loadProblemMessage;
+        loadProblemMessage = null;
+        return msg;
+    }
+
+    /**
+     * Build the user-facing message for an unreadable preferences file.
+     *
+     * @param file   the preferences file
+     * @param backup where it was copied, or null if the copy failed
+     * @return the message
+     */
+    static String loadProblemMessage(Path file, Path backup) {
+        if (backup != null) {
+            return "Your preferences file could not be read, so TVRenamer "
+                + "started with default settings.\n\n"
+                + "A copy of the unreadable file was saved as:\n"
+                + backup.toAbsolutePath()
+                + "\n\nYou can fix it by hand (for example an unescaped '&') "
+                + "and copy it back over:\n" + file.toAbsolutePath()
+                + "\nwhile TVRenamer is closed.";
+        }
+        return "Your preferences file could not be read, so TVRenamer "
+            + "started with default settings.\n\n"
+            + "It also could not be backed up, so settings will NOT be saved "
+            + "this session, to avoid overwriting it:\n"
+            + file.toAbsolutePath();
     }
 
     /**
@@ -1122,9 +1207,14 @@ public class UserPreferences {
         initialize();
 
         // retrieve from file and update in-memory copy
-        UserPreferences prefs = UserPreferencesPersistence.retrieve(
-            PREFERENCES_FILE
-        );
+        UserPreferencesPersistence.LoadOutcome outcome =
+            UserPreferencesPersistence.load(PREFERENCES_FILE);
+        UserPreferences prefs = outcome.prefs();
+        if (outcome.failed()) {
+            storeBlocked = (outcome.backup() == null);
+            loadProblemMessage =
+                loadProblemMessage(PREFERENCES_FILE, outcome.backup());
+        }
 
         if (prefs != null) {
             logger.finer(
@@ -1173,7 +1263,7 @@ public class UserPreferences {
      *         directory does not exist and could not be created.
      */
     public boolean ensureDestDir() {
-        if (!moveSelected) {
+        if (!isMoveSelected()) {
             // It doesn't matter if the directory exists or not if move is not selected.
             return true;
         }
@@ -1232,7 +1322,7 @@ public class UserPreferences {
      * @return the directory if move is enabled, null if not.
      */
     public Path getDestinationDirectory() {
-        if (moveSelected) {
+        if (isMoveSelected()) {
             return destDirPath;
         } else {
             return null;
@@ -1249,21 +1339,46 @@ public class UserPreferences {
     public void setMoveSelected(boolean moveSelected) {
         if (valuesAreDifferent(this.moveSelected, moveSelected)) {
             this.moveSelected = moveSelected;
+            // A deliberate change of the saved setting wins over the
+            // session toggle.
+            sessionMoveOverride = null;
             ensureDestDir();
             preferenceChanged(UserPreference.MOVE_SELECTED);
         }
     }
 
     /**
-     * Get whether or not the user has requested that the FileMover move files to
-     * a destination directory. This can be true even if the destination directory
-     * is invalid.
+     * Get whether or not files should be moved to a destination directory in
+     * this session: the session override if the user toggled the main
+     * window's Move checkbox, otherwise the saved setting. This can be true
+     * even if the destination directory is invalid.
      *
-     * @return true if the user requested that the FileMover move files to a
-     *         destination directory
+     * @return true if files should be moved to a destination directory
      */
     public boolean isMoveSelected() {
+        Boolean override = sessionMoveOverride;
+        return (override != null) ? override : moveSelected;
+    }
+
+    /**
+     * @return the saved "Move" setting, ignoring any session override; this
+     *         is what gets persisted and what the Preferences dialog shows
+     */
+    public boolean isMoveSelectedSaved() {
         return moveSelected;
+    }
+
+    /**
+     * Set or clear the session-only Move override (the main window's Move
+     * checkbox). The override is never persisted and fires no preference
+     * event; the caller refreshes its own UI.
+     *
+     * @param override true/false to override the saved setting for this
+     *                 session, or null to follow the saved setting again
+     */
+    public void setSessionMoveOverride(Boolean override) {
+        sessionMoveOverride = override;
+        ensureDestDir();
     }
 
     /**
@@ -1277,7 +1392,7 @@ public class UserPreferences {
      *         directory.
      */
     public boolean isMoveEnabled() {
-        return moveSelected && !destDirProblem;
+        return isMoveSelected() && !destDirProblem;
     }
 
     /**
@@ -1397,8 +1512,8 @@ public class UserPreferences {
     }
 
     /**
-     * @return a list of strings that indicate that the presence of that string in
-     *         a filename means that we should ignore that file
+     * @return an immutable list of strings that indicate that the presence of
+     *         that string in a filename means that we should ignore that file
      */
     public List<String> getIgnoreKeywords() {
         return ignoreKeywords;
@@ -1441,7 +1556,7 @@ public class UserPreferences {
     public void setIgnoreKeywords(String ignoreWordsString) {
         if (valuesAreDifferent(specifiedIgnoreKeywords, ignoreWordsString)) {
             specifiedIgnoreKeywords = ignoreWordsString;
-            ignoreKeywords.clear();
+            List<String> parsed = new ArrayList<>();
             String[] ignoreWords = ignoreWordsString.split(
                 IGNORE_WORDS_SPLIT_REGEX
             );
@@ -1450,7 +1565,7 @@ public class UserPreferences {
                 if (ignorable.length() > 1) {
                     // Note: further normalization (e.g., commas-to-pipes for regex, punctuation handling)
                     // is tracked for future work in docs/todo.md.
-                    ignoreKeywords.add(ignorable);
+                    parsed.add(ignorable);
                 } else {
                     logger.warning(
                         "keywords to ignore must be at least two characters."
@@ -1459,6 +1574,7 @@ public class UserPreferences {
                 }
             }
 
+            ignoreKeywords = List.copyOf(parsed);
             // Technically, we could end up with an identical array of strings despite the
             // fact that the input was not precisely identical to the previous input. But
             // not worth it to check.

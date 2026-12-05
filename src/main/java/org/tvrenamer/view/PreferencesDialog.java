@@ -224,9 +224,12 @@ class PreferencesDialog extends Dialog {
         final Composite group,
         boolean setSize
     ) {
+        // No text limit: these fields hold folder paths, rename formats and
+        // keyword lists, and SWT's setText silently truncates to the limit,
+        // so a browsed path longer than the limit was cut mid-name. Callers
+        // that need a cap set one themselves.
         final Text textObj = new Text(group, SWT.BORDER);
         textObj.setText(text);
-        textObj.setTextLimit(99);
         GridData layout;
         if (setSize) {
             layout = new GridData(
@@ -711,7 +714,7 @@ class PreferencesDialog extends Dialog {
             prefs.isRenameSelected(), masters, GridData.BEGINNING, 1);
         moveSelectedCheckbox = createCheckbox(
             MOVE_SELECTED_TEXT, MOVE_SELECTED_TOOLTIP,
-            prefs.isMoveSelected(), masters, GridData.BEGINNING, 1);
+            prefs.isMoveSelectedSaved(), masters, GridData.BEGINNING, 1);
         rmdirEmptyCheckbox = createCheckbox(
             REMOVE_EMPTIED_TEXT, REMOVE_EMPTIED_TOOLTIP,
             prefs.isRemoveEmptiedDirectories(), masters, GridData.BEGINNING, 1);
@@ -2100,6 +2103,23 @@ class PreferencesDialog extends Dialog {
                     destDirText.setFocus();
                     destDirText.selectAll();
                 }
+                return false;
+            }
+        }
+
+        // Same check for the movie folder (blank means "same as TV").
+        if (movieSections != null) {
+            final String badMovieDir = movieSections.validateMovieFolder(moveSelected);
+            if (badMovieDir != null) {
+                MessageBox box = new MessageBox(
+                    preferencesShell,
+                    SWT.ICON_ERROR | SWT.OK
+                );
+                box.setText(ERROR_LABEL);
+                box.setMessage(
+                    CANT_CREATE_DEST + ": '" + badMovieDir + "'. " + MOVE_NOT_POSSIBLE
+                );
+                box.open();
                 return false;
             }
         }

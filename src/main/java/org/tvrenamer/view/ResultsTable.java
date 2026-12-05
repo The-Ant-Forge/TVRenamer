@@ -166,16 +166,8 @@ public final class ResultsTable
     // Guard flag to prevent Combo ModifyListener re-entry during chain propagation.
     private boolean propagatingChain = false;
 
-    // Session-only override for "move selected" (does not persist to preferences).
-    // null means "no override; follow preferences".
-    private Boolean sessionMoveSelectedOverride = null;
-
-    // The move-selected value from preferences at app startup.
-    // We use this so the session checkbox can temporarily override move behavior
-    // and still revert to the saved preference on restart.
-    private final boolean initialMoveSelected = prefs.isMoveSelected();
-
-    // Bottom-bar "Move [ ]" control (session-only).
+    // Bottom-bar "Move [ ]" control (session-only; see
+    // UserPreferences.setSessionMoveOverride, which is never persisted).
     private Button sessionMoveCheckbox;
 
     // Aggregate overall copy progress for copy+delete operations only.
@@ -228,6 +220,21 @@ public final class ResultsTable
         // The episode map calls us back with each batch of files added to it.
         logger.fine("ResultsTable.ready(): subscribing to episode map");
         episodeMap.subscribe(this);
+
+        // An unreadable prefs.xml was backed up at load; say so once, after
+        // the window is showing.
+        display.asyncExec(this::showPreferencesLoadProblem);
+    }
+
+    private void showPreferencesLoadProblem() {
+        final String msg = UserPreferences.takeLoadProblemMessage();
+        if (msg == null || shell.isDisposed()) {
+            return;
+        }
+        final MessageBox box = new MessageBox(shell, SWT.ICON_WARNING | SWT.OK);
+        box.setText("Preferences could not be read");
+        box.setMessage(msg);
+        box.open();
     }
 
     private void updateClearCompletedButtonEnabled() {
@@ -384,11 +391,11 @@ public final class ResultsTable
 
         // Fuzzy pre-selection: if the filename contains title text that matches
         // one option significantly better than the other, pre-select it and
-        // cascade through the chain.
+        // cascade through the chain. Applied only the first time an editor is
+        // built for these listings; later rebuilds just show getChosenEpisode().
         if (ep.optionCount() == 2) {
-            int fuzzyPick = ep.fuzzyPreSelectEpisode();
-            if (fuzzyPick >= 0 && fuzzyPick != ep.getChosenEpisode()) {
-                ep.setChosenEpisode(fuzzyPick);
+            int fuzzyPick = ep.applyFuzzyPreSelectOnce();
+            if (fuzzyPick >= 0) {
                 combo.select(fuzzyPick);
 
                 String title = ep.getEpisodeTitle(fuzzyPick);
@@ -750,8 +757,28 @@ public final class ResultsTable
         NEW_FILENAME_FIELD.setCellText(item, STATUS_SELECT_SHOW);
     }
 
+    /**
+     * Called by EpisodeDb on its file-adding worker thread, once per batch of
+     * new files; the rows are created on the UI thread.
+     */
     @Override
     public void addEpisodes(final Queue<FileEpisode> episodes) {
+        if (display.isDisposed()) {
+            return;
+        }
+        try {
+            display.asyncExec(() -> {
+                if (!swtTable.isDisposed()) {
+                    addEpisodesToTable(episodes);
+                }
+            });
+        } catch (SWTException e) {
+            // The display was disposed after the check: the app is closing.
+            logger.fine("Display disposed; dropping " + episodes.size() + " added file(s)");
+        }
+    }
+
+    private void addEpisodesToTable(final Queue<FileEpisode> episodes) {
         // Track parse failures for summary dialog
         int totalAdded = 0;
         int parseFailures = 0;
@@ -1891,39 +1918,35 @@ public final class ResultsTable
             return;
         }
 
+        // Read each row's value once and sort in memory (a stable sort, so rows
+        // with equal values keep their order). If the order is unchanged there
+        // is nothing to move and no editor to rebuild: Rename calls this before
+        // every batch.
+        final Field field = column.field;
+        final TableItem[] items = swtTable.getItems();
+        final String[] values = new String[items.length];
+        for (int i = 0; i < items.length; i++) {
+            values[i] = field.getItemTextValue(items[i]);
+        }
+        final int[] order = ResultsTableSortOrder.sortedOrder(
+            values, COLLATOR::compare, sortDirection != SWT.DOWN);
+        swtTable.setSortDirection(sortDirection);
+        swtTable.setSortColumn(column.swtColumn);
+        if (ResultsTableSortOrder.isUnchanged(order)) {
+            return;
+        }
+
         // Sorting can temporarily mis-paint TableEditor controls (notably Combos used
         // when there are multiple "Proposed File Name" options). Reduce visible
         // glitches by suspending redraw during row shuffling and forcing a refresh
         // once done.
         swtTable.setRedraw(false);
         try {
-            Field field = column.field;
-
-            // Get the items
-            TableItem[] items = swtTable.getItems();
-
-            // Go through the item list and bubble rows up to the top as appropriate
-            for (int i = 1; i < items.length; i++) {
-                String value1 = field.getItemTextValue(items[i]);
-                for (int j = 0; j < i; j++) {
-                    String value2 = field.getItemTextValue(items[j]);
-                    // Compare the two values and order accordingly
-                    int comparison = COLLATOR.compare(value1, value2);
-                    if (
-                        ((comparison < 0) && (sortDirection == SWT.UP)) ||
-                        ((comparison > 0) && (sortDirection == SWT.DOWN))
-                    ) {
-                        // Insert a copy of row i at position j, and then delete
-                        // row i. Then fetch the list of items anew, since we
-                        // just modified it.
-                        setSortedItem(items[i], j);
-                        items = swtTable.getItems();
-                        break;
-                    }
-                }
+            // SWT cannot move a row, so re-create each row at the end of the
+            // table in sorted order; the originals are disposed as we go.
+            for (final int index : order) {
+                setSortedItem(items[index], swtTable.getItemCount());
             }
-            swtTable.setSortDirection(sortDirection);
-            swtTable.setSortColumn(column.swtColumn);
 
             // Rebuild any Combo/TableEditor controls after sorting.
             // During sorting we reattach existing Combo controls to new TableItems, and SWT can
@@ -2000,11 +2023,9 @@ public final class ResultsTable
     }
 
     private boolean isMoveSelectedForSession() {
-        // If the user has toggled the session checkbox, prefer that.
-        // Otherwise, follow the saved preference (initial value at startup).
-        return (sessionMoveSelectedOverride != null)
-            ? sessionMoveSelectedOverride.booleanValue()
-            : initialMoveSelected;
+        // The live value: the session checkbox override if set, otherwise the
+        // saved preference (which the Preferences dialog may have changed).
+        return prefs.isMoveSelected();
     }
 
     private void refreshSessionMoveToggleUi() {
@@ -2868,19 +2889,15 @@ public final class ResultsTable
             new SelectionAdapter() {
                 @Override
                 public void widgetSelected(SelectionEvent e) {
-                    // Checkbox state is the session override value; lasts only for this run.
+                    // Checkbox state is the session override value; lasts only
+                    // for this run and is never written to prefs.xml. Changing
+                    // "Move" in Preferences clears it.
                     final boolean selected = sessionMoveCheckbox.getSelection();
-                    sessionMoveSelectedOverride = Boolean.valueOf(selected);
+                    prefs.setSessionMoveOverride(Boolean.valueOf(selected));
 
-                    // Option 1: make the session toggle affect real behavior by temporarily
-                    // updating the in-memory UserPreferences. We do NOT persist preferences
-                    // from here; the Preferences dialog Save is what persists to disk.
-                    prefs.setMoveSelected(selected);
-
-                    // Refresh UI that depends on move-selected.
-                    setColumnDestText();
-                    setActionButtonText(actionButton);
-                    refreshDestinations();
+                    // Refresh everything that depends on move-selected, as a
+                    // saved-setting change would.
+                    updateUserPreferences(UserPreference.MOVE_SELECTED);
                 }
             }
         );

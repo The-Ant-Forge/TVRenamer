@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,7 +80,8 @@ public class UserPreferencesPersistence {
         appendElement(xml, "destDir", prefs.getDestinationDirectoryName());
         appendElement(xml, "seasonPrefix", prefs.getSeasonPrefix());
         appendElement(xml, "seasonPrefixLeadingZero", prefs.isSeasonPrefixLeadingZero());
-        appendElement(xml, "moveSelected", prefs.isMoveSelected());
+        // The saved setting, never the main window's session-only override.
+        appendElement(xml, "moveSelected", prefs.isMoveSelectedSaved());
         appendElement(xml, "renameSelected", prefs.isRenameSelected());
         appendElement(xml, "removeEmptiedDirectories", prefs.isRemoveEmptiedDirectories());
         appendElement(xml, "deleteRowAfterMove", prefs.isDeleteRowAfterMove());
@@ -109,9 +112,14 @@ public class UserPreferencesPersistence {
 
         appendElement(xml, "allowedExtensions", prefs.getAllowedExtensionsText());
 
-        // ignoreKeywords list
+        // ignoreKeywords list. Always written, even when empty: an absent
+        // element means "file predates this setting, use the default", so
+        // skipping an empty list would turn a cleared list back into the
+        // default on the next load.
         List<String> keywords = prefs.getIgnoreKeywords();
-        if (keywords != null && !keywords.isEmpty()) {
+        if (keywords == null || keywords.isEmpty()) {
+            xml.append("  <ignoreKeywords/>\n");
+        } else {
             xml.append("  <ignoreKeywords>\n");
             for (String kw : keywords) {
                 appendElement(xml, "string", kw, 4);
@@ -129,8 +137,8 @@ public class UserPreferencesPersistence {
 
         try {
             // Atomic temp-then-move: a crash mid-write must not leave a
-            // truncated file, because retrieve() silently "recovers" from a
-            // parse failure by resetting the user's settings to defaults.
+            // truncated file, because an unreadable file loads as defaults
+            // (backed up and reported, but the session still starts empty).
             org.tvrenamer.controller.util.FileUtilities
                 .writeStringAtomically(path, xml.toString());
         } catch (
@@ -149,13 +157,44 @@ public class UserPreferencesPersistence {
     }
 
     /**
+     * Outcome of reading a preferences file.
+     *
+     * @param prefs  the loaded preferences, or null if the file is absent or
+     *               could not be read
+     * @param failed true if the file exists but could not be read or parsed
+     * @param backup where an unreadable file was copied to before anything
+     *               else could overwrite it; null if not failed or if the
+     *               copy itself failed
+     */
+    public record LoadOutcome(UserPreferences prefs, boolean failed, Path backup) { }
+
+    private static final DateTimeFormatter BACKUP_STAMP =
+        DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
+    /**
      * Load the preferences from path.
      *
      * @param path the path to read
-     * @return the populated preferences object
+     * @return the populated preferences object, or null if the file is
+     *         absent or unreadable (an unreadable file is backed up first; see
+     *         {@link #load(Path)})
      */
     @SuppressWarnings("SameParameterValue")
     public static UserPreferences retrieve(Path path) {
+        return load(path).prefs();
+    }
+
+    /**
+     * Load the preferences from path. If the file exists but cannot be read
+     * or parsed (for example an unescaped {@code &} from a hand edit), it is
+     * copied to {@code prefs.xml.corrupt-<timestamp>} next to it, so the
+     * defaults saved later in the session cannot destroy the user's
+     * overrides and pins.
+     *
+     * @param path the path to read
+     * @return the outcome; never null
+     */
+    public static LoadOutcome load(Path path) {
         if (Files.notExists(path)) {
             // If file doesn't exist, assume defaults
             logger.fine(
@@ -163,8 +202,41 @@ public class UserPreferencesPersistence {
                     path.toAbsolutePath() +
                     "' does not exist - assuming defaults"
             );
+            return new LoadOutcome(null, false, null);
+        }
+        UserPreferences prefs = parse(path);
+        if (prefs != null) {
+            return new LoadOutcome(prefs, false, null);
+        }
+        return new LoadOutcome(null, true, backupUnreadableFile(path));
+    }
+
+    /**
+     * Copy an unreadable preferences file aside.
+     *
+     * @param path the file to copy
+     * @return the backup path, or null if the copy failed
+     */
+    static Path backupUnreadableFile(Path path) {
+        Path dir = path.toAbsolutePath().getParent();
+        String base = path.getFileName() + ".corrupt-"
+            + LocalDateTime.now().format(BACKUP_STAMP);
+        Path backup = dir.resolve(base);
+        for (int i = 2; Files.exists(backup); i++) {
+            backup = dir.resolve(base + "-" + i);
+        }
+        try {
+            Files.copy(path, backup);
+            logger.warning("Unreadable preferences file copied to " + backup);
+            return backup;
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            logger.log(Level.SEVERE,
+                "Could not back up unreadable preferences file " + path, e);
             return null;
         }
+    }
+
+    private static UserPreferences parse(Path path) {
 
         try (InputStream in = Files.newInputStream(path)) {
             DocumentBuilder builder = XmlUtilities.createDocumentBuilder();
@@ -218,6 +290,11 @@ public class UserPreferencesPersistence {
     /**
      * Get the text content of the first direct child element with the given tag name.
      * Returns null if no such element exists.
+     *
+     * <p>The text is returned verbatim, not trimmed: edge spaces are
+     * meaningful in values such as the season prefix ("Season ") and the
+     * rename formats. Fields where whitespace is never meaningful (paths,
+     * API keys) are trimmed where they are parsed, in UserPreferences.
      */
     private static String getElementText(Element parent, String tagName) {
         NodeList nodes = parent.getElementsByTagName(tagName);
@@ -228,8 +305,7 @@ public class UserPreferencesPersistence {
         for (int i = 0; i < nodes.getLength(); i++) {
             Node node = nodes.item(i);
             if (node.getParentNode() == parent) {
-                String text = node.getTextContent();
-                return (text != null) ? text.trim() : null;
+                return node.getTextContent();
             }
         }
         return null;
@@ -238,6 +314,9 @@ public class UserPreferencesPersistence {
     /**
      * Parse a list of strings from a container element.
      * Expects: {@code <containerTag><string>val1</string><string>val2</string></containerTag>}
+     *
+     * @return null if the container is absent; an empty list if it is
+     *         present but has no items
      */
     private static List<String> parseStringList(Element root, String containerTag) {
         NodeList containers = root.getElementsByTagName(containerTag);
@@ -253,7 +332,7 @@ public class UserPreferencesPersistence {
                 result.add(text.trim());
             }
         }
-        return result.isEmpty() ? null : result;
+        return result;
     }
 
     private static void appendElement(StringBuilder sb, String name, String value) {

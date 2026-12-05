@@ -195,4 +195,141 @@ public class UserPreferencesPersistenceTest {
         assertEquals("eng", loaded.getDefaultSubtitleLanguage());
         assertFalse(loaded.isDeleteSubtitlesAfterMerge());
     }
+    @Test
+    @DisplayName("Round-trip: season prefix keeps its trailing space")
+    void seasonPrefixKeepsTrailingSpace(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setSeasonPrefix("Season ");
+
+        UserPreferences loaded = roundTrip(prefs, tmpDir);
+
+        assertEquals("Season ", loaded.getSeasonPrefix(),
+                "the trailing space must survive a save and reload");
+    }
+
+    @Test
+    @DisplayName("Round-trip: rename formats keep leading and trailing spaces")
+    void renameFormatsKeepEdgeSpaces(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setRenameReplacementString(" %S [%sx%e] %t ");
+        prefs.setMovieReplacementMask(" %T (%Y) ");
+
+        UserPreferences loaded = roundTrip(prefs, tmpDir);
+
+        assertEquals(" %S [%sx%e] %t ", loaded.getRenameReplacementString());
+        assertEquals(" %T (%Y) ", loaded.getMovieReplacementMask());
+    }
+
+    @Test
+    @DisplayName("Paths and API keys are still trimmed on read")
+    void pathsAndKeysTrimmed(@TempDir Path tmpDir) throws Exception {
+        UserPreferences loaded = readFromXml(
+            tmpDir,
+            "  <destDir>  C:\\Media\\TV  </destDir>\n"
+                + "  <movieDestDir> C:\\Media\\Movies </movieDestDir>\n"
+                + "  <tvdbV4ApiKey> abc123 </tvdbV4ApiKey>\n"
+        );
+
+        assertEquals("C:\\Media\\TV", loaded.getDestinationDirectoryName());
+        assertEquals("C:\\Media\\Movies", loaded.getMovieDestinationDirectoryName());
+        assertEquals("abc123", loaded.getTvdbV4ApiKey());
+    }
+
+    @Test
+    @DisplayName("Malformed prefs.xml is copied aside, untouched, before defaults load")
+    void malformedFileBackedUp(@TempDir Path tmpDir) throws Exception {
+        Path file = tmpDir.resolve("prefs.xml");
+        String broken = "<preferences>\n  <destDir>TV & Films</destDir>\n</preferences>";
+        Files.writeString(file, broken, StandardCharsets.UTF_8);
+
+        UserPreferencesPersistence.LoadOutcome outcome = UserPreferencesPersistence.load(file);
+
+        assertTrue(outcome.failed());
+        assertEquals(null, outcome.prefs());
+        Path backup = outcome.backup();
+        assertTrue(backup != null && Files.exists(backup), "a backup must exist");
+        assertEquals(tmpDir.toAbsolutePath(), backup.getParent());
+        assertTrue(backup.getFileName().toString().startsWith("prefs.xml.corrupt-"));
+        assertEquals(broken, Files.readString(backup, StandardCharsets.UTF_8));
+        assertEquals(broken, Files.readString(file, StandardCharsets.UTF_8),
+                "the original is left alone");
+
+        // A second failure in the same second gets its own backup.
+        Path second = UserPreferencesPersistence.load(file).backup();
+        assertTrue(second != null && !second.equals(backup));
+    }
+
+    @Test
+    @DisplayName("Missing or valid prefs.xml is not reported as a failure")
+    void missingOrValidNotFailed(@TempDir Path tmpDir) throws Exception {
+        Path file = tmpDir.resolve("prefs.xml");
+        assertFalse(UserPreferencesPersistence.load(file).failed());
+
+        UserPreferencesPersistence.persist(
+            UserPreferences.fromParsedXml(null, null, null, null), file);
+        UserPreferencesPersistence.LoadOutcome ok = UserPreferencesPersistence.load(file);
+        assertFalse(ok.failed());
+        assertTrue(ok.prefs() != null);
+        try (var listing = Files.list(tmpDir)) {
+            assertEquals(1, listing.count(), "no backup for a good file");
+        }
+    }
+
+    @Test
+    @DisplayName("Session Move override is never persisted")
+    void sessionMoveOverrideNotPersisted(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setDestinationDirectory(tmpDir.resolve("tv").toString());
+        assertFalse(prefs.isMoveSelected());
+
+        prefs.setSessionMoveOverride(Boolean.TRUE);
+        assertTrue(prefs.isMoveSelected(), "the override applies this session");
+        assertFalse(prefs.isMoveSelectedSaved());
+
+        UserPreferences loaded = roundTrip(prefs, tmpDir);
+        assertFalse(loaded.isMoveSelected(),
+                "the saved setting, not the session toggle, is written");
+    }
+
+    @Test
+    @DisplayName("Changing the saved Move setting clears the session override")
+    void savedMoveChangeClearsOverride(@TempDir Path tmpDir) {
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setDestinationDirectory(tmpDir.resolve("tv").toString());
+        prefs.setMoveSelected(true);
+
+        prefs.setSessionMoveOverride(Boolean.FALSE);
+        assertFalse(prefs.isMoveSelected());
+
+        // Saving the dialog without changing Move keeps the session choice.
+        prefs.setMoveSelected(true);
+        assertFalse(prefs.isMoveSelected());
+
+        // Changing Move in Preferences wins.
+        prefs.setMoveSelected(false);
+        prefs.setMoveSelected(true);
+        assertTrue(prefs.isMoveSelected());
+        assertTrue(prefs.isMoveSelectedSaved());
+    }
+
+    @Test
+    @DisplayName("Ignore keywords: absent keeps default; empty and custom round-trip")
+    void ignoreKeywordsPersistence(@TempDir Path tmpDir) throws Exception {
+        // A prefs file with no ignoreKeywords element gets the default.
+        UserPreferences old = readFromXml(tmpDir, "");
+        assertEquals(java.util.List.of("sample"), old.getIgnoreKeywords());
+
+        UserPreferences custom = UserPreferences.fromParsedXml(null, null, null, null);
+        custom.setIgnoreKeywords("proof, extras");
+        UserPreferences loaded = roundTrip(custom, tmpDir);
+        assertEquals(java.util.List.of("proof", "extras"), loaded.getIgnoreKeywords());
+
+        UserPreferences cleared = UserPreferences.fromParsedXml(null, null, null, null);
+        cleared.setIgnoreKeywords("");
+        assertTrue(cleared.getIgnoreKeywords().isEmpty());
+        loaded = roundTrip(cleared, tmpDir);
+        assertTrue(loaded.getIgnoreKeywords().isEmpty(),
+                "a cleared list must stay empty, not revert to the default");
+        assertEquals("", loaded.getIgnoredKeywordsString());
+    }
 }

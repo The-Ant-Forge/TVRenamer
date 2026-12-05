@@ -1,5 +1,7 @@
 package org.tvrenamer.view;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -16,6 +18,7 @@ import org.eclipse.swt.widgets.Text;
 import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.omdb.OmdbClient;
 import org.tvrenamer.controller.tmdb.TmdbClient;
+import org.tvrenamer.controller.util.FileUtilities;
 import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieReplacementFormatter;
 import org.tvrenamer.model.UserPreferences;
@@ -206,6 +209,37 @@ final class MoviePreferenceSections {
         countryText.setEnabled(on);
     }
 
+    /**
+     * Check the movie folder as typed, before anything is saved. Surrounding
+     * quotes are removed from the field first. A blank folder (same as TV)
+     * is always fine, as is anything while moving is off.
+     *
+     * @param moveSelected whether moving will be on after Save
+     * @return null if the folder can be used, otherwise the folder text that
+     *         cannot (for the error message); the field is focused
+     */
+    String validateMovieFolder(boolean moveSelected) {
+        String dir = UserPreferences.cleanFolderText(movieDirText.getText());
+        if (!dir.equals(movieDirText.getText())) {
+            movieDirText.setText(dir);
+        }
+        if (!moveSelected || dir.isEmpty()) {
+            return null;
+        }
+        boolean ok;
+        try {
+            ok = FileUtilities.checkForCreatableDirectory(Paths.get(dir));
+        } catch (InvalidPathException e) {
+            ok = false;
+        }
+        if (ok) {
+            return null;
+        }
+        movieDirText.setFocus();
+        movieDirText.selectAll();
+        return dir;
+    }
+
     void save(UserPreferences p) {
         p.setMovieDetection(detectCheckbox.getSelection());
         p.setTmdbApiKey(tmdbKeyText.getText());
@@ -237,7 +271,8 @@ final class MoviePreferenceSections {
             name = MovieReplacementFormatter.format(mask, PREVIEW_MOVIE, PREVIEW_RESOLUTION)
                 + ".mkv";
         }
-        String path = OutputPreview.moviePath(name, moveOn, movieDirText.getText(), tvDir.get());
+        String path = OutputPreview.moviePath(name, moveOn,
+            UserPreferences.cleanFolderText(movieDirText.getText()), tvDir.get());
         previewLabel.setText(path);
         previewLabel.setToolTipText(path);
         previewLabel.getParent().layout(true);
