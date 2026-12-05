@@ -757,8 +757,28 @@ public final class ResultsTable
         NEW_FILENAME_FIELD.setCellText(item, STATUS_SELECT_SHOW);
     }
 
+    /**
+     * Called by EpisodeDb on its file-adding worker thread, once per batch of
+     * new files; the rows are created on the UI thread.
+     */
     @Override
     public void addEpisodes(final Queue<FileEpisode> episodes) {
+        if (display.isDisposed()) {
+            return;
+        }
+        try {
+            display.asyncExec(() -> {
+                if (!swtTable.isDisposed()) {
+                    addEpisodesToTable(episodes);
+                }
+            });
+        } catch (SWTException e) {
+            // The display was disposed after the check: the app is closing.
+            logger.fine("Display disposed; dropping " + episodes.size() + " added file(s)");
+        }
+    }
+
+    private void addEpisodesToTable(final Queue<FileEpisode> episodes) {
         // Track parse failures for summary dialog
         int totalAdded = 0;
         int parseFailures = 0;

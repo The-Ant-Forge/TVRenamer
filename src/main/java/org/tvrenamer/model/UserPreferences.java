@@ -120,12 +120,15 @@ public class UserPreferences {
     // For the ignore keywords, we do some processing. So we also preserve exactly
     // what the user specified.
     private transient String specifiedIgnoreKeywords;
-    private final List<String> ignoreKeywords;
+    // An immutable list, replaced wholesale on change, so EpisodeDb's
+    // file-adding worker thread can read it without locking.
+    private volatile List<String> ignoreKeywords;
 
     // Extensions accepted when adding files. The text is kept exactly as the
     // user typed it (and is what gets persisted); the set is its normalised
-    // form (lower case, no leading dot), replaced wholesale on change so the
-    // file-adding threads can read it without locking. Empty set = allow all.
+    // form (lower case, no leading dot), replaced wholesale on change so
+    // EpisodeDb's file-adding worker thread can read it without locking.
+    // Empty set = allow all.
     private String allowedExtensionsText;
     private volatile Set<String> allowedExtensions;
 
@@ -172,8 +175,7 @@ public class UserPreferences {
 
         preferDvdOrderIfPresent = false;
         processedFileCount = 0L;
-        ignoreKeywords = new ArrayList<>();
-        ignoreKeywords.add(DEFAULT_IGNORED_KEYWORD);
+        ignoreKeywords = List.of(DEFAULT_IGNORED_KEYWORD);
         buildIgnoredKeywordsString();
         allowedExtensionsText = DEFAULT_ALLOWED_EXTENSIONS;
         allowedExtensions = parseExtensionList(DEFAULT_ALLOWED_EXTENSIONS);
@@ -419,8 +421,7 @@ public class UserPreferences {
         // Absent keeps the default keyword; present but empty means the
         // user cleared the list.
         if (keywords != null) {
-            p.ignoreKeywords.clear();
-            p.ignoreKeywords.addAll(keywords);
+            p.ignoreKeywords = List.copyOf(keywords);
         }
         p.buildIgnoredKeywordsString();
 
@@ -1496,8 +1497,8 @@ public class UserPreferences {
     }
 
     /**
-     * @return a list of strings that indicate that the presence of that string in
-     *         a filename means that we should ignore that file
+     * @return an immutable list of strings that indicate that the presence of
+     *         that string in a filename means that we should ignore that file
      */
     public List<String> getIgnoreKeywords() {
         return ignoreKeywords;
@@ -1540,7 +1541,7 @@ public class UserPreferences {
     public void setIgnoreKeywords(String ignoreWordsString) {
         if (valuesAreDifferent(specifiedIgnoreKeywords, ignoreWordsString)) {
             specifiedIgnoreKeywords = ignoreWordsString;
-            ignoreKeywords.clear();
+            List<String> parsed = new ArrayList<>();
             String[] ignoreWords = ignoreWordsString.split(
                 IGNORE_WORDS_SPLIT_REGEX
             );
@@ -1549,7 +1550,7 @@ public class UserPreferences {
                 if (ignorable.length() > 1) {
                     // Note: further normalization (e.g., commas-to-pipes for regex, punctuation handling)
                     // is tracked for future work in docs/todo.md.
-                    ignoreKeywords.add(ignorable);
+                    parsed.add(ignorable);
                 } else {
                     logger.warning(
                         "keywords to ignore must be at least two characters."
@@ -1558,6 +1559,7 @@ public class UserPreferences {
                 }
             }
 
+            ignoreKeywords = List.copyOf(parsed);
             // Technically, we could end up with an identical array of strings despite the
             // fact that the input was not precisely identical to the previous input. But
             // not worth it to check.

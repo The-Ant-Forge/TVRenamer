@@ -10,6 +10,12 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.AddEpisodeListener;
 import org.tvrenamer.controller.util.FileUtilities;
@@ -21,17 +27,37 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
     );
     private static final UserPreferences prefs = UserPreferences.getInstance();
 
+    // Written by the file-adding worker and read/updated by the UI thread
+    // (row removal, currentLocationOf), hence a concurrent map.
     private final Map<String, FileEpisode> episodes = new ConcurrentHashMap<>(
         1000
     );
-    private List<String> ignoreKeywords = prefs.getIgnoreKeywords();
+
+    // Walking folders and parsing filenames can take a long time (a NAS
+    // folder of thousands of files), so it runs here rather than on the UI
+    // thread (Review R5 #26). One thread: adds run in the order they were
+    // requested, and the "already in table" check never races another add.
+    // Daemon, so it never keeps the application alive.
+    private final ExecutorService addExecutor =
+        Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "tvrenamer-add-files");
+            t.setDaemon(true);
+            return t;
+        });
+
+    /** Publish a batch to the listeners after this many files... */
+    static final int PUBLISH_BATCH_SIZE = 100;
+    /** ...or after this long, whichever comes first. */
+    private static final long PUBLISH_INTERVAL_NANOS =
+        TimeUnit.MILLISECONDS.toNanos(250);
 
     public EpisodeDb() {
         prefs.addPropertyChangeListener(this);
     }
 
     private String ignorableReason(String pathname) {
-        return ignorableReason(pathname, ignoreKeywords);
+        // Read live: the list is an immutable snapshot, safe on any thread.
+        return ignorableReason(pathname, prefs.getIgnoreKeywords());
     }
 
     /**
@@ -206,7 +232,7 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
     }
 
     private void addFileToQueue(
-        final Queue<FileEpisode> contents,
+        final Batch contents,
         final Path path
     ) {
         if (!Files.isRegularFile(path)) {
@@ -228,7 +254,7 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
     }
 
     private void addFileIfVisible(
-        final Queue<FileEpisode> contents,
+        final Batch contents,
         final Path path
     ) {
         if (fileIsVisible(path) && Files.isRegularFile(path)) {
@@ -237,7 +263,7 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
     }
 
     private void addFilesRecursively(
-        final Queue<FileEpisode> contents,
+        final Batch contents,
         final Path parent,
         final Path filename
     ) {
@@ -297,10 +323,9 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
             return;
         }
 
-        Queue<FileEpisode> contents = new ConcurrentLinkedQueue<>();
         final Path path = Paths.get(pathname);
-        addFilesRecursively(contents, path.getParent(), path.getFileName());
-        publish(contents);
+        submit(contents ->
+            addFilesRecursively(contents, path.getParent(), path.getFileName()));
     }
 
     /**
@@ -312,16 +337,14 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
      * @param fileNames  an array of Strings presumed to represent filenames
      */
     public void addFilesToQueue(final String pathPrefix, String[] fileNames) {
-        Queue<FileEpisode> contents = new ConcurrentLinkedQueue<>();
         if (pathPrefix != null) {
-            Path path = Paths.get(pathPrefix);
-            Path parent = path.getParent();
-
-            for (String fileName : fileNames) {
-                path = parent.resolve(fileName);
-                addFileIfVisible(contents, path);
-            }
-            publish(contents);
+            final Path parent = Paths.get(pathPrefix).getParent();
+            final String[] names = fileNames.clone();
+            submit(contents -> {
+                for (String fileName : names) {
+                    addFileIfVisible(contents, parent.resolve(fileName));
+                }
+            });
         }
     }
 
@@ -332,21 +355,74 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
      * @param fileNames an array of Strings presumed to represent filenames
      */
     public void addArrayOfStringsToQueue(final String[] fileNames) {
-        Queue<FileEpisode> contents = new ConcurrentLinkedQueue<>();
-        boolean descend = prefs.isRecursivelyAddFolders();
-        for (final String fileName : fileNames) {
-            final Path path = Paths.get(fileName);
-            if (descend) {
-                addFilesRecursively(
-                    contents,
-                    path.getParent(),
-                    path.getFileName()
-                );
-            } else {
-                addFileIfVisible(contents, path);
+        final boolean descend = prefs.isRecursivelyAddFolders();
+        final String[] names = fileNames.clone();
+        submit(contents -> {
+            for (final String fileName : names) {
+                final Path path = Paths.get(fileName);
+                if (descend) {
+                    addFilesRecursively(
+                        contents,
+                        path.getParent(),
+                        path.getFileName()
+                    );
+                } else {
+                    addFileIfVisible(contents, path);
+                }
+            }
+        });
+    }
+
+    /**
+     * Run an add request on the worker thread. Listeners receive the new
+     * episodes in batches as they are found, on the worker thread; they must
+     * hand UI work to their own thread.
+     */
+    private void submit(final Consumer<Batch> work) {
+        try {
+            addExecutor.execute(() -> {
+                final Batch contents = new Batch();
+                try {
+                    work.accept(contents);
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "Error while adding files", e);
+                } finally {
+                    contents.flush();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            logger.log(Level.WARNING, "Could not start adding files", e);
+        }
+    }
+
+    /**
+     * Episodes found by one add request, handed to the listeners every
+     * {@link #PUBLISH_BATCH_SIZE} files or every quarter second, so rows
+     * appear while a large folder is still being walked. Used only on the
+     * worker thread.
+     */
+    private final class Batch {
+        private Queue<FileEpisode> pending = new ConcurrentLinkedQueue<>();
+        private int count = 0;
+        private long lastPublish = System.nanoTime();
+
+        void add(final FileEpisode episode) {
+            pending.add(episode);
+            count++;
+            if (count >= PUBLISH_BATCH_SIZE
+                    || System.nanoTime() - lastPublish >= PUBLISH_INTERVAL_NANOS) {
+                flush();
             }
         }
-        publish(contents);
+
+        void flush() {
+            if (count > 0) {
+                publish(pending);
+                pending = new ConcurrentLinkedQueue<>();
+                count = 0;
+            }
+            lastPublish = System.nanoTime();
+        }
     }
 
     /**
@@ -375,7 +451,6 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
             "preference".equals(evt.getPropertyName()) &&
             (evt.getNewValue() == UserPreference.IGNORE_REGEX)
         ) {
-            ignoreKeywords = prefs.getIgnoreKeywords();
             for (FileEpisode ep : episodes.values()) {
                 ep.setIgnoreReason(ignorableReason(ep.getFilepath()));
             }
@@ -409,8 +484,8 @@ public class EpisodeDb implements java.beans.PropertyChangeListener {
     }
 
     /**
-     * Notify registered interested parties that we've finished adding a folder or
-     * array of files to the queue, and pass the queue to each listener.
+     * Pass a batch of newly added episodes to each listener. Called on the
+     * file-adding worker thread, possibly several times per add request.
      *
      * @param episodes
      *                 the queue of FileEpisode objects we've created since the last
