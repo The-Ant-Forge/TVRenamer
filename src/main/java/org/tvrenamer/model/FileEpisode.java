@@ -1264,7 +1264,7 @@ public class FileEpisode {
 
         Episode ep = actualEpisodes.get(n);
 
-        return EpisodeReplacementFormatter.format(
+        final String formatted = EpisodeReplacementFormatter.format(
             userPrefs.getRenameReplacementString(),
             actualShow,
             ep,
@@ -1272,7 +1272,13 @@ public class FileEpisode {
             filenameResolution,
             multiEpisodeStart,
             multiEpisodeEnd
-        ) + subtitleTag;
+        );
+        if (formatted.isEmpty()) {
+            // An empty name would give ".mkv"; keep the file's own name.
+            logger.warning("rename format produced an empty name for " + this);
+            return originalBasename;
+        }
+        return formatted + subtitleTag;
     }
 
     /**

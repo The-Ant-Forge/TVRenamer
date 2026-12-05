@@ -86,7 +86,8 @@ public final class EpisodeReplacementFormatter {
      * @param resolution the screen resolution (e.g., "720p") from the filename
      * @param multiEpisodeStart start episode number for multi-episode files (null for single)
      * @param multiEpisodeEnd end episode number for multi-episode files (null for single)
-     * @return the template string with episode information substituted
+     * @return the template string with episode information substituted and
+     *     hardened as a file name; empty if nothing usable remains
      */
     public static String format(
             final String replacementTemplate,
@@ -135,7 +136,14 @@ public final class EpisodeReplacementFormatter {
 
         result = substituteAirDate(airDate, result);
 
-        return StringUtils.sanitiseTitle(result);
+        final String cleaned = StringUtils.sanitiseTitle(result);
+        if (cleaned.isBlank()) {
+            // Nothing usable came out (blank format, or only empty tokens):
+            // the caller falls back to the original basename.
+            return "";
+        }
+        // Reserved device names ("Aux"), trailing dots/spaces, control chars.
+        return StringUtils.sanitisePathComponent(cleaned);
     }
 
     /**
