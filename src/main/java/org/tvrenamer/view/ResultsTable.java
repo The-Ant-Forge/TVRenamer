@@ -1132,13 +1132,14 @@ public final class ResultsTable
                 continue;
             }
 
-            String extractedShow = episode.getExtractedFilenameShow();
-            if (StringUtils.isBlank(extractedShow)) {
+            // Pending disambiguations are keyed by the override-applied lookup
+            // name, so compare against that, not the extracted name.
+            String queryString = episode.getLookupQueryString();
+            if (queryString == null) {
                 item.setData(SELECT_SHOW_PENDING_KEY, null);
                 continue;
             }
 
-            String queryString = StringUtils.makeQueryString(extractedShow);
             if (!pendingQueryStrings.contains(queryString)) {
                 // No longer pending: clear flag and allow normal proposed-dest rendering.
                 item.setData(SELECT_SHOW_PENDING_KEY, null);

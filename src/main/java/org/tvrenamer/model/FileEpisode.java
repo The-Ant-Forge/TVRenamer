@@ -306,6 +306,16 @@ public class FileEpisode {
     }
 
     /**
+     * @return the query string this episode's lookup is keyed by (the normalized
+     *     override-applied show name), or null if there is no show name
+     */
+    public String getLookupQueryString() {
+        return StringUtils.isBlank(filenameShow)
+            ? null
+            : StringUtils.makeQueryString(filenameShow);
+    }
+
+    /**
      * @param filenameShow the effective show name used for provider lookup (after applying overrides)
      */
     public void setFilenameShow(String filenameShow) {
