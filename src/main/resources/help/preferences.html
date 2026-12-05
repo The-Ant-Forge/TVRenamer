@@ -35,8 +35,12 @@
 
     <h3>Ignore Filenames Containing</h3>
     <p>Comma-separated list of keywords. Files whose name contains any of these words are
-    shown as ignored and not renamed. Only the file's own name is checked, not the folders
-    it sits in. Matching is case-insensitive.</p>
+    shown as ignored and not renamed. Matching is case-insensitive.</p>
+    <p>A file is also ignored when the folder directly holding it is named exactly like a
+    keyword, so with <code>sample</code> a clip at <code>Release\Sample\show.s01e01.mkv</code> is
+    skipped even though its own name looks like the real episode. Other folder names are not
+    checked: a folder merely containing a keyword (such as a show called "Proof of Courage")
+    never hides the files inside it.</p>
     <p>Example: <code>sample,proof,extras</code> would skip files like "show.s01e01.sample.mkv" or
     "show.s01e01.extras.mkv".</p>
     <p>The default value is <code>sample</code>, which filters out sample/preview files.</p>
