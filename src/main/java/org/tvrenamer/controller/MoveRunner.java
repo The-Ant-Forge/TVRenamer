@@ -319,11 +319,16 @@ public class MoveRunner implements Runnable {
      *   the current path of every file in the batch (see {@link #pathKey}),
      *   across all destination directories; these are never treated as
      *   files already at the destination
+     * @param overwrite
+     *   true when Always Overwrite is on: files that existed before the
+     *   batch may then be replaced, so only collisions within the batch
+     *   (two movers targeting the same name) are resolved
      */
     private static void resolveConflicts(
         List<FileMover> listOfMoves,
         String destDir,
-        Set<Path> batchSources
+        Set<Path> batchSources,
+        boolean overwrite
     ) {
         // Group by conflict key (see conflictKey): video files that differ
         // only by extension (.mp4 vs .mkv) conflict with each other, but a
@@ -331,13 +336,27 @@ public class MoveRunner implements Runnable {
         // "Pilot.mkv" + "Pilot.srt" both keep the clean name.
         Map<String, List<FileMover>> groups = new LinkedHashMap<>();
         for (FileMover move : listOfMoves) {
-            getListValue(groups, conflictKey(move)).add(move);
+            // With overwrite on, only an exact name is a collision: a
+            // pre-existing .mp4 never blocked a new .mkv in that mode either.
+            String key = overwrite
+                ? "file:" + String.valueOf(move.getDesiredDestName()).toLowerCase(Locale.ROOT)
+                : conflictKey(move);
+            getListValue(groups, key).add(move);
         }
 
         for (List<FileMover> moves : groups.values()) {
             final String desired = moves.get(0).getDesiredDestName();
             final Set<Path> existing;
-            if (FileUtilities.hasVideoExtension(desired)) {
+            if (overwrite) {
+                // Files from before the batch may be replaced.  Another file
+                // of this batch sitting at the exact name may not: replacing
+                // it would destroy its only copy before it moves.
+                existing = new HashSet<>();
+                Path desiredPath = Paths.get(destDir).resolve(desired);
+                if (batchSources.contains(pathKey(desiredPath))) {
+                    existing.add(desiredPath);
+                }
+            } else if (FileUtilities.hasVideoExtension(desired)) {
                 // Existing videos with the same base name...
                 existing = existingVideoConflictsByBaseName(destDir, baseName(desired));
                 // ...or the same episode identity, so "S01E02" vs "1x02"
@@ -358,7 +377,9 @@ public class MoveRunner implements Runnable {
             // in rename-only mode every file would otherwise find itself (and
             // its siblings) in the folder.  It may move away; if it stays, it
             // is handled as an occupant below.
-            existing.removeIf(p -> batchSources.contains(pathKey(p)));
+            if (!overwrite) {
+                existing.removeIf(p -> batchSources.contains(pathKey(p)));
+            }
 
             // A file already sitting at its desired name occupies that name:
             // it keeps it, and the others are indexed after it, whatever
@@ -540,12 +561,14 @@ public class MoveRunner implements Runnable {
         for (FileMover move : episodes) {
             batchSources.add(pathKey(move.getCurrentPath()));
         }
-        // Skip conflict resolution if user wants to always overwrite.
-        // When overwrite is enabled, FileMover will handle replacing existing files.
-        if (!UserPreferences.getInstance().isAlwaysOverwriteDestination()) {
-            for (Map.Entry<String, List<FileMover>> e : mappings.entrySet()) {
-                resolveConflicts(e.getValue(), e.getKey(), batchSources);
-            }
+        // Always resolve conflicts.  With overwrite on, FileMover replaces
+        // files that existed before the batch, but two files of this batch
+        // must never target the same name: the second would destroy the
+        // first, whose source is already gone.
+        final boolean overwrite =
+            UserPreferences.getInstance().isAlwaysOverwriteDestination();
+        for (Map.Entry<String, List<FileMover>> e : mappings.entrySet()) {
+            resolveConflicts(e.getValue(), e.getKey(), batchSources, overwrite);
         }
 
         // Pre-verify each unique destination directory once to avoid redundant probe files.

@@ -315,7 +315,6 @@ class MoveRunnerBatchTest {
     // ---------- #4: overwrite applies only to files that existed before ----------
 
     @Test
-    @Disabled("pins Round 5 #4; enabled by the fix")
     void overwriteDoesNotLetOneBatchFileDestroyAnother() throws IOException {
         prefs.setAlwaysOverwriteDestination(true);
         Path in = tmp.resolve("input");
