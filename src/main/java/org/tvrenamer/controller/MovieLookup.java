@@ -33,7 +33,7 @@ public final class MovieLookup {
     private static final Logger logger = Logger.getLogger(MovieLookup.class.getName());
 
     static final String NO_KEY_MESSAGE =
-        "Movie lookup needs a TMDB API key (Preferences > Movies)";
+        "Movie lookup needs a TMDB API key (Preferences > Data Sources)";
     static final String NOT_FOUND_MESSAGE = "No matching movie found on TMDB";
 
     /** Lookup outcome callbacks; invoked on a worker thread. */

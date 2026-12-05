@@ -165,7 +165,8 @@ public class Constants {
         "Theme changes apply next time TVRenamer starts.";
     public static final String PROVIDER_LABEL_TEXT = "TV data provider";
     public static final String PROVIDER_TOOLTIP =
-        "Which TheTVDB API to use for looking up shows and episodes.";
+        "Where show and episode information comes from: TVMaze (no key needed)\n" +
+        "or TheTVDB v4 (needs your own API key).";
     public static final String TVDB_V4_KEY_LABEL_TEXT = "TheTVDB v4 API key";
     public static final String TVDB_V4_KEY_TOOLTIP =
         "Your personal TheTVDB v4 API key (required when the v4 provider is selected).";
@@ -242,6 +243,7 @@ public class Constants {
         "Keywords separated by commas or semicolons. Files whose name contains\n" +
         "any of them (case-insensitive) will be skipped and not renamed.\n" +
         "Spaces inside a keyword are kept (\"behind the scenes\" is one keyword).\n" +
+        "A file whose parent folder is named exactly like a keyword is skipped too.\n" +
         "Example: sample,proof,extras";
     public static final String RENAME_TOKEN_TOOLTIP =
         " - These are the possible tokens to make up the\n" +
