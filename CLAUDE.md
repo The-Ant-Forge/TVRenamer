@@ -75,7 +75,8 @@ In code comments, commit messages, release notes, documentation, and test data:
 - **Never use real TV show names.** Use plausible fictional names instead (e.g., "Westmark Academy", "Solar Drift", "The Quiet Ones").
 - **Never name real streaming services, studios, or media companies.** Refer generically or use fictional names.
 - **Never use real release-group or piracy-scene names** in examples (ignore-keyword samples, test filenames). Use neutral tokens like `sample`, `proof`, `extras`.
-- **Exception — media-player compatibility documentation:** naming real media *players/servers* (e.g., in help pages explaining what a metadata tag or subtitle track is useful for) is allowed. That's factual interoperability documentation for legitimately owned media, not an endorsement of any content source. Keep it to player names only.
+- **Exception - functional parsing tokens:** real company or brand names may appear only where the code must recognise them in filenames (e.g., streaming-source tags in the junk-token regex, edition keywords). Never use them in examples, comments, docs prose, or test titles; tooltips and help describe such tokens generically.
+- **Exception — media-player compatibility documentation:** naming real media *players/servers* (e.g., in help pages and the README explaining what a metadata tag or subtitle track is useful for) is allowed. That's factual interoperability documentation for legitimately owned media, not an endorsement of any content source. Keep it to player names only.
 - **Why:** TVRenamer is a tool for organising legitimately owned media. Referencing real shows, services, or scene groups could imply or encourage unlawful use.
 
 ### Balanced analysis
