@@ -86,6 +86,11 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // Never let a test read or write the real ~/.tvrenamer preferences:
+    // UserPreferences resolves its folder from user.home at class load.
+    def testHome = layout.buildDirectory.dir('test-home').get().asFile
+    systemProperty 'user.home', testHome.absolutePath
+    doFirst { testHome.mkdirs() }
 }
 
 application {
