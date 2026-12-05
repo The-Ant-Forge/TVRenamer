@@ -8,7 +8,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.logging.Logger;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
 
 /**
  * The shared HTTP policy for every provider client (TVMaze, TheTVDB v4,
@@ -29,17 +28,17 @@ import org.tvrenamer.controller.tvdb.TvdbV4Transport;
  * <p>When retries run out, the last response is returned (or the last
  * IOException thrown); the client turns it into a transient failure.
  */
-public final class RetryingTransport implements TvdbV4Transport {
+public final class RetryingTransport implements HttpTransport {
 
     private static final Logger logger = Logger.getLogger(RetryingTransport.class.getName());
 
     /** One request, as a retryable action. */
     @FunctionalInterface
     private interface Call {
-        TvdbHttpResponse send() throws IOException;
+        TransportResponse send() throws IOException;
     }
 
-    private final TvdbV4Transport delegate;
+    private final HttpTransport delegate;
     private final RetryPolicy policy;
     private final HostRateLimiter limiter;
     private final HttpClock clock;
@@ -50,7 +49,7 @@ public final class RetryingTransport implements TvdbV4Transport {
      * @param limiter per-host rate limiter, or null for none
      * @param clock time source and sleeper
      */
-    public RetryingTransport(TvdbV4Transport delegate, RetryPolicy policy,
+    public RetryingTransport(HttpTransport delegate, RetryPolicy policy,
                              HostRateLimiter limiter, HttpClock clock) {
         this.delegate = delegate;
         this.policy = policy;
@@ -59,17 +58,17 @@ public final class RetryingTransport implements TvdbV4Transport {
     }
 
     @Override
-    public TvdbHttpResponse post(String url, String jsonBody, Map<String, String> headers)
+    public TransportResponse post(String url, String jsonBody, Map<String, String> headers)
         throws IOException {
         return execute(url, () -> delegate.post(url, jsonBody, headers));
     }
 
     @Override
-    public TvdbHttpResponse get(String url, Map<String, String> headers) throws IOException {
+    public TransportResponse get(String url, Map<String, String> headers) throws IOException {
         return execute(url, () -> delegate.get(url, headers));
     }
 
-    private TvdbHttpResponse execute(String url, Call call) throws IOException {
+    private TransportResponse execute(String url, Call call) throws IOException {
         String host = hostOf(url);
         for (int attempt = 1; ; attempt++) {
             boolean last = attempt >= policy.maxAttempts();
@@ -78,7 +77,7 @@ public final class RetryingTransport implements TvdbV4Transport {
                 if (limiter != null) {
                     limiter.acquire(host);
                 }
-                TvdbHttpResponse resp = call.send();
+                TransportResponse resp = call.send();
                 if (last || !HttpErrors.isRetryable(resp.status())) {
                     return resp;
                 }

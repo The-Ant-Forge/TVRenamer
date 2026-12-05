@@ -5,15 +5,15 @@ import org.junit.jupiter.api.Test;
 import org.tvrenamer.model.EpisodeDataProviderType;
 import org.tvrenamer.model.UserPreferences;
 
-public class TvdbProvidersTest {
+public class EpisodeDataProvidersTest {
     @Test
     public void selectorFollowsPreference() {
         UserPreferences p = UserPreferences.getInstance();
         try {
             p.setEpisodeDataProvider(EpisodeDataProviderType.TVMAZE);
-            assertTrue(TvdbProviders.current() instanceof TvMazeProvider);
+            assertTrue(EpisodeDataProviders.current() instanceof TvMazeProvider);
             p.setEpisodeDataProvider(EpisodeDataProviderType.TVDB_V4);
-            assertTrue(TvdbProviders.current() instanceof TheTVDBv4Provider);
+            assertTrue(EpisodeDataProviders.current() instanceof TheTVDBv4Provider);
         } finally {
             p.setEpisodeDataProvider(EpisodeDataProviderType.TVMAZE);
         }

@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.tvrenamer.controller.tvdb.TvdbV4Client;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.Series;
 import org.tvrenamer.model.ShowName;
 import org.tvrenamer.model.ShowOption;
@@ -22,24 +22,24 @@ public class TheTVDBv4ProviderTest {
         + "\"number\":\"1\",\"name\":\"Pilot\",\"aired\":\"2019-01-01\"}]},\"links\":{}}";
 
     private static TvdbV4Client clientReturning(String searchBody) {
-        TvdbV4Transport t = new TvdbV4Transport() {
-            public TvdbHttpResponse post(String u, String b, java.util.Map<String,String> h) {
-                return new TvdbHttpResponse(200, "{\"data\":{\"token\":\"tok\"}}");
+        HttpTransport t = new HttpTransport() {
+            public TransportResponse post(String u, String b, java.util.Map<String,String> h) {
+                return new TransportResponse(200, "{\"data\":{\"token\":\"tok\"}}");
             }
-            public TvdbHttpResponse get(String u, java.util.Map<String,String> h) {
-                return new TvdbHttpResponse(200, searchBody);
+            public TransportResponse get(String u, java.util.Map<String,String> h) {
+                return new TransportResponse(200, searchBody);
             }
         };
         return new TvdbV4Client(t, () -> "key");
     }
 
     /** Client whose GET responses are decided per-URL by the supplied responder. */
-    private static TvdbV4Client clientForListing(Function<String, TvdbHttpResponse> getResponder) {
-        TvdbV4Transport t = new TvdbV4Transport() {
-            public TvdbHttpResponse post(String u, String b, java.util.Map<String,String> h) {
-                return new TvdbHttpResponse(200, "{\"data\":{\"token\":\"tok\"}}");
+    private static TvdbV4Client clientForListing(Function<String, TransportResponse> getResponder) {
+        HttpTransport t = new HttpTransport() {
+            public TransportResponse post(String u, String b, java.util.Map<String,String> h) {
+                return new TransportResponse(200, "{\"data\":{\"token\":\"tok\"}}");
             }
-            public TvdbHttpResponse get(String u, java.util.Map<String,String> h) {
+            public TransportResponse get(String u, java.util.Map<String,String> h) {
                 return getResponder.apply(u);
             }
         };
@@ -50,7 +50,7 @@ public class TheTVDBv4ProviderTest {
      *  always answers with HTTP 200. Built atop {@link #clientForListing} so both helpers
      *  share one fake-transport implementation. */
     private static TvdbV4Client scriptedClient(Function<String, String> byUrl) {
-        return clientForListing(u -> new TvdbHttpResponse(200, byUrl.apply(u)));
+        return clientForListing(u -> new TransportResponse(200, byUrl.apply(u)));
     }
 
     /** Run {@code body} with the DVD-order preference forced on, then restore it. */
@@ -89,9 +89,9 @@ public class TheTVDBv4ProviderTest {
         // aired ("default") order instead of failing the whole listing.
         TheTVDBv4Provider provider = new TheTVDBv4Provider(clientForListing(url -> {
             if (url.contains("/episodes/dvd")) {
-                return new TvdbHttpResponse(404, "");
+                return new TransportResponse(404, "");
             }
-            return new TvdbHttpResponse(200, AIRED_EPISODES_BODY);
+            return new TransportResponse(200, AIRED_EPISODES_BODY);
         }));
         Series series = Series.createSeries(990201, "Fallback On Error");
         withPreferDvd(() -> provider.getSeriesListing(series));
@@ -104,9 +104,9 @@ public class TheTVDBv4ProviderTest {
         // The other "no DVD ordering" signal: 200 + an empty episode list.
         TheTVDBv4Provider provider = new TheTVDBv4Provider(clientForListing(url -> {
             if (url.contains("/episodes/dvd")) {
-                return new TvdbHttpResponse(200, "{\"data\":{\"episodes\":[]},\"links\":{}}");
+                return new TransportResponse(200, "{\"data\":{\"episodes\":[]},\"links\":{}}");
             }
-            return new TvdbHttpResponse(200, AIRED_EPISODES_BODY);
+            return new TransportResponse(200, AIRED_EPISODES_BODY);
         }));
         Series series = Series.createSeries(990202, "Fallback On Empty");
         withPreferDvd(() -> provider.getSeriesListing(series));
@@ -119,7 +119,7 @@ public class TheTVDBv4ProviderTest {
         // If the aired ("default") fetch itself fails there is nothing left to
         // fall back to, so the error must propagate rather than be swallowed.
         TheTVDBv4Provider provider = new TheTVDBv4Provider(
-            clientForListing(url -> new TvdbHttpResponse(500, "")));
+            clientForListing(url -> new TransportResponse(500, "")));
         Series series = Series.createSeries(990203, "Hard Failure");
         withPreferDvd(() ->
             assertThrows(TVRenamerIOException.class, () -> provider.getSeriesListing(series)));
@@ -165,8 +165,8 @@ public class TheTVDBv4ProviderTest {
         // leave a pre-seeded stale override cleared, and episode fetching must be unaffected.
         TvdbV4Client c = clientForListing(u ->
             u.contains("/translations/")
-                ? new TvdbHttpResponse(404, "")
-                : new TvdbHttpResponse(200, AIRED_EPISODES_BODY));
+                ? new TransportResponse(404, "")
+                : new TransportResponse(200, AIRED_EPISODES_BODY));
         TheTVDBv4Provider provider = new TheTVDBv4Provider(c);
         Series s = Series.createSeries(770103, "Ciudad del Sol");
         s.setDisplayNameOverride("stale");
@@ -191,8 +191,8 @@ public class TheTVDBv4ProviderTest {
         // candidate, fetched directly from /series/{id}.
         TheTVDBv4Provider provider = new TheTVDBv4Provider(clientForListing(u ->
             u.contains("/series/990301")
-                ? new TvdbHttpResponse(200, SERIES_990301_BODY)
-                : new TvdbHttpResponse(200, EMPTY_SEARCH_BODY)));
+                ? new TransportResponse(200, SERIES_990301_BODY)
+                : new TransportResponse(200, EMPTY_SEARCH_BODY)));
         ShowName sn = ShowName.mapShowName("the quiet ones pinned");
         provider.getShowOptions(sn, "990301");
         List<ShowOption> opts = sn.getShowOptions();
@@ -210,7 +210,7 @@ public class TheTVDBv4ProviderTest {
             if (u.contains("/series/")) {
                 seriesCalls.incrementAndGet();
             }
-            return new TvdbHttpResponse(200, search);
+            return new TransportResponse(200, search);
         }));
         ShowName sn = ShowName.mapShowName("solar drift pinned");
         provider.getShowOptions(sn, "990302");
@@ -224,8 +224,8 @@ public class TheTVDBv4ProviderTest {
         // search as a whole: the caller sees the plain search results.
         TheTVDBv4Provider provider = new TheTVDBv4Provider(clientForListing(u ->
             u.contains("/series/")
-                ? new TvdbHttpResponse(404, "")
-                : new TvdbHttpResponse(200, EMPTY_SEARCH_BODY)));
+                ? new TransportResponse(404, "")
+                : new TransportResponse(200, EMPTY_SEARCH_BODY)));
         ShowName sn = ShowName.mapShowName("westmark academy pinned");
         provider.getShowOptions(sn, "990303");
         assertTrue(sn.getShowOptions().isEmpty());
@@ -241,7 +241,7 @@ public class TheTVDBv4ProviderTest {
             if (u.contains("/series/")) {
                 seriesCalls.incrementAndGet();
             }
-            return new TvdbHttpResponse(200, EMPTY_SEARCH_BODY);
+            return new TransportResponse(200, EMPTY_SEARCH_BODY);
         }));
         ShowName sn = ShowName.mapShowName("ciudad del sol pinned");
         provider.getShowOptions(sn, "1/episodes/default");
@@ -272,12 +272,12 @@ public class TheTVDBv4ProviderTest {
         UserPreferences.getInstance().setTitleLanguage(TitleLanguage.ENGLISH);
         TheTVDBv4Provider provider = new TheTVDBv4Provider(clientForListing(u -> {
             if (u.contains("/episodes/default/eng")) {
-                return new TvdbHttpResponse(200, ENG_EPISODES_MISSING_TITLE);
+                return new TransportResponse(200, ENG_EPISODES_MISSING_TITLE);
             }
             if (u.contains("/episodes/default?")) {
-                return new TvdbHttpResponse(200, ORIGINAL_EPISODES);
+                return new TransportResponse(200, ORIGINAL_EPISODES);
             }
-            return new TvdbHttpResponse(404, "");
+            return new TransportResponse(404, "");
         }));
         Series s = Series.createSeries(990501, "Solar Drift");
         provider.getSeriesListing(s);
@@ -294,8 +294,8 @@ public class TheTVDBv4ProviderTest {
         UserPreferences.getInstance().setTitleLanguage(TitleLanguage.ENGLISH);
         TheTVDBv4Provider provider = new TheTVDBv4Provider(clientForListing(u ->
             u.contains("/episodes/default/eng")
-                ? new TvdbHttpResponse(200, ENG_EPISODES_MISSING_TITLE)
-                : new TvdbHttpResponse(500, "")));
+                ? new TransportResponse(200, ENG_EPISODES_MISSING_TITLE)
+                : new TransportResponse(500, "")));
         Series s = Series.createSeries(990502, "Solar Drift");
         provider.getSeriesListing(s);
         assertFalse(s.noEpisodes());

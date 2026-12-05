@@ -1,4 +1,4 @@
-package org.tvrenamer.controller.tvdb;
+package org.tvrenamer.controller.net;
 
 import java.io.IOException;
 import java.net.URI;
@@ -15,7 +15,7 @@ import java.util.Map;
  * {@code controller.net.SharedHttp.transport()}, which adds the shared rate
  * limit and retries on top of this.
  */
-public class JdkHttpTransport implements TvdbV4Transport {
+public class JdkHttpTransport implements HttpTransport {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
@@ -24,7 +24,7 @@ public class JdkHttpTransport implements TvdbV4Transport {
         .build();
 
     @Override
-    public TvdbHttpResponse post(String url, String jsonBody, Map<String, String> headers)
+    public TransportResponse post(String url, String jsonBody, Map<String, String> headers)
         throws IOException {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
             .timeout(TIMEOUT)
@@ -34,7 +34,7 @@ public class JdkHttpTransport implements TvdbV4Transport {
     }
 
     @Override
-    public TvdbHttpResponse get(String url, Map<String, String> headers) throws IOException {
+    public TransportResponse get(String url, Map<String, String> headers) throws IOException {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
             .timeout(TIMEOUT)
             .GET();
@@ -42,7 +42,7 @@ public class JdkHttpTransport implements TvdbV4Transport {
         return send(b.build());
     }
 
-    private TvdbHttpResponse send(HttpRequest req) throws IOException {
+    private TransportResponse send(HttpRequest req) throws IOException {
         try {
             HttpResponse<String> resp =
                 client.send(req, HttpResponse.BodyHandlers.ofString());
@@ -52,7 +52,7 @@ public class JdkHttpTransport implements TvdbV4Transport {
                     headers.put(name.toLowerCase(Locale.ROOT), values.get(0));
                 }
             });
-            return new TvdbHttpResponse(resp.statusCode(), resp.body(), headers);
+            return new TransportResponse(resp.statusCode(), resp.body(), headers);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted", e);

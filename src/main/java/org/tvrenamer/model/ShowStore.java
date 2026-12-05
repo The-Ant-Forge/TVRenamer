@@ -12,7 +12,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.ShowInformationListener;
-import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.EpisodeDataProviders;
 
 /**
  * ShowStore -- maps strings to Show objects.<p>
@@ -519,7 +519,7 @@ public class ShowStore {
         ShowName searchName = ShowName.searchOnly(lookupName);
         String queryString = searchName.getQueryString();
         String pinnedId = prefs.resolveDisambiguatedSeriesId(queryString);
-        TvdbProviders.current().getShowOptions(searchName, pinnedId);
+        EpisodeDataProviders.current().getShowOptions(searchName, pinnedId);
         List<ShowOption> options = searchName.getShowOptions();
         return new PendingDisambiguation(
             queryString,
@@ -565,7 +565,7 @@ public class ShowStore {
                     String preferredId = prefs.resolveDisambiguatedSeriesId(
                         queryString
                     );
-                    TvdbProviders.forType(provider).getShowOptions(showName, preferredId);
+                    EpisodeDataProviders.forType(provider).getShowOptions(showName, preferredId);
 
                     // Unified decision: use shared evaluator to decide whether we can
                     // auto-resolve or must prompt. This keeps runtime behavior aligned

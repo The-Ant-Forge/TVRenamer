@@ -8,8 +8,8 @@ import java.util.Map;
 import org.tvrenamer.controller.net.HttpErrors;
 import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.net.SharedHttp;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
 
@@ -25,7 +25,7 @@ public class TmdbClient {
 
     static final String BASE_URL = "https://api.themoviedb.org/3";
 
-    private final TvdbV4Transport transport;
+    private final HttpTransport transport;
     private final String credential;
 
     public TmdbClient(String credential) {
@@ -33,7 +33,7 @@ public class TmdbClient {
     }
 
     // Test seam: inject a transport.
-    public TmdbClient(TvdbV4Transport transport, String credential) {
+    public TmdbClient(HttpTransport transport, String credential) {
         this.transport = transport;
         this.credential = (credential == null) ? "" : credential.trim();
     }
@@ -95,7 +95,7 @@ public class TmdbClient {
             url += (pathAndQuery.contains("?") ? "&" : "?") + "api_key=" + enc(credential);
         }
         // Errors report pathAndQuery, never url: url may carry the API key.
-        TvdbHttpResponse resp;
+        TransportResponse resp;
         try {
             resp = transport.get(url, headers);
         } catch (IOException e) {

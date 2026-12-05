@@ -6,34 +6,35 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tvrenamer.controller.net.KeyCheck;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.TVRenamerIOException;
 
 public class TvdbV4ClientTest {
 
     /** Scriptable transport: returns queued responses, records requests. */
-    static final class FakeTransport implements TvdbV4Transport {
+    static final class FakeTransport implements HttpTransport {
         final List<String> calls = new ArrayList<>();
-        final List<TvdbHttpResponse> getQueue = new ArrayList<>();
+        final List<TransportResponse> getQueue = new ArrayList<>();
         int logins = 0;
         /** When set, returned as the login response body instead of the default success shape. */
         String loginBodyOverride;
 
         @Override
-        public TvdbHttpResponse post(String url, String body, Map<String, String> h) {
+        public TransportResponse post(String url, String body, Map<String, String> h) {
             calls.add("POST " + url);
             if (url.endsWith("/login")) {
                 logins++;
                 if (loginBodyOverride != null) {
-                    return new TvdbHttpResponse(200, loginBodyOverride);
+                    return new TransportResponse(200, loginBodyOverride);
                 }
-                return new TvdbHttpResponse(200, "{\"status\":\"success\",\"data\":{\"token\":\"tok" + logins + "\"}}");
+                return new TransportResponse(200, "{\"status\":\"success\",\"data\":{\"token\":\"tok" + logins + "\"}}");
             }
-            return new TvdbHttpResponse(404, "");
+            return new TransportResponse(404, "");
         }
 
         @Override
-        public TvdbHttpResponse get(String url, Map<String, String> h) {
+        public TransportResponse get(String url, Map<String, String> h) {
             calls.add("GET " + url + " auth=" + h.get("Authorization"));
             return getQueue.remove(0);
         }
@@ -42,8 +43,8 @@ public class TvdbV4ClientTest {
     @Test
     public void loginOnceThenReuseToken() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(200, "{\"ok\":1}"));
-        t.getQueue.add(new TvdbHttpResponse(200, "{\"ok\":2}"));
+        t.getQueue.add(new TransportResponse(200, "{\"ok\":1}"));
+        t.getQueue.add(new TransportResponse(200, "{\"ok\":2}"));
         TvdbV4Client c = new TvdbV4Client(t, () -> "key");
 
         c.searchSeriesJson("solar drift");
@@ -56,8 +57,8 @@ public class TvdbV4ClientTest {
     @Test
     public void reloginAndRetryOn401() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(401, ""));           // first GET: expired
-        t.getQueue.add(new TvdbHttpResponse(200, "{\"ok\":1}")); // retry after re-login
+        t.getQueue.add(new TransportResponse(401, ""));           // first GET: expired
+        t.getQueue.add(new TransportResponse(200, "{\"ok\":1}")); // retry after re-login
         TvdbV4Client c = new TvdbV4Client(t, () -> "key");
 
         String body = c.searchSeriesJson("solar drift");
@@ -68,8 +69,8 @@ public class TvdbV4ClientTest {
     @Test
     public void secondConsecutive401Throws() {
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(401, ""));
-        t.getQueue.add(new TvdbHttpResponse(401, ""));
+        t.getQueue.add(new TransportResponse(401, ""));
+        t.getQueue.add(new TransportResponse(401, ""));
         TvdbV4Client c = new TvdbV4Client(t, () -> "key");
         assertThrows(TVRenamerIOException.class, () -> c.searchSeriesJson("x"));
     }
@@ -101,7 +102,7 @@ public class TvdbV4ClientTest {
     @Test
     public void episodesUrlIncludesLanguageSegmentWhenProvided() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(200, "{\"data\":{\"episodes\":[]}}"));
+        t.getQueue.add(new TransportResponse(200, "{\"data\":{\"episodes\":[]}}"));
         TvdbV4Client c = new TvdbV4Client(t, () -> "key");
         c.episodesJson(555, "default", "eng", 0);
         assertTrue(t.calls.stream().anyMatch(
@@ -112,7 +113,7 @@ public class TvdbV4ClientTest {
     @Test
     public void episodesUrlOmitsLanguageSegmentWhenNull() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(200, "{\"data\":{\"episodes\":[]}}"));
+        t.getQueue.add(new TransportResponse(200, "{\"data\":{\"episodes\":[]}}"));
         TvdbV4Client c = new TvdbV4Client(t, () -> "key");
         c.episodesJson(555, "default", null, 0);
         assertTrue(t.calls.stream().anyMatch(
@@ -124,7 +125,7 @@ public class TvdbV4ClientTest {
     @Test
     public void seriesTranslationUrlIsCorrect() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(200, "{\"data\":{\"name\":\"Sun City\",\"language\":\"eng\"}}"));
+        t.getQueue.add(new TransportResponse(200, "{\"data\":{\"name\":\"Sun City\",\"language\":\"eng\"}}"));
         TvdbV4Client c = new TvdbV4Client(t, () -> "key");
         String json = c.seriesTranslationJson(555, "eng");
         assertTrue(t.calls.stream().anyMatch(s -> s.contains("/series/555/translations/eng")),
@@ -133,13 +134,13 @@ public class TvdbV4ClientTest {
     }
 
     /** Transport whose login answers with the given status. */
-    private static TvdbV4Transport loginAnswering(int status) {
-        return new TvdbV4Transport() {
-            public TvdbHttpResponse post(String url, String body, Map<String, String> h) {
-                return new TvdbHttpResponse(status, "");
+    private static HttpTransport loginAnswering(int status) {
+        return new HttpTransport() {
+            public TransportResponse post(String url, String body, Map<String, String> h) {
+                return new TransportResponse(status, "");
             }
-            public TvdbHttpResponse get(String url, Map<String, String> h) {
-                return new TvdbHttpResponse(200, "{\"data\":[]}");
+            public TransportResponse get(String url, Map<String, String> h) {
+                return new TransportResponse(200, "{\"data\":[]}");
             }
         };
     }
@@ -151,38 +152,38 @@ public class TvdbV4ClientTest {
         assertEquals(KeyCheck.UNREACHABLE,
             new TvdbV4Client(loginAnswering(503), () -> "key").checkKey(),
             "a server error must not be reported as a rejected key");
-        TvdbV4Transport timeout = new TvdbV4Transport() {
-            public TvdbHttpResponse post(String url, String body, Map<String, String> h)
+        HttpTransport timeout = new HttpTransport() {
+            public TransportResponse post(String url, String body, Map<String, String> h)
                 throws java.io.IOException {
                 throw new java.net.http.HttpTimeoutException("timed out");
             }
-            public TvdbHttpResponse get(String url, Map<String, String> h) {
+            public TransportResponse get(String url, Map<String, String> h) {
                 throw new UnsupportedOperationException();
             }
         };
         assertEquals(KeyCheck.UNREACHABLE, new TvdbV4Client(timeout, () -> "key").checkKey());
         FakeTransport ok = new FakeTransport();
-        ok.getQueue.add(new TvdbHttpResponse(200, "{\"data\":[]}"));
+        ok.getQueue.add(new TransportResponse(200, "{\"data\":[]}"));
         assertEquals(KeyCheck.VALID, new TvdbV4Client(ok, () -> "key").checkKey());
     }
 
     /** Login answers 401 to every key except the one in {@code goodKey}. */
-    static final class KeyedTransport implements TvdbV4Transport {
+    static final class KeyedTransport implements HttpTransport {
         int logins = 0;
         String goodKey = "good";
 
         @Override
-        public TvdbHttpResponse post(String url, String body, Map<String, String> h) {
+        public TransportResponse post(String url, String body, Map<String, String> h) {
             logins++;
             if (body.contains("\"" + goodKey + "\"")) {
-                return new TvdbHttpResponse(200, "{\"data\":{\"token\":\"tok" + logins + "\"}}");
+                return new TransportResponse(200, "{\"data\":{\"token\":\"tok" + logins + "\"}}");
             }
-            return new TvdbHttpResponse(401, "");
+            return new TransportResponse(401, "");
         }
 
         @Override
-        public TvdbHttpResponse get(String url, Map<String, String> h) {
-            return new TvdbHttpResponse(200, "{}");
+        public TransportResponse get(String url, Map<String, String> h) {
+            return new TransportResponse(200, "{}");
         }
     }
 

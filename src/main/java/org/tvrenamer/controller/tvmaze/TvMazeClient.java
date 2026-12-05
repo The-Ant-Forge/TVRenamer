@@ -6,8 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.tvrenamer.controller.net.HttpErrors;
 import org.tvrenamer.controller.net.SharedHttp;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.TVRenamerIOException;
 
 /**
@@ -18,14 +18,14 @@ public class TvMazeClient {
 
     static final String BASE_URL = "https://api.tvmaze.com";
 
-    private final TvdbV4Transport transport;
+    private final HttpTransport transport;
 
     public TvMazeClient() {
         this(SharedHttp.transport());
     }
 
     // Test seam: inject a transport.
-    public TvMazeClient(TvdbV4Transport transport) {
+    public TvMazeClient(HttpTransport transport) {
         this.transport = transport;
     }
 
@@ -44,7 +44,7 @@ public class TvMazeClient {
 
     private String get(String path) throws TVRenamerIOException {
         Map<String, String> headers = Map.of("Accept", "application/json");
-        TvdbHttpResponse resp;
+        TransportResponse resp;
         try {
             resp = transport.get(BASE_URL + path, headers);
         } catch (IOException e) {

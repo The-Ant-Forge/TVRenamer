@@ -11,7 +11,8 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import org.tvrenamer.controller.net.HttpErrors;
 import org.tvrenamer.controller.net.KeyCheck;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
 
@@ -22,7 +23,7 @@ public class TvdbV4Client {
 
     private static final Gson GSON = new Gson();
 
-    private final TvdbV4Transport transport;
+    private final HttpTransport transport;
     private final Supplier<String> apiKeySupplier;
     private final Object loginLock = new Object();
     private volatile String token;
@@ -31,7 +32,7 @@ public class TvdbV4Client {
     /** A key value TheTVDB answered 401 to; not re-sent until the key changes. */
     private volatile String rejectedKey;
 
-    public TvdbV4Client(TvdbV4Transport transport, Supplier<String> apiKeySupplier) {
+    public TvdbV4Client(HttpTransport transport, Supplier<String> apiKeySupplier) {
         this.transport = transport;
         this.apiKeySupplier = apiKeySupplier;
     }
@@ -95,7 +96,7 @@ public class TvdbV4Client {
         Map<String, String> headers = jsonHeaders();
         String body = GSON.toJson(Map.of("apikey", key));
         try {
-            TvdbHttpResponse resp = transport.post(BASE_URL + "/login", body, headers);
+            TransportResponse resp = transport.post(BASE_URL + "/login", body, headers);
             if (resp.status() == 401) {
                 rejectedKey = key;
                 token = null;
@@ -169,7 +170,7 @@ public class TvdbV4Client {
         ensureLoggedIn();
         try {
             String tokenForRequest = token;
-            TvdbHttpResponse resp = transport.get(BASE_URL + path, authHeaders(tokenForRequest));
+            TransportResponse resp = transport.get(BASE_URL + path, authHeaders(tokenForRequest));
             if (resp.status() == 401) {
                 // token expired (or about to be): re-login once, unless
                 // another thread already refreshed it, then retry once.

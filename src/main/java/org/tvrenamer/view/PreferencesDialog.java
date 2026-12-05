@@ -35,7 +35,7 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Text;
-import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.EpisodeDataProviders;
 import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.subtitle.SubtitleLanguages;
@@ -2483,7 +2483,7 @@ class PreferencesDialog extends Dialog {
 
             ShowName sn = ShowName.mapShowName(queryString);
             try {
-                TvdbProviders.current().getShowOptions(sn, seriesId);
+                EpisodeDataProviders.current().getShowOptions(sn, seriesId);
             } catch (Exception e) {
                 return ValidationResult.invalid(
                     "Cannot validate (provider unavailable)"
@@ -2513,7 +2513,7 @@ class PreferencesDialog extends Dialog {
         ShowName sn = ShowName.mapShowName(replacementText);
         String pinnedId = prefs.resolveDisambiguatedSeriesId(queryString);
         try {
-            TvdbProviders.current().getShowOptions(sn, pinnedId);
+            EpisodeDataProviders.current().getShowOptions(sn, pinnedId);
         } catch (Exception e) {
             return ValidationResult.invalid(
                 "Cannot validate (provider unavailable)"

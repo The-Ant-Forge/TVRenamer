@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.controller.tvmaze.TvMazeClient;
 import org.tvrenamer.model.Series;
 import org.tvrenamer.model.ShowName;
@@ -14,12 +14,12 @@ import org.tvrenamer.model.ShowOption;
 public class TvMazeProviderTest {
 
     private static TvMazeClient clientReturning(java.util.function.Function<String,String> byUrl) {
-        TvdbV4Transport t = new TvdbV4Transport() {
-            public TvdbHttpResponse post(String u, String b, Map<String,String> h) {
-                return new TvdbHttpResponse(405, "");
+        HttpTransport t = new HttpTransport() {
+            public TransportResponse post(String u, String b, Map<String,String> h) {
+                return new TransportResponse(405, "");
             }
-            public TvdbHttpResponse get(String u, Map<String,String> h) {
-                return new TvdbHttpResponse(200, byUrl.apply(u));
+            public TransportResponse get(String u, Map<String,String> h) {
+                return new TransportResponse(200, byUrl.apply(u));
             }
         };
         return new TvMazeClient(t);

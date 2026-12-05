@@ -4,7 +4,7 @@ import org.tvrenamer.model.EpisodeDataProviderType;
 import org.tvrenamer.model.UserPreferences;
 
 /** Returns the active EpisodeDataProvider based on the user preference. */
-public final class TvdbProviders {
+public final class EpisodeDataProviders {
 
     private static final EpisodeDataProvider TVMAZE = new TvMazeProvider();
     private static final EpisodeDataProvider V4 = new TheTVDBv4Provider();
@@ -12,7 +12,7 @@ public final class TvdbProviders {
     /** Test seam: when set, returned in place of the real providers. */
     private static volatile EpisodeDataProvider testOverride = null;
 
-    private TvdbProviders() {}
+    private EpisodeDataProviders() {}
 
     public static EpisodeDataProvider current() {
         return forType(UserPreferences.getInstance().getEpisodeDataProvider());

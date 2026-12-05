@@ -61,7 +61,7 @@ public class ListingsLookup {
             try {
                 // The provider the series id came from, not whichever is
                 // current: a switch may have happened since the search.
-                TvdbProviders.forType(series.getProvider()).getSeriesListing(series);
+                EpisodeDataProviders.forType(series.getProvider()).getSeriesListing(series);
                 return true;
             } catch (TVRenamerIOException e) {
                 series.listingsFailed(e);
