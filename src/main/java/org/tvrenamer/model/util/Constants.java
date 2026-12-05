@@ -291,6 +291,13 @@ public class Constants {
     public static final String NO_TEXT_AFTER_CLOSING_QUOTE =
         "Cannot insert text after " + "the closing double quote";
 
+    // Labels of the main window's action button, by what a click will do.
+    // The help pages quote these; HelpDocsConsistencyTest keeps them in step.
+    public static final String ACTION_DRY_RUN_LABEL = "Dry Run";
+    public static final String ACTION_RENAME_LABEL = "Rename";
+    public static final String ACTION_MOVE_LABEL = "Move";
+    public static final String ACTION_FULL_LABEL = "Full";
+
     // ---- Update checker messages ----
 
     public static final String UPDATE_TEXT = "Check for Updates...";

@@ -2092,13 +2092,13 @@ public final class ResultsTable
         // - Full (rename + move)
         String label;
         if (!doRename && !doMove) {
-            label = "Dry Run";
+            label = ACTION_DRY_RUN_LABEL;
         } else if (doRename && !doMove) {
-            label = "Rename";
+            label = ACTION_RENAME_LABEL;
         } else if (!doRename && doMove) {
-            label = "Move";
+            label = ACTION_MOVE_LABEL;
         } else {
-            label = "Full";
+            label = ACTION_FULL_LABEL;
         }
         b.setText(label);
 
