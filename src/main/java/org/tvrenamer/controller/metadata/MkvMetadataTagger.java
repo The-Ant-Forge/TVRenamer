@@ -355,7 +355,11 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
      * @return the names, or null when they could not be listed
      */
     private List<String> existingCoverNames(String mkvpropedit, Path videoFile) {
-        List<String> cmd = List.of(mkvmergeBeside(mkvpropedit), "-J", videoFile.toString());
+        String mkvmerge = mkvmergeBeside(mkvpropedit);
+        if (mkvmerge == null) {
+            return null;
+        }
+        List<String> cmd = List.of(mkvmerge, "-J", videoFile.toString());
         try {
             ProcessRunner.Result result = runOp.run(cmd, PROCESS_TIMEOUT_SECONDS);
             if (result == null || !result.success()) {
@@ -368,7 +372,7 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
         }
     }
 
-    /** mkvmerge in the same folder as mkvpropedit, else plain "mkvmerge" (PATH). */
+    /** mkvmerge in the same folder as mkvpropedit, else mkvmerge resolved on PATH to an absolute path, or null. */
     static String mkvmergeBeside(String mkvpropedit) {
         Path parent = Path.of(mkvpropedit).getParent();
         if (parent != null) {
