@@ -82,10 +82,10 @@ public class MoveTest {
             .seasonNumString("7")
             .episodeNumString("04")
             .filenameSuffix(".mp4")
-            .episodeTitle("Rebel Appliance")
+            .episodeTitle("Rowdy Appliance")
             .episodeId("900202")
             .replacementMask("S%0sE%0e %t")
-            .expectedReplacement("S07E04 Rebel Appliance")
+            .expectedReplacement("S07E04 Rowdy Appliance")
             .build();
 
     @TempDir

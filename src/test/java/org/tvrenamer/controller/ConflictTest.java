@@ -37,11 +37,11 @@ public class ConflictTest extends MoveTest {
             .seasonNumString("3")
             .episodeNumString("22")
             .filenameSuffix(".mp4")
-            .episodeTitle("The Staircase Implementation")
+            .episodeTitle("The Ladder Implementation")
             .episodeId("900201")
             .replacementMask("%S S%0sE%0e %t")
             .expectedReplacement(
-                "The Cosmic Array Theory S03E22 The Staircase Implementation"
+                "The Cosmic Array Theory S03E22 The Ladder Implementation"
             )
             .build();
 

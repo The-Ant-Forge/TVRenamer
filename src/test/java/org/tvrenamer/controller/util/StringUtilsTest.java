@@ -237,84 +237,84 @@ public class StringUtilsTest {
         assertEquals("If.I.Do...I.Do", makeDotTitle("If I Do... I Do"));
         assertEquals("#HappyHolograms", makeDotTitle("#HappyHolograms"));
         assertEquals(
-            "'Twas.the.Nightmare.Before.Christmas",
-            makeDotTitle("'Twas the Nightmare Before Christmas")
+            "'Twas.the.Lantern.Before.Midsummer",
+            makeDotTitle("'Twas the Lantern Before Midsummer")
         );
         assertEquals("1%", makeDotTitle("1%"));
         assertEquals("200(1)", makeDotTitle("200 (1)"));
         assertEquals(
-            "Helen.Keller!The.Musical",
-            makeDotTitle("Helen Keller! The Musical")
+            "Marta.Quill!The.Opera",
+            makeDotTitle("Marta Quill! The Opera")
         );
         assertEquals(
-            "And.in.Case.I.Don't.See.Ya",
-            makeDotTitle("And in Case I Don't See Ya")
+            "And.in.Case.You.Don't.Hear.Me",
+            makeDotTitle("And in Case You Don't Hear Me")
         );
         assertEquals(
-            "Are.You.There.God.It's.Me,Jesus",
-            makeDotTitle("Are You There God It's Me, Jesus")
+            "Are.You.There.Moon.It's.Me,Pavel",
+            makeDotTitle("Are You There Moon It's Me, Pavel")
         );
         assertEquals(
-            "The.Return.of.Dorothy's.Ex(a.k.a.Stan's.Return)",
-            makeDotTitle("The Return of Dorothy's Ex (a.k.a. Stan's Return)")
+            "The.Return.of.Marlowe's.Ex(a.k.a.Ned's.Return)",
+            makeDotTitle("The Return of Marlowe's Ex (a.k.a. Ned's Return)")
         );
         assertEquals(
-            "Girls.Just.Wanna.Have.Fun...Before.They.Die",
-            makeDotTitle("Girls Just Wanna Have Fun... Before They Die")
+            "Crews.Just.Wanna.Sail...Before.They.Sink",
+            makeDotTitle("Crews Just Wanna Sail... Before They Sink")
         );
         assertEquals(
-            "Terrance&Phillip.in'Not.Without.My.Anus'",
-            makeDotTitle("Terrance & Phillip in 'Not Without My Anus'")
+            "Barnaby&Wick.in'Not.Without.My.Umbrella'",
+            makeDotTitle("Barnaby & Wick in 'Not Without My Umbrella'")
         );
         assertEquals("B&B's.B'n.B", makeDotTitle("B & B's B'n B"));
-        assertEquals("AWESOM-O", makeDotTitle("AWESOM-O"));
+        assertEquals("ROBOTR-X", makeDotTitle("ROBOTR-X"));
         assertEquals(
-            "Coon.2-Hindsight(1)",
-            makeDotTitle("Coon 2 - Hindsight (1)")
+            "Ranger.2-Hindsight(1)",
+            makeDotTitle("Ranger 2 - Hindsight (1)")
         );
-        assertEquals("Class.Pre-Union", makeDotTitle("Class Pre-Union"));
-        assertEquals("D-Yikes!", makeDotTitle("D-Yikes!"));
+        assertEquals("Cabin.Pre-Union", makeDotTitle("Cabin Pre-Union"));
+        assertEquals("Q-Whoops!", makeDotTitle("Q-Whoops!"));
         assertEquals(
-            "Ebbtide.VI-The.Wrath.of.Stan",
-            makeDotTitle("Ebbtide VI - The Wrath of Stan")
-        );
-        assertEquals(
-            "Goth.Kids.3-Dawn.of.the.Posers",
-            makeDotTitle("Goth Kids 3 - Dawn of the Posers")
+            "Lowtide.VII-The.Wrath.of.Ned",
+            makeDotTitle("Lowtide VII - The Wrath of Ned")
         );
         assertEquals(
-            "Jerry-Portrait.of.a.Video.Junkie",
-            makeDotTitle("Jerry - Portrait of a Video Junkie")
-        );
-        assertEquals("Musso-a.Wedding", makeDotTitle("Musso - a Wedding"));
-        assertEquals(
-            "Poetic.License-An.Ode.to.Holden.Caulfield",
-            makeDotTitle("Poetic License - An Ode to Holden Caulfield")
+            "Moth.Kids.3-Dawn.of.the.Pretenders",
+            makeDotTitle("Moth Kids 3 - Dawn of the Pretenders")
         );
         assertEquals(
-            "Sixteen.Candles.and.400-lb.Men",
-            makeDotTitle("Sixteen Candles and 400-lb. Men")
+            "Gerald-Portrait.of.a.Radio.Hoarder",
+            makeDotTitle("Gerald - Portrait of a Radio Hoarder")
+        );
+        assertEquals("Tarsi-a.Wedding", makeDotTitle("Tarsi - a Wedding"));
+        assertEquals(
+            "Poetic.License-An.Ode.to.Harlan.Crowfield",
+            makeDotTitle("Poetic License - An Ode to Harlan Crowfield")
         );
         assertEquals(
-            "Slapsgiving.2-Revenge.of.the.Slap",
-            makeDotTitle("Slapsgiving 2 - Revenge of the Slap")
+            "Seventeen.Lanterns.and.300-lb.Sailors",
+            makeDotTitle("Seventeen Lanterns and 300-lb. Sailors")
         );
         assertEquals(
-            "Valentine's.Day.4-Twisted.Sister",
-            makeDotTitle("Valentine's Day 4 - Twisted Sister")
+            "Pranksmas.2-Revenge.of.the.Prank",
+            makeDotTitle("Pranksmas 2 - Revenge of the Prank")
+        );
+        assertEquals(
+            "Founder's.Day.4-Twisted.Cousin",
+            makeDotTitle("Founder's Day 4 - Twisted Cousin")
         );
         assertEquals(
             "Ro\\$e.Love\\$Mile\\$",
             makeDotTitle("Ro\\$e Love\\$ Mile\\$")
         );
         assertEquals(
-            "Believe.it.or.Not,Joe's.Walking.on.Air",
-            makeDotTitle("Believe it or Not, Joe's Walking on Air")
+            "Believe.it.or.Not,Ray's.Floating.on.Air",
+            makeDotTitle("Believe it or Not, Ray's Floating on Air")
         );
-        assertEquals("Eek,A.Penis!", makeDotTitle("Eek, A Penis!"));
+        assertEquals("Eek,A.Weasel!", makeDotTitle("Eek, A Weasel!"));
         assertEquals(
-            "I.Love.You,Donna.Karan(1)",
-            makeDotTitle("I Love You, Donna Karan (1)")
+            "I.Love.You,Greta.Voss(1)",
+            makeDotTitle("I Love You, Greta Voss (1)")
         );
     }
 
