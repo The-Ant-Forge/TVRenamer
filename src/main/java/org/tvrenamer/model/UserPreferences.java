@@ -380,7 +380,7 @@ public class UserPreferences {
         }
         val = scalars.get("movieDestDir");
         if (val != null) {
-            p.movieDestDir = val.trim();
+            p.movieDestDir = cleanFolderText(val);
         }
         val = scalars.get("movieReplacementMask");
         if (val != null && !val.isBlank()) {
@@ -836,11 +836,37 @@ public class UserPreferences {
         if (movieDestDir.isBlank()) {
             return destDirPath;
         }
-        return Paths.get(movieDestDir);
+        try {
+            return Paths.get(movieDestDir);
+        } catch (java.nio.file.InvalidPathException e) {
+            // The dialog validates at Save; this guards hand-edited files.
+            // Never throw here: it runs on the UI thread for every movie row.
+            logger.warning("Invalid movie folder '" + movieDestDir
+                + "'; movies stay where they are: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Clean a folder path as typed or pasted: trims it and removes one pair
+     * of surrounding double quotes (Explorer's "Copy as path" adds them).
+     *
+     * @param text the text; may be null
+     * @return the cleaned text, never null
+     */
+    public static String cleanFolderText(String text) {
+        if (text == null) {
+            return "";
+        }
+        String t = text.trim();
+        if (t.length() >= 2 && t.startsWith("\"") && t.endsWith("\"")) {
+            t = t.substring(1, t.length() - 1).trim();
+        }
+        return t;
     }
 
     public void setMovieDestinationDirectory(String dir) {
-        String resolved = (dir == null) ? "" : dir.trim();
+        String resolved = cleanFolderText(dir);
         if (valuesAreDifferent(this.movieDestDir, resolved)) {
             this.movieDestDir = resolved;
             preferenceChanged(UserPreference.MOVIE_SETTINGS);

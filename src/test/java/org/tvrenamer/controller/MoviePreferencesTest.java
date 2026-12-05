@@ -118,4 +118,30 @@ class MoviePreferencesTest {
         t2.queue.add(new TvdbHttpResponse(401, "{}"));
         assertFalse(new OmdbClient(t2, "bad").validateKey());
     }
+
+    @Test
+    void movieFolderQuotesStripped() {
+        assertEquals("D:/Media", UserPreferences.cleanFolderText("  \"D:/Media\"  "));
+        assertEquals("D:/Media", UserPreferences.cleanFolderText("D:/Media"));
+        assertEquals("", UserPreferences.cleanFolderText(null));
+        assertEquals("\"", UserPreferences.cleanFolderText("\""));
+
+        UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);
+        prefs.setMovieDestinationDirectory("\"D:/Media/Films\"");
+        assertEquals("D:/Media/Films", prefs.getMovieDestinationDirectoryName());
+    }
+
+    @Test
+    void invalidMovieFolderNeverThrows(@TempDir Path tmp) {
+        // A hand-edited prefs file can hold a folder Windows cannot parse.
+        UserPreferences prefs = UserPreferences.fromParsedXml(
+            Map.of("moveSelected", "true",
+                "destDir", tmp.toString(),
+                "movieDestDir", "D:/Films|<bad>?"),
+            null, null, null);
+        Path dir = prefs.getMovieDestinationDirectory(); // must not throw
+        if (dir == null) {
+            assertTrue(prefs.isMoveSelected(), "null means: leave movies in place");
+        }
+    }
 }

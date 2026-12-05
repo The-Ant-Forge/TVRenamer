@@ -2105,6 +2105,23 @@ class PreferencesDialog extends Dialog {
             }
         }
 
+        // Same check for the movie folder (blank means "same as TV").
+        if (movieSections != null) {
+            final String badMovieDir = movieSections.validateMovieFolder(moveSelected);
+            if (badMovieDir != null) {
+                MessageBox box = new MessageBox(
+                    preferencesShell,
+                    SWT.ICON_ERROR | SWT.OK
+                );
+                box.setText(ERROR_LABEL);
+                box.setMessage(
+                    CANT_CREATE_DEST + ": '" + badMovieDir + "'. " + MOVE_NOT_POSSIBLE
+                );
+                box.open();
+                return false;
+            }
+        }
+
         // Update the preferences object from the UI control values
         prefs.setSeasonPrefix(seasonPrefixString);
         prefs.setSeasonPrefixLeadingZero(
