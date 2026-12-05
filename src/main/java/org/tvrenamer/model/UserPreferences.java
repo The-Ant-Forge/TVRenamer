@@ -1026,8 +1026,58 @@ public class UserPreferences {
      */
     @SuppressWarnings("SameParameterValue")
     public static void store(UserPreferences prefs) {
+        if (storeBlocked) {
+            // prefs.xml was unreadable and could not be backed up: never
+            // overwrite the only copy of the user's settings.
+            logger.warning("Not saving preferences: " + PREFERENCES_FILE
+                + " was unreadable and could not be backed up");
+            return;
+        }
         UserPreferencesPersistence.persist(prefs, PREFERENCES_FILE);
         logger.fine("Successfully saved/updated preferences");
+    }
+
+    // Set at load when prefs.xml existed but could not be read (Review R5 #25).
+    // The message is shown once, after the main window is up.
+    private static volatile String loadProblemMessage = null;
+    // True when the unreadable file could not be backed up either.
+    private static volatile boolean storeBlocked = false;
+
+    /**
+     * Return, and forget, the message describing a preferences file that
+     * could not be read at startup. Returns null if the file loaded normally
+     * or the message has already been taken, so the UI shows it once.
+     *
+     * @return the message, or null
+     */
+    public static String takeLoadProblemMessage() {
+        String msg = loadProblemMessage;
+        loadProblemMessage = null;
+        return msg;
+    }
+
+    /**
+     * Build the user-facing message for an unreadable preferences file.
+     *
+     * @param file   the preferences file
+     * @param backup where it was copied, or null if the copy failed
+     * @return the message
+     */
+    static String loadProblemMessage(Path file, Path backup) {
+        if (backup != null) {
+            return "Your preferences file could not be read, so TVRenamer "
+                + "started with default settings.\n\n"
+                + "A copy of the unreadable file was saved as:\n"
+                + backup.toAbsolutePath()
+                + "\n\nYou can fix it by hand (for example an unescaped '&') "
+                + "and copy it back over:\n" + file.toAbsolutePath()
+                + "\nwhile TVRenamer is closed.";
+        }
+        return "Your preferences file could not be read, so TVRenamer "
+            + "started with default settings.\n\n"
+            + "It also could not be backed up, so settings will NOT be saved "
+            + "this session, to avoid overwriting it:\n"
+            + file.toAbsolutePath();
     }
 
     /**
@@ -1115,9 +1165,14 @@ public class UserPreferences {
         initialize();
 
         // retrieve from file and update in-memory copy
-        UserPreferences prefs = UserPreferencesPersistence.retrieve(
-            PREFERENCES_FILE
-        );
+        UserPreferencesPersistence.LoadOutcome outcome =
+            UserPreferencesPersistence.load(PREFERENCES_FILE);
+        UserPreferences prefs = outcome.prefs();
+        if (outcome.failed()) {
+            storeBlocked = (outcome.backup() == null);
+            loadProblemMessage =
+                loadProblemMessage(PREFERENCES_FILE, outcome.backup());
+        }
 
         if (prefs != null) {
             logger.finer(

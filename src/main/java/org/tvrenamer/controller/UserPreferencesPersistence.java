@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -135,8 +137,8 @@ public class UserPreferencesPersistence {
 
         try {
             // Atomic temp-then-move: a crash mid-write must not leave a
-            // truncated file, because retrieve() silently "recovers" from a
-            // parse failure by resetting the user's settings to defaults.
+            // truncated file, because an unreadable file loads as defaults
+            // (backed up and reported, but the session still starts empty).
             org.tvrenamer.controller.util.FileUtilities
                 .writeStringAtomically(path, xml.toString());
         } catch (
@@ -155,13 +157,44 @@ public class UserPreferencesPersistence {
     }
 
     /**
+     * Outcome of reading a preferences file.
+     *
+     * @param prefs  the loaded preferences, or null if the file is absent or
+     *               could not be read
+     * @param failed true if the file exists but could not be read or parsed
+     * @param backup where an unreadable file was copied to before anything
+     *               else could overwrite it; null if not failed or if the
+     *               copy itself failed
+     */
+    public record LoadOutcome(UserPreferences prefs, boolean failed, Path backup) { }
+
+    private static final DateTimeFormatter BACKUP_STAMP =
+        DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
+    /**
      * Load the preferences from path.
      *
      * @param path the path to read
-     * @return the populated preferences object
+     * @return the populated preferences object, or null if the file is
+     *         absent or unreadable (an unreadable file is backed up first; see
+     *         {@link #load(Path)})
      */
     @SuppressWarnings("SameParameterValue")
     public static UserPreferences retrieve(Path path) {
+        return load(path).prefs();
+    }
+
+    /**
+     * Load the preferences from path. If the file exists but cannot be read
+     * or parsed (for example an unescaped {@code &} from a hand edit), it is
+     * copied to {@code prefs.xml.corrupt-<timestamp>} next to it, so the
+     * defaults saved later in the session cannot destroy the user's
+     * overrides and pins.
+     *
+     * @param path the path to read
+     * @return the outcome; never null
+     */
+    public static LoadOutcome load(Path path) {
         if (Files.notExists(path)) {
             // If file doesn't exist, assume defaults
             logger.fine(
@@ -169,8 +202,41 @@ public class UserPreferencesPersistence {
                     path.toAbsolutePath() +
                     "' does not exist - assuming defaults"
             );
+            return new LoadOutcome(null, false, null);
+        }
+        UserPreferences prefs = parse(path);
+        if (prefs != null) {
+            return new LoadOutcome(prefs, false, null);
+        }
+        return new LoadOutcome(null, true, backupUnreadableFile(path));
+    }
+
+    /**
+     * Copy an unreadable preferences file aside.
+     *
+     * @param path the file to copy
+     * @return the backup path, or null if the copy failed
+     */
+    static Path backupUnreadableFile(Path path) {
+        Path dir = path.toAbsolutePath().getParent();
+        String base = path.getFileName() + ".corrupt-"
+            + LocalDateTime.now().format(BACKUP_STAMP);
+        Path backup = dir.resolve(base);
+        for (int i = 2; Files.exists(backup); i++) {
+            backup = dir.resolve(base + "-" + i);
+        }
+        try {
+            Files.copy(path, backup);
+            logger.warning("Unreadable preferences file copied to " + backup);
+            return backup;
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            logger.log(Level.SEVERE,
+                "Could not back up unreadable preferences file " + path, e);
             return null;
         }
+    }
+
+    private static UserPreferences parse(Path path) {
 
         try (InputStream in = Files.newInputStream(path)) {
             DocumentBuilder builder = XmlUtilities.createDocumentBuilder();

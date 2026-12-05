@@ -236,6 +236,46 @@ public class UserPreferencesPersistenceTest {
     }
 
     @Test
+    @DisplayName("Malformed prefs.xml is copied aside, untouched, before defaults load")
+    void malformedFileBackedUp(@TempDir Path tmpDir) throws Exception {
+        Path file = tmpDir.resolve("prefs.xml");
+        String broken = "<preferences>\n  <destDir>TV & Films</destDir>\n</preferences>";
+        Files.writeString(file, broken, StandardCharsets.UTF_8);
+
+        UserPreferencesPersistence.LoadOutcome outcome = UserPreferencesPersistence.load(file);
+
+        assertTrue(outcome.failed());
+        assertEquals(null, outcome.prefs());
+        Path backup = outcome.backup();
+        assertTrue(backup != null && Files.exists(backup), "a backup must exist");
+        assertEquals(tmpDir.toAbsolutePath(), backup.getParent());
+        assertTrue(backup.getFileName().toString().startsWith("prefs.xml.corrupt-"));
+        assertEquals(broken, Files.readString(backup, StandardCharsets.UTF_8));
+        assertEquals(broken, Files.readString(file, StandardCharsets.UTF_8),
+                "the original is left alone");
+
+        // A second failure in the same second gets its own backup.
+        Path second = UserPreferencesPersistence.load(file).backup();
+        assertTrue(second != null && !second.equals(backup));
+    }
+
+    @Test
+    @DisplayName("Missing or valid prefs.xml is not reported as a failure")
+    void missingOrValidNotFailed(@TempDir Path tmpDir) throws Exception {
+        Path file = tmpDir.resolve("prefs.xml");
+        assertFalse(UserPreferencesPersistence.load(file).failed());
+
+        UserPreferencesPersistence.persist(
+            UserPreferences.fromParsedXml(null, null, null, null), file);
+        UserPreferencesPersistence.LoadOutcome ok = UserPreferencesPersistence.load(file);
+        assertFalse(ok.failed());
+        assertTrue(ok.prefs() != null);
+        try (var listing = Files.list(tmpDir)) {
+            assertEquals(1, listing.count(), "no backup for a good file");
+        }
+    }
+
+    @Test
     @DisplayName("Session Move override is never persisted")
     void sessionMoveOverrideNotPersisted(@TempDir Path tmpDir) {
         UserPreferences prefs = UserPreferences.fromParsedXml(null, null, null, null);

@@ -40,6 +40,13 @@
         <li>Or use the JAR version: <code>java -jar tvrenamer.jar</code></li>
     </ul>
 
+    <h4>"Preferences could not be read"</h4>
+    <p>If <code>prefs.xml</code> is damaged (for example a hand edit left an unescaped
+    <code>&amp;</code>), TVRenamer starts with default settings and copies the damaged file to
+    <code>prefs.xml.corrupt-&lt;date-time&gt;</code> in the same folder before anything can
+    overwrite it. The message shows both paths. To recover, close TVRenamer, fix the copy and put
+    it back as <code>prefs.xml</code>.</p>
+
     <h3>Files Not Parsing</h3>
 
     <h4>No Show Name Found</h4>

@@ -220,6 +220,21 @@ public final class ResultsTable
         // The episode map calls us back with each batch of files added to it.
         logger.fine("ResultsTable.ready(): subscribing to episode map");
         episodeMap.subscribe(this);
+
+        // An unreadable prefs.xml was backed up at load; say so once, after
+        // the window is showing.
+        display.asyncExec(this::showPreferencesLoadProblem);
+    }
+
+    private void showPreferencesLoadProblem() {
+        final String msg = UserPreferences.takeLoadProblemMessage();
+        if (msg == null || shell.isDisposed()) {
+            return;
+        }
+        final MessageBox box = new MessageBox(shell, SWT.ICON_WARNING | SWT.OK);
+        box.setText("Preferences could not be read");
+        box.setMessage(msg);
+        box.open();
     }
 
     private void updateClearCompletedButtonEnabled() {
