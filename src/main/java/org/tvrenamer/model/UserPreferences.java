@@ -1751,6 +1751,7 @@ public class UserPreferences {
      */
     @Override
     public String toString() {
+        // Never add the API keys (tvdbV4ApiKey, tmdbApiKey, omdbApiKey) here.
         return (
             "UserPreferences\n [destDir=" +
             destDir +
@@ -1762,6 +1763,10 @@ public class UserPreferences {
             renameSelected +
             ",\n  renameReplacementMask=" +
             renameReplacementMask +
+            ",\n  episodeDataProvider=" +
+            episodeDataProvider +
+            ",\n  titleLanguage=" +
+            titleLanguage +
             ",\n  checkForUpdates=" +
             checkForUpdates +
             ",\n  preferDvdOrderIfPresent=" +

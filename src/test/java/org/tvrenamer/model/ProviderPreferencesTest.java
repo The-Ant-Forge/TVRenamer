@@ -57,4 +57,18 @@ public class ProviderPreferencesTest {
         assertEquals(EpisodeDataProviderType.TVDB_V4, read.getEpisodeDataProvider());
         assertEquals("test-key-1234", read.getTvdbV4ApiKey());
     }
+
+    @Test
+    public void toStringShowsProviderAndLanguageButNeverTheKey() {
+        Map<String, String> scalars = new HashMap<>();
+        scalars.put("episodeDataProvider", "TVDB_V4");
+        scalars.put("tvdbV4ApiKey", "secret-key-zzz-1234");
+        scalars.put("titleLanguage", "ENGLISH");
+        UserPreferences p = UserPreferences.fromParsedXml(
+            scalars, List.of(), new HashMap<>(), new HashMap<>());
+        String text = p.toString();
+        assertTrue(text.contains("episodeDataProvider=" + EpisodeDataProviderType.TVDB_V4), text);
+        assertTrue(text.contains("titleLanguage=" + TitleLanguage.ENGLISH), text);
+        assertFalse(text.contains("secret-key-zzz-1234"), "keys must never be logged");
+    }
 }

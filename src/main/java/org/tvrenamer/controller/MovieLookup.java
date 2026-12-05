@@ -86,7 +86,7 @@ public final class MovieLookup {
                         result.ranked().stream().map(MovieMatcher.Scored::candidate).toList());
                 }
             } catch (Exception e) {
-                logger.log(Level.INFO, "movie lookup failed for " + title, e);
+                logFailure("movie lookup failed for " + title, e);
                 listener.failed("Movie lookup failed: " + e.getMessage());
             }
         });
@@ -142,10 +142,16 @@ public final class MovieLookup {
                 }
                 listener.found(details(svc, tmdbId));
             } catch (Exception e) {
-                logger.log(Level.INFO, "movie details failed for " + tmdbId, e);
+                logFailure("movie details failed for " + tmdbId, e);
                 listener.failed("Movie lookup failed: " + e.getMessage());
             }
         });
+    }
+
+    /** One INFO line per failure; the stack trace is for FINE. */
+    private static void logFailure(String what, Exception e) {
+        logger.info(what + ": " + e.getMessage());
+        logger.log(Level.FINE, what, e);
     }
 
     /** Drop the cached service and results (e.g. after the API keys change). */

@@ -61,7 +61,9 @@ class HttpConnectionHandler {
         } else {
             msg = "exception downloading " + url;
         }
-        logger.log(Level.WARNING, msg, cause);
+        // Not logged above FINE: the caller decides how loud a failure is, and
+        // logging here as well put the same failure in the log twice.
+        logger.log(Level.FINE, msg, cause);
         throw new TVRenamerIOException(msg, cause);
     }
 
@@ -114,6 +116,11 @@ class HttpConnectionHandler {
                     // Preserve response details for diagnostics.
                     return downloadUrlFailed(statusCode, urlString, null);
                 }
+            } catch (TVRenamerIOException final_failure) {
+                // Already a final answer (downloadUrlFailed): TVRenamerIOException
+                // is an IOException, so without this it would be retried and
+                // re-wrapped by the handler below.
+                throw final_failure;
             } catch (IOException ioe) {
                 lastIo = ioe;
                 lastStatus = -1;
