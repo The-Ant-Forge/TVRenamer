@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tvrenamer.controller.net.KeyCheck;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieCandidate;
 import org.tvrenamer.model.AuthRejectedException;
@@ -62,18 +62,18 @@ class TmdbTest {
          "external_ids":{"imdb_id":"tt9000001"}}
         """;
 
-    static final class FakeTransport implements TvdbV4Transport {
+    static final class FakeTransport implements HttpTransport {
         final List<String> urls = new ArrayList<>();
         final List<Map<String, String>> headers = new ArrayList<>();
-        final List<TvdbHttpResponse> queue = new ArrayList<>();
+        final List<TransportResponse> queue = new ArrayList<>();
 
         @Override
-        public TvdbHttpResponse post(String u, String b, Map<String, String> h) {
-            return new TvdbHttpResponse(405, "");
+        public TransportResponse post(String u, String b, Map<String, String> h) {
+            return new TransportResponse(405, "");
         }
 
         @Override
-        public TvdbHttpResponse get(String u, Map<String, String> h) {
+        public TransportResponse get(String u, Map<String, String> h) {
             urls.add(u);
             headers.add(h);
             return queue.remove(0);
@@ -85,7 +85,7 @@ class TmdbTest {
     @Test
     void v3KeyGoesInQueryString() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(200, "{}"));
+        t.queue.add(new TransportResponse(200, "{}"));
         new TmdbClient(t, V3_KEY).searchMovieJson("solar drift", 2019);
         String url = t.urls.get(0);
         assertTrue(url.startsWith("https://api.themoviedb.org/3/search/movie?"), url);
@@ -98,7 +98,7 @@ class TmdbTest {
     @Test
     void v4TokenGoesInBearerHeader() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(200, "{}"));
+        t.queue.add(new TransportResponse(200, "{}"));
         new TmdbClient(t, V4_TOKEN).movieDetailsJson(501);
         assertFalse(t.urls.get(0).contains("api_key"));
         assertTrue(t.urls.get(0).contains(
@@ -109,7 +109,7 @@ class TmdbTest {
     @Test
     void unauthorizedAndMissingKeyFail() {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(401, "{}"));
+        t.queue.add(new TransportResponse(401, "{}"));
         TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
             () -> new TmdbClient(t, V3_KEY).searchMovieJson("x", null));
         assertFalse(e.getMessage().contains(V3_KEY), "key must not leak into errors");
@@ -121,13 +121,13 @@ class TmdbTest {
     void rateLimitIsTransientAndUnauthorizedIsRejected() {
         // Retrying is the shared transport's job (see RetryingTransportTest).
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(429, ""));
+        t.queue.add(new TransportResponse(429, ""));
         TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
             () -> new TmdbClient(t, V3_KEY).searchMovieJson("x", null));
         assertTrue(TransientIOException.isTransient(e));
 
         FakeTransport t2 = new FakeTransport();
-        t2.queue.add(new TvdbHttpResponse(401, "{}"));
+        t2.queue.add(new TransportResponse(401, "{}"));
         assertInstanceOf(AuthRejectedException.class,
             assertThrows(TVRenamerIOException.class,
                 () -> new TmdbClient(t2, V3_KEY).searchMovieJson("x", null)));
@@ -136,22 +136,22 @@ class TmdbTest {
     @Test
     void validateDistinguishesRejectedFromUnreachable() {
         FakeTransport ok = new FakeTransport();
-        ok.queue.add(new TvdbHttpResponse(200, "{}"));
+        ok.queue.add(new TransportResponse(200, "{}"));
         assertEquals(KeyCheck.VALID, new TmdbClient(ok, V3_KEY).checkCredential());
 
         FakeTransport refused = new FakeTransport();
-        refused.queue.add(new TvdbHttpResponse(401, "{}"));
+        refused.queue.add(new TransportResponse(401, "{}"));
         assertEquals(KeyCheck.REJECTED, new TmdbClient(refused, V3_KEY).checkCredential());
 
         FakeTransport down = new FakeTransport();
-        down.queue.add(new TvdbHttpResponse(503, ""));
+        down.queue.add(new TransportResponse(503, ""));
         assertEquals(KeyCheck.UNREACHABLE, new TmdbClient(down, V3_KEY).checkCredential());
 
-        TvdbV4Transport timeout = new TvdbV4Transport() {
-            public TvdbHttpResponse post(String u, String b, Map<String, String> h) {
+        HttpTransport timeout = new HttpTransport() {
+            public TransportResponse post(String u, String b, Map<String, String> h) {
                 throw new UnsupportedOperationException();
             }
-            public TvdbHttpResponse get(String u, Map<String, String> h) throws IOException {
+            public TransportResponse get(String u, Map<String, String> h) throws IOException {
                 throw new java.net.http.HttpTimeoutException("request timed out");
             }
         };
@@ -216,7 +216,7 @@ class TmdbTest {
     @Test
     void imagesUrl() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(200, IMAGES_JSON));
+        t.queue.add(new TransportResponse(200, IMAGES_JSON));
         new TmdbClient(t, V3_KEY).movieImagesJson(501);
         assertTrue(t.urls.get(0).startsWith("https://api.themoviedb.org/3/movie/501/images?api_key="));
     }
@@ -303,8 +303,8 @@ class TmdbTest {
         // filename year is wrong can still be found even when that wrong year
         // has results of its own.
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
-        t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
+        t.queue.add(new TransportResponse(200, SEARCH_JSON));
+        t.queue.add(new TransportResponse(200, SEARCH_JSON));
         TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY));
         svc.find("Solar Drift", 1987);
         MovieMatcher.Result any = svc.find("Solar Drift", null);
@@ -317,8 +317,8 @@ class TmdbTest {
     @Test
     void serviceRetriesWithoutYearAndCaches() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(200, "{\"results\":[]}"));
-        t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
+        t.queue.add(new TransportResponse(200, "{\"results\":[]}"));
+        t.queue.add(new TransportResponse(200, SEARCH_JSON));
         TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY));
         MovieMatcher.Result r = svc.find("Solar Drift", 2031);
         assertEquals(2, t.urls.size());
@@ -329,9 +329,29 @@ class TmdbTest {
         svc.find("Solar Drift", 2031);
         assertEquals(2, t.urls.size(), "second lookup served from cache");
 
-        t.queue.add(new TvdbHttpResponse(200, DETAILS_JSON));
+        t.queue.add(new TransportResponse(200, DETAILS_JSON));
         assertEquals("R", svc.details(501).certification());
         svc.details(501);
         assertEquals(3, t.urls.size(), "details cached");
+    }
+
+    @Test
+    void transientFailuresAreNotCachedForTheSession() throws Exception {
+        FakeTransport t = new FakeTransport();
+        t.queue.add(new TransportResponse(429, ""));
+        t.queue.add(new TransportResponse(200, "<html>captive portal</html>"));
+        t.queue.add(new TransportResponse(200, SEARCH_JSON));
+        TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY));
+
+        TVRenamerIOException rate = assertThrows(TVRenamerIOException.class,
+            () -> svc.find("Solar Drift", 2019));
+        assertTrue(TransientIOException.isTransient(rate));
+        TVRenamerIOException portal = assertThrows(TVRenamerIOException.class,
+            () -> svc.find("Solar Drift", 2019));
+        assertTrue(TransientIOException.isTransient(portal));
+
+        assertFalse(svc.find("Solar Drift", 2019).ranked().isEmpty(),
+            "the retry must reach the network, not a cached failure");
+        assertEquals(3, t.urls.size());
     }
 }

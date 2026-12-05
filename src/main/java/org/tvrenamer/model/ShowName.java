@@ -125,17 +125,6 @@ public class ShowName {
             }
         }
 
-        // see ShowName.apiDiscontinued for documentation
-        private void apiDiscontinued() {
-            synchronized (listeners) {
-                listeners.forEach(
-                    ShowInformationListener::apiHasBeenDeprecated
-                );
-                // Clear listeners once notified so future lookups can re-trigger downloads if needed.
-                listeners.clear();
-            }
-        }
-
         /**
          * Get the mapping between this QueryString and a ShowOption, if any has been established.
          *
@@ -327,6 +316,25 @@ public class ShowName {
     }
 
     /**
+     * Atomically register a listener and report whether this registration is the
+     * one that must start the query. The check and the add happen under the shared
+     * QueryString's lock, so two ShowNames that share a query string start one
+     * search, not two.
+     *
+     * @param listener
+     *            the listener registering interest
+     * @return true if the query string had no listener yet (the caller must start
+     *     the download); false if a download is already underway
+     */
+    boolean addListenerAndCheckNeedsQuery(final ShowInformationListener listener) {
+        synchronized (queryString) {
+            boolean needs = !queryString.hasListeners();
+            queryString.addListener(listener);
+            return needs;
+        }
+    }
+
+    /**
      * Notify registered interested parties that the provider has found a show,
      * and we've created a Show object to represent it.
      *
@@ -349,17 +357,6 @@ public class ShowName {
     public void nameNotFound(FailedShow show) {
         synchronized (queryString) {
             queryString.nameNotFound(show);
-        }
-    }
-
-    /**
-     * Notify registered interested parties that the provider is unusable
-     * due to a discontinued API.
-     *
-     */
-    public void apiDiscontinued() {
-        synchronized (queryString) {
-            queryString.apiDiscontinued();
         }
     }
 
@@ -469,14 +466,24 @@ public class ShowName {
      * deferred pending user disambiguation, without caching that failure in the
      * QueryString mapping.
      *
-     * This prevents "show selection required" from poisoning the in-memory cache for
+     * This prevents a selection-required result from poisoning the in-memory cache for
      * this query string across the current session.
      *
      * @param err a TVRenamerIOException describing the deferred state (may be null)
      * @return a FailedShow instance (NOT cached into the QueryString mapping)
      */
     public FailedShow getNonCachingFailedShow(TVRenamerIOException err) {
-        return new FailedShow(foundName, err);
+        return new FailedShow(foundName, err, false);
+    }
+
+    /**
+     * A stand-in for a lookup that found several candidates and is waiting for
+     * the user to choose. Like {@link #getNonCachingFailedShow}, it is not cached.
+     *
+     * @return a FailedShow flagged {@link FailedShow#isSelectionRequired()}
+     */
+    public FailedShow getSelectionRequiredShow() {
+        return new FailedShow(foundName, new TVRenamerIOException("show selection required"), true);
     }
 
     /**

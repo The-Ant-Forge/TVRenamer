@@ -15,8 +15,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tvrenamer.controller.omdb.OmdbClient;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.TVRenamerIOException;
 import org.tvrenamer.model.UserPreferences;
 
@@ -75,17 +75,17 @@ class MoviePreferencesTest {
 
     // ---- OMDb ----
 
-    static final class FakeTransport implements TvdbV4Transport {
+    static final class FakeTransport implements HttpTransport {
         final List<String> urls = new ArrayList<>();
-        final List<TvdbHttpResponse> queue = new ArrayList<>();
+        final List<TransportResponse> queue = new ArrayList<>();
 
         @Override
-        public TvdbHttpResponse post(String u, String b, Map<String, String> h) {
-            return new TvdbHttpResponse(405, "");
+        public TransportResponse post(String u, String b, Map<String, String> h) {
+            return new TransportResponse(405, "");
         }
 
         @Override
-        public TvdbHttpResponse get(String u, Map<String, String> h) {
+        public TransportResponse get(String u, Map<String, String> h) {
             urls.add(u);
             return queue.remove(0);
         }
@@ -94,8 +94,8 @@ class MoviePreferencesTest {
     @Test
     void omdbReadsRatedAndTreatsNaAsEmpty() throws Exception {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(200, "{\"Response\":\"True\",\"Rated\":\"PG-13\"}"));
-        t.queue.add(new TvdbHttpResponse(200, "{\"Response\":\"True\",\"Rated\":\"N/A\"}"));
+        t.queue.add(new TransportResponse(200, "{\"Response\":\"True\",\"Rated\":\"PG-13\"}"));
+        t.queue.add(new TransportResponse(200, "{\"Response\":\"True\",\"Rated\":\"N/A\"}"));
         OmdbClient c = new OmdbClient(t, "k123");
         assertEquals("PG-13", c.ratedByImdbId("tt9000001"));
         assertEquals("", c.ratedByImdbId("tt9000002"));
@@ -108,14 +108,14 @@ class MoviePreferencesTest {
     @Test
     void omdbInvalidKeyFailsWithoutLeakingKey() {
         FakeTransport t = new FakeTransport();
-        t.queue.add(new TvdbHttpResponse(401,
+        t.queue.add(new TransportResponse(401,
             "{\"Response\":\"False\",\"Error\":\"Invalid API key!\"}"));
         TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
             () -> new OmdbClient(t, "secret-key").ratedByImdbId("tt1"));
         assertFalse(e.getMessage().contains("secret-key"));
 
         FakeTransport t2 = new FakeTransport();
-        t2.queue.add(new TvdbHttpResponse(401, "{}"));
+        t2.queue.add(new TransportResponse(401, "{}"));
         assertFalse(new OmdbClient(t2, "bad").validateKey());
     }
 

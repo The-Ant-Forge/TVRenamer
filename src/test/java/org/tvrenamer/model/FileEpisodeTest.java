@@ -869,4 +869,17 @@ public class FileEpisodeTest {
             }
         }
     }
+
+    @Test
+    public void lookupQueryStringFollowsTheOverrideAppliedName() {
+        FileEpisode ep = new FileEpisode("Solar.Drift.S01E01.mp4");
+        ep.setExtractedFilenameShow("Solar Drift");
+        ep.setFilenameShow("Solar Drift Redux");
+        assertEquals(
+            org.tvrenamer.controller.util.StringUtils.makeQueryString("Solar Drift Redux"),
+            ep.getLookupQueryString(),
+            "Select Show marking compares against the override-applied name");
+        ep.setFilenameShow(" ");
+        assertEquals(null, ep.getLookupQueryString());
+    }
 }

@@ -9,14 +9,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.tvrenamer.controller.EpisodeDataProvider;
 import org.tvrenamer.controller.ShowInformationListener;
-import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.EpisodeDataProviders;
 
 /** A show lookup must always end by notifying its listeners. */
 public class ShowStoreFailureTest {
 
     @AfterEach
     void restoreProvider() {
-        TvdbProviders.setProviderForTesting(null);
+        EpisodeDataProviders.setProviderForTesting(null);
     }
 
     /** Listener that records the outcome and releases a latch. */
@@ -33,12 +33,6 @@ public class ShowStoreFailureTest {
         @Override
         public void downloadFailed(FailedShow failedShow) {
             result.set(failedShow);
-            done.countDown();
-        }
-
-        @Override
-        public void apiHasBeenDeprecated() {
-            result.set("deprecated");
             done.countDown();
         }
     }
@@ -64,7 +58,7 @@ public class ShowStoreFailureTest {
 
     @Test
     public void runtimeExceptionInSearchNotifiesListenersWithFailure() throws Exception {
-        TvdbProviders.setProviderForTesting(
+        EpisodeDataProviders.setProviderForTesting(
             searchThrowing(new IllegalStateException("unexpected body")));
         String name = "Lantern Hollow Runtime Failure";
 
@@ -120,7 +114,7 @@ public class ShowStoreFailureTest {
     public void transientFailureIsNotCachedForTheSession() throws Exception {
         CountingFailure provider =
             new CountingFailure(new TransientIOException("HTTP 429"));
-        TvdbProviders.setProviderForTesting(provider);
+        EpisodeDataProviders.setProviderForTesting(provider);
         String name = "Lantern Hollow Rate Limited";
         lookUpAndWait(name);
         lookUpAndWait(name);
@@ -132,7 +126,7 @@ public class ShowStoreFailureTest {
     public void permanentFailureIsCached() throws Exception {
         CountingFailure provider =
             new CountingFailure(new TVRenamerIOException("API key not configured"));
-        TvdbProviders.setProviderForTesting(provider);
+        EpisodeDataProviders.setProviderForTesting(provider);
         String name = "Lantern Hollow Permanent Failure";
         lookUpAndWait(name);
         lookUpAndWait(name);

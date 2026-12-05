@@ -306,6 +306,16 @@ public class FileEpisode {
     }
 
     /**
+     * @return the query string this episode's lookup is keyed by (the normalized
+     *     override-applied show name), or null if there is no show name
+     */
+    public String getLookupQueryString() {
+        return StringUtils.isBlank(filenameShow)
+            ? null
+            : StringUtils.makeQueryString(filenameShow);
+    }
+
+    /**
      * @param filenameShow the effective show name used for provider lookup (after applying overrides)
      */
     public void setFilenameShow(String filenameShow) {
@@ -790,22 +800,6 @@ public class FileEpisode {
      */
     public FilenameParser.ParseFailureReason getParseFailureReason() {
         return parseFailureReason;
-    }
-
-    /**
-     * Update this object to know that we are unable to look up its show,
-     * apparently because the provider we're using has changed its API.
-     *
-     * (More technically, this means we got a "not found" when we tried to
-     * make the REST call.)
-     *
-     * This causes it to update its replacementText to notify the user as such.
-     *
-     */
-    public synchronized void setApiDiscontinued() {
-        parseStatus = ParseStatus.PARSED;
-        seriesStatus = SeriesStatus.UNFOUND;
-        replacementText = DOWNLOADING_FAILED;
     }
 
     /**

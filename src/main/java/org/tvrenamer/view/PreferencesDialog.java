@@ -35,7 +35,7 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Text;
-import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.EpisodeDataProviders;
 import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.subtitle.SubtitleLanguages;
@@ -219,31 +219,16 @@ class PreferencesDialog extends Dialog {
         preferencesShell.redraw();
     }
 
-    private Text createText(
-        final String text,
-        final Composite group,
-        boolean setSize
-    ) {
+    private Text createText(final String text, final Composite group) {
         // No text limit: these fields hold folder paths, rename formats and
         // keyword lists, and SWT's setText silently truncates to the limit,
         // so a browsed path longer than the limit was cut mid-name. Callers
         // that need a cap set one themselves.
         final Text textObj = new Text(group, SWT.BORDER);
         textObj.setText(text);
-        GridData layout;
-        if (setSize) {
-            layout = new GridData(
-                GridData.FILL,
-                GridData.CENTER,
-                true,
-                true,
-                2,
-                1
-            );
-        } else {
-            layout = new GridData(GridData.FILL, GridData.CENTER, true, true);
-        }
-        textObj.setLayoutData(layout);
+        textObj.setLayoutData(
+            new GridData(GridData.FILL, GridData.CENTER, true, true)
+        );
 
         return textObj;
     }
@@ -651,12 +636,12 @@ class PreferencesDialog extends Dialog {
         final Composite ignoreForm = createSubForm(page, 2, false);
         createFormLabel(ignoreForm, ALLOWED_EXTENSIONS_LABEL_TEXT,
             ALLOWED_EXTENSIONS_LABEL_TOOLTIP, labelW);
-        allowedExtensionsText = createText(prefs.getAllowedExtensionsText(), ignoreForm, false);
+        allowedExtensionsText = createText(prefs.getAllowedExtensionsText(), ignoreForm);
         allowedExtensionsText.setToolTipText(ALLOWED_EXTENSIONS_LABEL_TOOLTIP);
         // The default list is 97 characters; createText caps fields at 99.
         allowedExtensionsText.setTextLimit(500);
         createFormLabel(ignoreForm, IGNORE_LABEL_TEXT, IGNORE_LABEL_TOOLTIP, labelW);
-        ignoreWordsText = createText(prefs.getIgnoredKeywordsString(), ignoreForm, false);
+        ignoreWordsText = createText(prefs.getIgnoredKeywordsString(), ignoreForm);
 
         // --- File handling (two-column checkboxes) ---
         createSectionHeader("File Handling", page);
@@ -738,7 +723,7 @@ class PreferencesDialog extends Dialog {
 
         final Composite formatRow = createSubForm(page, 2, false);
         createFormLabel(formatRow, RENAME_FORMAT_TEXT, RENAME_FORMAT_TOOLTIP, labelW);
-        replacementStringText = createText(prefs.getRenameReplacementString(), formatRow, false);
+        replacementStringText = createText(prefs.getRenameReplacementString(), formatRow);
         TokenPills.makeDropTarget(replacementStringText);
         for (ReplacementToken token : TV_TOKENS) {
             TokenPills.add(pills, token.toString(), token.getToken(), replacementStringText);
@@ -746,7 +731,7 @@ class PreferencesDialog extends Dialog {
 
         final Composite destForm = createSubForm(page, 3, false);
         createFormLabel(destForm, DEST_DIR_TEXT, DEST_DIR_TOOLTIP, labelW);
-        destDirText = createText(prefs.getDestinationDirectoryName(), destForm, false);
+        destDirText = createText(prefs.getDestinationDirectoryName(), destForm);
         destDirButton = createDestDirButton(destForm);
 
         // Season prefix as a two-column row so the leading-zero checkbox lands
@@ -1409,7 +1394,7 @@ class PreferencesDialog extends Dialog {
             "Case, dots, underscores and most punctuation are ignored. Example: stars"
         );
 
-        overridesFromText = createText("", overridesGroup, false);
+        overridesFromText = createText("", overridesGroup);
         new Label(overridesGroup, SWT.NONE); // spacer
 
         Label toLabel = new Label(overridesGroup, SWT.NONE);
@@ -1418,7 +1403,7 @@ class PreferencesDialog extends Dialog {
             "Replacement name used for TVDB search. Example: Stars (2024)"
         );
 
-        overridesToText = createText("", overridesGroup, false);
+        overridesToText = createText("", overridesGroup);
         new Label(overridesGroup, SWT.NONE); // spacer
 
         // Force relayout/redraw when focus moves between fields; some SWT layouts
@@ -1667,7 +1652,7 @@ class PreferencesDialog extends Dialog {
             "Provider query string (normalized). Example: solar drift"
         );
 
-        disambiguationsQueryText = createText("", overridesGroup, false);
+        disambiguationsQueryText = createText("", overridesGroup);
         new Label(overridesGroup, SWT.NONE); // spacer
 
         Label idLabel = new Label(overridesGroup, SWT.NONE);
@@ -1676,7 +1661,7 @@ class PreferencesDialog extends Dialog {
             "Provider series id (e.g., TVDB seriesid). Example: 361753"
         );
 
-        disambiguationsIdText = createText("", overridesGroup, false);
+        disambiguationsIdText = createText("", overridesGroup);
         new Label(overridesGroup, SWT.NONE); // spacer
 
         disambiguationsQueryText.addListener(SWT.FocusOut, e ->
@@ -2532,7 +2517,7 @@ class PreferencesDialog extends Dialog {
 
             ShowName sn = ShowName.mapShowName(queryString);
             try {
-                TvdbProviders.current().getShowOptions(sn, seriesId);
+                EpisodeDataProviders.current().getShowOptions(sn, seriesId);
             } catch (Exception e) {
                 return ValidationResult.invalid(
                     "Cannot validate (provider unavailable)"
@@ -2562,7 +2547,7 @@ class PreferencesDialog extends Dialog {
         ShowName sn = ShowName.mapShowName(replacementText);
         String pinnedId = prefs.resolveDisambiguatedSeriesId(queryString);
         try {
-            TvdbProviders.current().getShowOptions(sn, pinnedId);
+            EpisodeDataProviders.current().getShowOptions(sn, pinnedId);
         } catch (Exception e) {
             return ValidationResult.invalid(
                 "Cannot validate (provider unavailable)"

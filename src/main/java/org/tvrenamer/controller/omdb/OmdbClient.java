@@ -11,8 +11,8 @@ import java.util.Map;
 import org.tvrenamer.controller.net.HttpErrors;
 import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.net.SharedHttp;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.controller.net.HttpTransport;
+import org.tvrenamer.controller.net.HttpTransport.TransportResponse;
 import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
 import org.tvrenamer.model.TransientIOException;
@@ -26,7 +26,7 @@ public class OmdbClient {
     static final String BASE_URL = "https://www.omdbapi.com/";
     private static final Gson GSON = new Gson();
 
-    private final TvdbV4Transport transport;
+    private final HttpTransport transport;
     private final String apiKey;
 
     public OmdbClient(String apiKey) {
@@ -34,7 +34,7 @@ public class OmdbClient {
     }
 
     // Test seam
-    public OmdbClient(TvdbV4Transport transport, String apiKey) {
+    public OmdbClient(HttpTransport transport, String apiKey) {
         this.transport = transport;
         this.apiKey = (apiKey == null) ? "" : apiKey.trim();
     }
@@ -77,7 +77,7 @@ public class OmdbClient {
             throw new AuthRejectedException("No OMDb API key configured");
         }
         String url = BASE_URL + "?" + query + "&apikey=" + enc(apiKey);
-        TvdbHttpResponse resp;
+        TransportResponse resp;
         try {
             resp = transport.get(url, Map.of("Accept", "application/json"));
         } catch (IOException e) {

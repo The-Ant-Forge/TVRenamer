@@ -60,12 +60,15 @@ public class UpdateChecker {
             boolean available = compareVersions(latestVersion, VERSION_NUMBER) > 0;
             return new VersionCheckResult(available, latestVersion);
         } catch (TVRenamerIOException e) {
-            logger.log(
-                Level.SEVERE,
-                "Exception when downloading version info " +
-                    TVRENAMER_VERSION_URL,
-                e
+            // One line at WARNING (an offline machine is not a program error);
+            // the stack trace is for FINE.
+            logger.warning(
+                "Could not check for updates at " +
+                    TVRENAMER_VERSION_URL +
+                    ": " +
+                    e.getMessage()
             );
+            logger.log(Level.FINE, "Update check failure detail", e);
         } catch (RuntimeException e) {
             logger.log(
                 Level.SEVERE,

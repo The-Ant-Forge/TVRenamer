@@ -6,6 +6,8 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.List;
+import static org.tvrenamer.controller.util.JsonFields.leadingYear;
+import static org.tvrenamer.controller.util.JsonFields.str;
 import org.tvrenamer.model.EpisodeInfo;
 import org.tvrenamer.model.TVRenamerIOException;
 import org.tvrenamer.model.TransientIOException;
@@ -45,7 +47,7 @@ public final class V4Parser {
             if (id == null || name == null) {
                 continue;
             }
-            Integer year = parseYear(str(o, "year"));
+            Integer year = leadingYear(str(o, "year"));
             List<String> aliases = new ArrayList<>();
             if (o.has("aliases") && o.get("aliases").isJsonArray()) {
                 for (JsonElement a : o.getAsJsonArray("aliases")) {
@@ -86,7 +88,7 @@ public final class V4Parser {
                 }
             }
         }
-        return new V4SeriesResult(id, name, parseYear(str(o, "year")), aliases);
+        return new V4SeriesResult(id, name, leadingYear(str(o, "year")), aliases);
     }
 
     /**
@@ -113,11 +115,12 @@ public final class V4Parser {
                 JsonObject e = el.getAsJsonObject();
                 String season = str(e, "seasonNumber");
                 String number = str(e, "number");
-                if (season == null || number == null) {
+                String episodeId = str(e, "id");
+                if (season == null || number == null || episodeId == null) {
                     continue;
                 }
                 episodes.add(new EpisodeInfo.Builder()
-                    .episodeId(str(e, "id"))
+                    .episodeId(episodeId)
                     .seasonNumber(season)
                     .episodeNumber(number)
                     .episodeName(str(e, "name"))
@@ -160,30 +163,5 @@ public final class V4Parser {
                 "TheTVDB v4 " + what + " response is not a JSON object");
         }
         return root.getAsJsonObject();
-    }
-
-    /** Leading four-digit year of {@code yr}, or null if absent or not numeric. */
-    private static Integer parseYear(String yr) {
-        if (yr == null || yr.length() < 4) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(yr.substring(0, 4));
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
-    }
-
-    /** Return a trimmed string for key, or null if absent/JSON-null/blank. */
-    private static String str(JsonObject o, String key) {
-        if (o == null || !o.has(key) || o.get(key).isJsonNull()) {
-            return null;
-        }
-        JsonElement el = o.get(key);
-        if (!el.isJsonPrimitive()) {
-            return null;
-        }
-        String s = el.getAsString();
-        return (s == null || s.isEmpty()) ? null : s;
     }
 }

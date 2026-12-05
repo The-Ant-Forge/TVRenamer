@@ -1,8 +1,6 @@
 package org.tvrenamer.controller.net;
 
 import java.util.Map;
-import org.tvrenamer.controller.tvdb.JdkHttpTransport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
 
 /**
  * The one HTTP transport the provider clients share, so the per-host rate
@@ -19,7 +17,7 @@ public final class SharedHttp {
     static final HostRateLimiter.Limit DEFAULT_LIMIT =
         new HostRateLimiter.Limit(20, 1_000L);
 
-    private static final TvdbV4Transport TRANSPORT = new RetryingTransport(
+    private static final HttpTransport TRANSPORT = new RetryingTransport(
         new JdkHttpTransport(),
         RetryPolicy.DEFAULT,
         new HostRateLimiter(Map.of("api.tvmaze.com", TVMAZE_LIMIT), DEFAULT_LIMIT,
@@ -29,7 +27,7 @@ public final class SharedHttp {
     private SharedHttp() {}
 
     /** @return the shared, rate-limited, retrying transport */
-    public static TvdbV4Transport transport() {
+    public static HttpTransport transport() {
         return TRANSPORT;
     }
 }

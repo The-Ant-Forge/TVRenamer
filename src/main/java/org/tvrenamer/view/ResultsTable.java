@@ -187,8 +187,6 @@ public final class ResultsTable
     // suppressed from the bar (the per-row label still shows percentages).
     private volatile org.tvrenamer.model.WorkPlan activeWorkPlan = null;
 
-    private boolean apiDeprecated = false;
-
     private synchronized void checkDestinationDirectory() {
         boolean success = prefs.ensureDestDir();
         if (!success) {
@@ -714,19 +712,6 @@ public final class ResultsTable
         });
     }
 
-    private synchronized void noteApiFailure() {
-        boolean showDialogBox = !apiDeprecated;
-        apiDeprecated = true;
-        if (showDialogBox) {
-            boolean updateIsAvailable = UpdateChecker.isUpdateAvailable();
-            ui.showMessageBox(
-                SWTMessageBoxType.DLG_ERR,
-                ERROR_LABEL,
-                updateIsAvailable ? GET_UPDATE_MESSAGE : NEED_UPDATE
-            );
-        }
-    }
-
     private TableItem createTableItem(final FileEpisode episode) {
         TableItem item = newTableItem();
 
@@ -816,10 +801,6 @@ public final class ResultsTable
         // We do nothing here; the listener will open the batch dialog when needed.
     }
 
-    /**
-     * Start the provider lookup for a parsed row: movie lookup for movie
-     * rows, show lookup otherwise. Safe to call again after a re-parse.
-     */
     // ---- Movies ----
 
     /** Look up a movie row on TMDB and update the row with the outcome. */
@@ -1014,83 +995,66 @@ public final class ResultsTable
         }
     }
 
+    /**
+     * The one listener used for every show lookup (first match and re-match):
+     * applies the show to the row and starts the episode listing, or marks the
+     * row failed. A lookup waiting for the user to choose between several
+     * matches is not a failure; the row shows "Select Show" instead.
+     */
+    private ShowInformationListener newShowListener(
+        final TableItem item,
+        final FileEpisode episode
+    ) {
+        return new ShowInformationListener() {
+            @Override
+            public void downloadSucceeded(Show show) {
+                episode.setEpisodeShow(show);
+                display.asyncExec(() -> {
+                    if (tableContainsTableItem(item)) {
+                        setProposedDestColumn(item, episode);
+                        STATUS_FIELD.setCellImage(item, ADDED);
+                        item.setText(STATUS_FIELD.column.id, EMPTY_STRING);
+                    }
+                });
+                if (show.isValidSeries()) {
+                    getSeriesListings(show.asSeries(), item, episode);
+                }
+            }
+
+            @Override
+            public void downloadFailed(FailedShow failedShow) {
+                episode.setFailedShow(failedShow);
+                if (failedShow.isSelectionRequired()) {
+                    // Resolved through the batch disambiguation dialog, so do
+                    // not surface it as an "unable to find show" error.
+                    display.asyncExec(() -> {
+                        if (tableContainsTableItem(item)) {
+                            setSelectShowPending(item);
+                        }
+                    });
+                    return;
+                }
+                tableItemFailed(item, episode);
+            }
+        };
+    }
+
+    /**
+     * Start the provider lookup for a parsed row: movie lookup for movie
+     * rows, show lookup otherwise. Safe to call again after a re-parse.
+     */
     private void startLookup(final TableItem item, final FileEpisode episode) {
         if (episode.isMovie()) {
             startMovieLookup(item, episode);
             return;
         }
-        synchronized (this) {
-            if (apiDeprecated) {
-                tableItemFailed(item, episode);
-                return;
-            }
-        }
-
         final String showName = episode.getFilenameShow();
         if (StringUtils.isBlank(showName)) {
             logger.fine("no show name found for " + episode);
             return;
         }
 
-        ShowStore.mapStringToShow(
-            showName,
-            new ShowInformationListener() {
-                @Override
-                public void downloadSucceeded(Show show) {
-                    episode.setEpisodeShow(show);
-                    display.asyncExec(() -> {
-                        if (tableContainsTableItem(item)) {
-                            setProposedDestColumn(item, episode);
-                            STATUS_FIELD.setCellImage(item, ADDED);
-                            item.setText(
-                                STATUS_FIELD.column.id,
-                                EMPTY_STRING
-                            );
-                        }
-                    });
-                    if (show.isValidSeries()) {
-                        getSeriesListings(show.asSeries(), item, episode);
-                    }
-                }
-
-                @Override
-                public void downloadFailed(FailedShow failedShow) {
-                    episode.setFailedShow(failedShow);
-
-                    // If the failure is due to pending show disambiguation, do not surface it
-                    // as an immediate user-visible "unable to find show" error. We'll prompt
-                    // the user in the batch disambiguation dialog and then re-run lookup.
-                    String msg = null;
-                    try {
-                        msg = failedShow.toString();
-                    } catch (Exception e) {
-                        logger.fine("Could not get failure message: " + e.getMessage());
-                    }
-                    if (
-                        msg != null &&
-                        msg
-                            .toLowerCase(Locale.ROOT)
-                            .contains("show selection required")
-                    ) {
-                        display.asyncExec(() -> {
-                            if (tableContainsTableItem(item)) {
-                                setSelectShowPending(item);
-                            }
-                        });
-                        return;
-                    }
-
-                    tableItemFailed(item, episode);
-                }
-
-                @Override
-                public void apiHasBeenDeprecated() {
-                    noteApiFailure();
-                    episode.setApiDiscontinued();
-                    tableItemFailed(item, episode);
-                }
-            }
-        );
+        ShowStore.mapStringToShow(showName, newShowListener(item, episode));
     }
 
     // Guard against re-entrancy / multiple dialogs opening at once.
@@ -1147,13 +1111,14 @@ public final class ResultsTable
                 continue;
             }
 
-            String extractedShow = episode.getExtractedFilenameShow();
-            if (StringUtils.isBlank(extractedShow)) {
+            // Pending disambiguations are keyed by the override-applied lookup
+            // name, so compare against that, not the extracted name.
+            String queryString = episode.getLookupQueryString();
+            if (queryString == null) {
                 item.setData(SELECT_SHOW_PENDING_KEY, null);
                 continue;
             }
 
-            String queryString = StringUtils.makeQueryString(extractedShow);
             if (!pendingQueryStrings.contains(queryString)) {
                 // No longer pending: clear flag and allow normal proposed-dest rendering.
                 item.setData(SELECT_SHOW_PENDING_KEY, null);
@@ -1164,15 +1129,6 @@ public final class ResultsTable
         }
     }
 
-    // (removed duplicate declaration)
-
-    /**
-     * Show a single batch dialog for any queued show disambiguations, persist the user's
-     * selections (query string -> series id), then re-trigger lookup for each affected
-     * extracted show name so the table updates.
-     *
-     * @return true if a dialog was shown (or attempted), false if there was nothing to show
-     */
     // Keep a reference so we can stream new pending items into an already-open dialog.
     private BatchShowDisambiguationDialog batchDisambiguationDialog = null;
 
@@ -1182,6 +1138,13 @@ public final class ResultsTable
     // be opened explicitly via the "Select Shows..." button.
     private volatile int lastKnownPendingDisambiguationCount = 0;
 
+    /**
+     * Show a single batch dialog for any queued show disambiguations, persist the user's
+     * selections (query string -> series id), then re-trigger lookup for each affected
+     * extracted show name so the table updates.
+     *
+     * @return true if a dialog was shown (or attempted), false if there was nothing to show
+     */
     private boolean showBatchDisambiguationDialogIfNeeded() {
         logger.info(
             "Batch show disambiguation: checking for pending ambiguities..."
@@ -2193,8 +2156,8 @@ public final class ResultsTable
      * applied) show name, so both name overrides and disambiguation overrides
      * key consistently with the parse-time lookup.  Provider callbacks are
      * marshalled to the UI thread and guard against rows removed mid-flight.
-     * "Show selection required" failures are left in the downloading state so
-     * the batch disambiguation dialog can resolve them.
+     * "Show selection required" failures show "Select Show" so the batch
+     * disambiguation dialog can resolve them.
      *
      * @param selector chooses which episodes to re-match
      */
@@ -2293,67 +2256,7 @@ public final class ResultsTable
             );
             STATUS_FIELD.setCellImage(item, DOWNLOADING);
 
-            ShowStore.mapStringToShow(
-                newName,
-                new ShowInformationListener() {
-                    @Override
-                    public void downloadSucceeded(Show show) {
-                        ep.setEpisodeShow(show);
-                        display.asyncExec(() -> {
-                            if (tableContainsTableItem(item)) {
-                                setProposedDestColumn(item, ep);
-                                STATUS_FIELD.setCellImage(item, ADDED);
-                                item.setText(
-                                    STATUS_FIELD.column.id,
-                                    EMPTY_STRING
-                                );
-                            }
-                        });
-                        if (show.isValidSeries()) {
-                            getSeriesListings(
-                                show.asSeries(), item, ep
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void downloadFailed(FailedShow failedShow) {
-                        ep.setFailedShow(failedShow);
-
-                        // Suppress "show selection required" failures: those are
-                        // resolved via the batch disambiguation dialog, so keep
-                        // the row downloading rather than marking it failed.
-                        String msg = null;
-                        try {
-                            msg = failedShow.toString();
-                        } catch (Exception e) {
-                            logger.fine("Could not get failure message: " + e.getMessage());
-                        }
-                        if (
-                            msg != null &&
-                            msg
-                                .toLowerCase(Locale.ROOT)
-                                .contains("show selection required")
-                        ) {
-                            display.asyncExec(() -> {
-                                if (tableContainsTableItem(item)) {
-                                    STATUS_FIELD.setCellImage(item, DOWNLOADING);
-                                }
-                            });
-                            return;
-                        }
-
-                        tableItemFailed(item, ep);
-                    }
-
-                    @Override
-                    public void apiHasBeenDeprecated() {
-                        noteApiFailure();
-                        ep.setApiDiscontinued();
-                        tableItemFailed(item, ep);
-                    }
-                }
-            );
+            ShowStore.mapStringToShow(newName, newShowListener(item, ep));
         }
     }
 
@@ -2376,7 +2279,6 @@ public final class ResultsTable
                 refreshDestinations();
                 break;
             case THEME_MODE:
-                Fields.setThemeMode(prefs.getThemeMode());
                 break;
             case SHOW_NAME_OVERRIDES:
                 // Re-match rows that are unmatched or whose result would change
@@ -3172,7 +3074,6 @@ public final class ResultsTable
 
         display = ui.display;
         themePalette = ThemeManager.createPalette(display);
-        Fields.setThemeMode(themePalette.getMode());
 
         // If the UI is disposed while a move is in progress, cancel pending moves.
         shell.addListener(SWT.Dispose, e -> {

@@ -12,7 +12,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.tvrenamer.controller.ShowInformationListener;
-import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.EpisodeDataProviders;
 
 /**
  * ShowStore -- maps strings to Show objects.<p>
@@ -410,7 +410,6 @@ public class ShowStore {
      * @param listener
      *            the listener to notify or register
      */
-    @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
     public static void mapStringToShow(
         String filenameShow,
         ShowInformationListener listener
@@ -423,16 +422,13 @@ public class ShowStore {
         ShowOption showOption = showName.getMatchedShow();
 
         if (showOption == null) {
-            boolean needsDownload;
             // Since "show" is null, we know we haven't downloaded the options for
             // this filenameShow yet; that is, we know we haven't FINISHED doing so.
-            // But we might have started.  If the showName already has one or more
-            // listeners, that means the download is already underway.
-            synchronized (showName) {
-                needsDownload = showName.needsQuery();
-                // We add this listener whether or not the download has been started.
-                showName.addShowInformationListener(listener);
-            }
+            // But we might have started.  If the query string already has one or more
+            // listeners, the download is already underway.  The check and the add are
+            // atomic on the shared QueryString, so two ShowNames with the same query
+            // string cannot both start a search.
+            boolean needsDownload = showName.addListenerAndCheckNeedsQuery(listener);
             // Now we start a download only if we need to.
             if (needsDownload) {
                 downloadShow(showName);
@@ -514,17 +510,16 @@ public class ShowStore {
      * @param exampleFileName a file with this show, for display
      * @return the candidates, with {@code options} empty if there were none
      * @throws TVRenamerIOException if the provider could not be reached
-     * @throws DiscontinuedApiException if the provider's API is gone
      */
     public static PendingDisambiguation searchCandidates(
         final String lookupName,
         final String extractedShowName,
         final String exampleFileName
-    ) throws TVRenamerIOException, DiscontinuedApiException {
+    ) throws TVRenamerIOException {
         ShowName searchName = ShowName.searchOnly(lookupName);
         String queryString = searchName.getQueryString();
         String pinnedId = prefs.resolveDisambiguatedSeriesId(queryString);
-        TvdbProviders.current().getShowOptions(searchName, pinnedId);
+        EpisodeDataProviders.current().getShowOptions(searchName, pinnedId);
         List<ShowOption> options = searchName.getShowOptions();
         return new PendingDisambiguation(
             queryString,
@@ -570,7 +565,7 @@ public class ShowStore {
                     String preferredId = prefs.resolveDisambiguatedSeriesId(
                         queryString
                     );
-                    TvdbProviders.forType(provider).getShowOptions(showName, preferredId);
+                    EpisodeDataProviders.forType(provider).getShowOptions(showName, preferredId);
 
                     // Unified decision: use shared evaluator to decide whether we can
                     // auto-resolve or must prompt. This keeps runtime behavior aligned
@@ -606,16 +601,11 @@ public class ShowStore {
                             ")"
                     );
                     queuePendingDisambiguation(showName, options, decision.getScoredOptions());
-                    showOption = showName.getNonCachingFailedShow(
-                        new TVRenamerIOException("show selection required")
-                    );
+                    showOption = showName.getSelectionRequiredShow();
                 } else {
                     // NOT_FOUND: preserve existing failure behavior.
                     showOption = showName.selectShowOption();
                 }
-            } catch (DiscontinuedApiException e) {
-                showName.apiDiscontinued();
-                return false;
             } catch (TVRenamerIOException e) {
                 // A rate limit, server error or network failure says nothing
                 // about the show: report it, but don't cache it for the

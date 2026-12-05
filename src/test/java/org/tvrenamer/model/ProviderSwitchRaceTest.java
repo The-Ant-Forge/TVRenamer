@@ -12,7 +12,7 @@ import org.tvrenamer.controller.EpisodeDataProvider;
 import org.tvrenamer.controller.ShowInformationListener;
 import org.tvrenamer.controller.TheTVDBv4Provider;
 import org.tvrenamer.controller.TvMazeProvider;
-import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.EpisodeDataProviders;
 
 /**
  * A search that finishes after a provider switch must not hand the old
@@ -24,7 +24,7 @@ public class ProviderSwitchRaceTest {
 
     @AfterEach
     void restore() {
-        TvdbProviders.setProviderForTesting(null);
+        EpisodeDataProviders.setProviderForTesting(null);
         prefs.setEpisodeDataProvider(EpisodeDataProviderType.TVMAZE);
     }
 
@@ -43,9 +43,9 @@ public class ProviderSwitchRaceTest {
     void providerForTypeIgnoresTheCurrentPreference() {
         prefs.setEpisodeDataProvider(EpisodeDataProviderType.TVMAZE);
         assertInstanceOf(TheTVDBv4Provider.class,
-            TvdbProviders.forType(EpisodeDataProviderType.TVDB_V4));
+            EpisodeDataProviders.forType(EpisodeDataProviderType.TVDB_V4));
         assertInstanceOf(TvMazeProvider.class,
-            TvdbProviders.forType(EpisodeDataProviderType.TVMAZE));
+            EpisodeDataProviders.forType(EpisodeDataProviderType.TVMAZE));
     }
 
     @Test
@@ -53,7 +53,7 @@ public class ProviderSwitchRaceTest {
         prefs.setEpisodeDataProvider(EpisodeDataProviderType.TVMAZE);
         String name = "Harbor Lights Switch";
         AtomicInteger searches = new AtomicInteger();
-        TvdbProviders.setProviderForTesting(new EpisodeDataProvider() {
+        EpisodeDataProviders.setProviderForTesting(new EpisodeDataProvider() {
             @Override
             public void getShowOptions(ShowName showName) {
                 showName.clearShowOptions();
@@ -88,11 +88,6 @@ public class ProviderSwitchRaceTest {
 
             @Override
             public void downloadFailed(FailedShow failedShow) {
-                done.countDown();
-            }
-
-            @Override
-            public void apiHasBeenDeprecated() {
                 done.countDown();
             }
         });

@@ -1,15 +1,14 @@
 package org.tvrenamer.controller;
 
 import java.util.logging.Logger;
-import org.tvrenamer.model.DiscontinuedApiException;
 import org.tvrenamer.model.Series;
 import org.tvrenamer.model.ShowName;
 import org.tvrenamer.model.ShowOption;
 import org.tvrenamer.model.TVRenamerIOException;
 
-/** Abstraction over a TheTVDB API version. Implementations populate the shared models. */
+/** Abstraction over an episode data provider (TVMaze, TheTVDB v4). Implementations populate the shared models. */
 public interface EpisodeDataProvider {
-    void getShowOptions(ShowName showName) throws TVRenamerIOException, DiscontinuedApiException;
+    void getShowOptions(ShowName showName) throws TVRenamerIOException;
     void getSeriesListing(Series series) throws TVRenamerIOException;
 
     /**
@@ -31,7 +30,7 @@ public interface EpisodeDataProvider {
      * @param pinnedId pinned provider series id for this show, or null
      */
     default void getShowOptions(ShowName showName, String pinnedId)
-        throws TVRenamerIOException, DiscontinuedApiException
+        throws TVRenamerIOException
     {
         getShowOptions(showName);
         if (pinnedId == null) {

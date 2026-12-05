@@ -7,8 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport;
-import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
 
 /**
  * Pins the shared HTTP retry policy (Code Review Round 5 #10): three tries,
@@ -18,17 +16,17 @@ import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
 public class RetryingTransportTest {
 
     /** Scripted transport: each step is a response or an IOException to throw. */
-    static final class Script implements TvdbV4Transport {
+    static final class Script implements HttpTransport {
         final List<Object> steps = new ArrayList<>();
         final List<String> urls = new ArrayList<>();
 
         Script then(int status) {
-            steps.add(new TvdbHttpResponse(status, "body" + status));
+            steps.add(new TransportResponse(status, "body" + status));
             return this;
         }
 
         Script then(int status, String retryAfter) {
-            steps.add(new TvdbHttpResponse(status, "", Map.of("retry-after", retryAfter)));
+            steps.add(new TransportResponse(status, "", Map.of("retry-after", retryAfter)));
             return this;
         }
 
@@ -37,23 +35,23 @@ public class RetryingTransportTest {
             return this;
         }
 
-        private TvdbHttpResponse next(String url) throws IOException {
+        private TransportResponse next(String url) throws IOException {
             urls.add(url);
             Object step = steps.remove(0);
             if (step instanceof IOException e) {
                 throw e;
             }
-            return (TvdbHttpResponse) step;
+            return (TransportResponse) step;
         }
 
         @Override
-        public TvdbHttpResponse post(String url, String body, Map<String, String> h)
+        public TransportResponse post(String url, String body, Map<String, String> h)
             throws IOException {
             return next(url);
         }
 
         @Override
-        public TvdbHttpResponse get(String url, Map<String, String> h) throws IOException {
+        public TransportResponse get(String url, Map<String, String> h) throws IOException {
             return next(url);
         }
     }

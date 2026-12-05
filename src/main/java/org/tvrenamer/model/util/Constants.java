@@ -79,7 +79,6 @@ public class Constants {
 
     // ---- Resource paths ----
 
-    public static final String XML_SUFFIX = ".xml";
     // Filesystem fallback path for icons (works in dev; not from fat JAR)
     public static final String ICON_PARENT_DIRECTORY = "src/main/resources";
     public static final String APPLICATION_ICON_PATH = "/icons/tvrenamer.png";
@@ -98,7 +97,6 @@ public class Constants {
 
     // ---- Button / dialog labels ----
 
-    public static final String QUIT_LABEL = "Quit";
     public static final String CANCEL_LABEL = "Cancel";
     public static final String SAVE_LABEL = "Save";
     public static final String ERROR_LABEL = "Error";
@@ -110,9 +108,6 @@ public class Constants {
     public static final String OK_LABEL = "OK";
     public static final String PREFERENCES_LABEL = "Preferences";
     public static final String FILE_MOVE_THREAD_LABEL = "MoveRunnerThread";
-    public static final String RENAME_LABEL = "Rename Checked";
-    public static final String JUST_MOVE_LABEL = "Move Checked";
-    public static final String RENAME_AND_MOVE = "Rename && Move Checked";
     public static final String CHECKBOX_HEADER = String.valueOf((char) 0x2705);
     public static final String SOURCE_HEADER = "Current File";
     public static final String MOVE_HEADER = "Proposed File Path";
@@ -166,7 +161,6 @@ public class Constants {
     public static final String PROVIDER_LABEL_TEXT = "TV data provider:";
     public static final String PROVIDER_TOOLTIP =
         "Which TheTVDB API to use for looking up shows and episodes.";
-    public static final String TVDB_V4_KEY_LABEL_TEXT = "TheTVDB v4 API key:";
     public static final String TVDB_V4_KEY_TOOLTIP =
         "Your personal TheTVDB v4 API key (required when the v4 provider is selected).";
     public static final String TVDB_V4_VALIDATE_BUTTON_TEXT = "Validate";
@@ -268,11 +262,6 @@ public class Constants {
     public static final String RENAME_TOOLTIP =
         "Clicking this button will rename the checked " +
         "files but leave them where they are.";
-    public static final String NO_ACTION_TOOLTIP =
-        "You have selected not to move files, and not to rename\n" +
-        "them, either. Therefore, there's no action to be taken.\n\n" +
-        "Open the Preferences dialog and enable \"Move\", \"Rename\",\n" +
-        "or both, in order to take some action.";
     public static final String UNKNOWN_EXCEPTION =
         "An error occurred, please check " +
         "the console output to see any errors:";
@@ -311,33 +300,16 @@ public class Constants {
         "Please check the website (" +
         TVRENAMER_PROJECT_URL +
         ") for any news or check back later.";
-    public static final String GET_UPDATE_MESSAGE =
-        "This version of TVRenamer is no longer " +
-        "functional.  There is a new version available, which should work. " +
-        TO_DOWNLOAD;
-    public static final String NEED_UPDATE =
-        "This version of TVRenamer is no longer " +
-        "functional.  There is a not currently a new version available, but please " +
-        "check\n" +
-        TVRENAMER_PROJECT_URL +
-        "\nto see when one becomes available.";
 
     // ---- Provider / parsing error messages ----
 
-    public static final String ERROR_PARSING_XML = "Error parsing XML";
-    public static final String ERROR_PARSING_NUMBERS =
-        ERROR_PARSING_XML + ": a field expected to be a number was not";
     public static final String ADDED_PLACEHOLDER_FILENAME = "Downloading ...";
     public static final String EPISODE_NOT_FOUND =
         "Could not get episode for show";
     public static final String DOWNLOADING_FAILED =
         "Downloading show listings failed";
-    public static final String TIMEOUT_DOWNLOADING =
-        "Timed out trying to look up";
     public static final String BAD_PARSE_MESSAGE =
         "Did not extract show name from filename";
-    public static final String DOWNLOADING_FAILED_MESSAGE =
-        DOWNLOADING_FAILED + ".  Check internet connection";
     public static final String FILE_EPISODE_NEEDS_PATH =
         "cannot create FileEpisode with no path";
 
@@ -360,7 +332,6 @@ public class Constants {
     private static final String PREFERENCES_FILENAME = "prefs.xml";
     private static final String OVERRIDES_FILENAME = "overrides.xml";
 
-    public static final Path TMP_DIR = Paths.get(Environment.TMP_DIR_NAME);
 
     private static final Path USER_HOME_DIR = Paths.get(Environment.USER_HOME);
     public static final Path DEFAULT_DESTINATION_DIRECTORY =

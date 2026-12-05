@@ -7,6 +7,4 @@ public interface ShowInformationListener {
     void downloadSucceeded(Show show);
 
     void downloadFailed(FailedShow failedShow);
-
-    void apiHasBeenDeprecated();
 }
