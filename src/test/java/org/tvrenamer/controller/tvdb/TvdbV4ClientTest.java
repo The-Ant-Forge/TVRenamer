@@ -165,4 +165,55 @@ public class TvdbV4ClientTest {
         ok.getQueue.add(new TvdbHttpResponse(200, "{\"data\":[]}"));
         assertEquals(KeyCheck.VALID, new TvdbV4Client(ok, () -> "key").checkKey());
     }
+
+    /** Login answers 401 to every key except the one in {@code goodKey}. */
+    static final class KeyedTransport implements TvdbV4Transport {
+        int logins = 0;
+        String goodKey = "good";
+
+        @Override
+        public TvdbHttpResponse post(String url, String body, Map<String, String> h) {
+            logins++;
+            if (body.contains("\"" + goodKey + "\"")) {
+                return new TvdbHttpResponse(200, "{\"data\":{\"token\":\"tok" + logins + "\"}}");
+            }
+            return new TvdbHttpResponse(401, "");
+        }
+
+        @Override
+        public TvdbHttpResponse get(String url, Map<String, String> h) {
+            return new TvdbHttpResponse(200, "{}");
+        }
+    }
+
+    @Test
+    public void rejectedKeyIsNotResentUntilItChanges() throws Exception {
+        KeyedTransport t = new KeyedTransport();
+        String[] key = {"bad"};
+        TvdbV4Client c = new TvdbV4Client(t, () -> key[0]);
+
+        for (int i = 0; i < 5; i++) {
+            assertThrows(org.tvrenamer.model.AuthRejectedException.class,
+                () -> c.searchSeriesJson("x"));
+        }
+        assertEquals(1, t.logins, "a rejected key must be sent only once");
+
+        key[0] = "good";
+        assertEquals("{}", c.searchSeriesJson("x"));
+        assertEquals(2, t.logins, "a changed key is tried again");
+
+        key[0] = "bad2";
+        assertThrows(org.tvrenamer.model.AuthRejectedException.class,
+            () -> c.searchSeriesJson("x"));
+        assertEquals(3, t.logins, "changing the key invalidates the old token");
+    }
+
+    @Test
+    public void checkKeyAlwaysAsksTheServer() {
+        KeyedTransport t = new KeyedTransport();
+        TvdbV4Client c = new TvdbV4Client(t, () -> "bad");
+        assertEquals(KeyCheck.REJECTED, c.checkKey());
+        assertEquals(KeyCheck.REJECTED, c.checkKey());
+        assertEquals(2, t.logins);
+    }
 }

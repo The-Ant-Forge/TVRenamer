@@ -26,6 +26,10 @@ public class TvdbV4Client {
     private final Supplier<String> apiKeySupplier;
     private final Object loginLock = new Object();
     private volatile String token;
+    /** The key value the current token was obtained with. */
+    private volatile String tokenKey;
+    /** A key value TheTVDB answered 401 to; not re-sent until the key changes. */
+    private volatile String rejectedKey;
 
     public TvdbV4Client(TvdbV4Transport transport, Supplier<String> apiKeySupplier) {
         this.transport = transport;
@@ -64,7 +68,7 @@ public class TvdbV4Client {
     public KeyCheck checkKey() {
         try {
             synchronized (loginLock) {
-                login();
+                login(true);
             }
             searchSeriesJson("test");
             return KeyCheck.VALID;
@@ -73,17 +77,29 @@ public class TvdbV4Client {
         }
     }
 
-    /** Logs in unconditionally. Callers must hold {@link #loginLock}. */
-    private void login() throws TVRenamerIOException {
+    /**
+     * Logs in. Callers must hold {@link #loginLock}.
+     *
+     * @param force when true, ignore a remembered rejection of this key (the
+     *     Validate button wants a live answer)
+     */
+    private void login(boolean force) throws TVRenamerIOException {
         String key = apiKeySupplier.get();
         if (key == null || key.trim().isEmpty()) {
             throw new AuthRejectedException("TheTVDB v4 API key not configured");
         }
+        key = key.trim();
+        if (!force && key.equals(rejectedKey)) {
+            throw new AuthRejectedException("TheTVDB v4 rejected the API key (HTTP 401)");
+        }
         Map<String, String> headers = jsonHeaders();
-        String body = GSON.toJson(Map.of("apikey", key.trim()));
+        String body = GSON.toJson(Map.of("apikey", key));
         try {
             TvdbHttpResponse resp = transport.post(BASE_URL + "/login", body, headers);
             if (resp.status() == 401) {
+                rejectedKey = key;
+                token = null;
+                tokenKey = null;
                 throw new AuthRejectedException("TheTVDB v4 rejected the API key (HTTP 401)");
             }
             if (resp.status() != 200) {
@@ -101,6 +117,8 @@ public class TvdbV4Client {
             if (t == null || t.isEmpty()) {
                 throw new TVRenamerIOException("TheTVDB v4 login returned no token");
             }
+            rejectedKey = null;
+            tokenKey = key;
             token = t;
         } catch (TVRenamerIOException tve) {
             // Already a domain exception (e.g. non-200 status, missing token):
@@ -118,13 +136,19 @@ public class TvdbV4Client {
      * each fire a redundant login.
      */
     private void ensureLoggedIn() throws TVRenamerIOException {
-        if (token == null) {
+        if (token == null || keyChanged()) {
             synchronized (loginLock) {
-                if (token == null) {
-                    login();
+                if (token == null || keyChanged()) {
+                    login(false);
                 }
             }
         }
+    }
+
+    /** True when the configured key differs from the one the token was issued for. */
+    private boolean keyChanged() {
+        String key = apiKeySupplier.get();
+        return key != null && !key.trim().equals(tokenKey);
     }
 
     /**
@@ -136,7 +160,7 @@ public class TvdbV4Client {
     private void reloginIfStillStale(String staleToken) throws TVRenamerIOException {
         synchronized (loginLock) {
             if (Objects.equals(token, staleToken)) {
-                login();
+                login(false);
             }
         }
     }
