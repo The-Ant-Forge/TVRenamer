@@ -9,7 +9,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import org.tvrenamer.controller.net.HttpErrors;
+import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
 
 /** Handles v4 auth (bearer token, reactive re-login) and raw JSON fetches. */
@@ -52,18 +55,39 @@ public class TvdbV4Client {
         return authedGet("/series/" + seriesId + "/translations/" + lang);
     }
 
+    /**
+     * Live check of the configured key: logs in afresh and runs a search.
+     *
+     * @return VALID, REJECTED (TheTVDB refused the key) or UNREACHABLE
+     *     (timeout, rate limit, server error: the key's status is unknown)
+     */
+    public KeyCheck checkKey() {
+        try {
+            synchronized (loginLock) {
+                login();
+            }
+            searchSeriesJson("test");
+            return KeyCheck.VALID;
+        } catch (TVRenamerIOException e) {
+            return KeyCheck.fromFailure(e);
+        }
+    }
+
     /** Logs in unconditionally. Callers must hold {@link #loginLock}. */
     private void login() throws TVRenamerIOException {
         String key = apiKeySupplier.get();
         if (key == null || key.trim().isEmpty()) {
-            throw new TVRenamerIOException("TheTVDB v4 API key not configured");
+            throw new AuthRejectedException("TheTVDB v4 API key not configured");
         }
         Map<String, String> headers = jsonHeaders();
         String body = GSON.toJson(Map.of("apikey", key.trim()));
         try {
             TvdbHttpResponse resp = transport.post(BASE_URL + "/login", body, headers);
+            if (resp.status() == 401) {
+                throw new AuthRejectedException("TheTVDB v4 rejected the API key (HTTP 401)");
+            }
             if (resp.status() != 200) {
-                throw new TVRenamerIOException(
+                throw HttpErrors.forStatus(resp.status(),
                     "TheTVDB v4 login failed (HTTP " + resp.status() + ")");
             }
             JsonObject o = V4Parser.parseObject(resp.body(), "login");
@@ -84,7 +108,7 @@ public class TvdbV4Client {
             // handler below (TVRenamerIOException extends IOException).
             throw tve;
         } catch (IOException e) {
-            throw new TVRenamerIOException("TheTVDB v4 login error: " + e.getMessage(), e);
+            throw HttpErrors.forIo("TheTVDB v4 login error: " + e.getMessage(), e);
         }
     }
 
@@ -129,7 +153,7 @@ public class TvdbV4Client {
                 resp = transport.get(BASE_URL + path, authHeaders(token));
             }
             if (resp.status() != 200) {
-                throw new TVRenamerIOException(
+                throw HttpErrors.forStatus(resp.status(),
                     "TheTVDB v4 request failed (HTTP " + resp.status() + "): " + path);
             }
             return resp.body();
@@ -139,7 +163,7 @@ public class TvdbV4Client {
             // IOException handler below (TVRenamerIOException extends IOException).
             throw tve;
         } catch (IOException e) {
-            throw new TVRenamerIOException("TheTVDB v4 request error: " + e.getMessage(), e);
+            throw HttpErrors.forIo("TheTVDB v4 request error: " + e.getMessage(), e);
         }
     }
 

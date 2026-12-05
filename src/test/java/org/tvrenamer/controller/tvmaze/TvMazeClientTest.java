@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
 import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
 public class TvMazeClientTest {
 
@@ -27,7 +28,7 @@ public class TvMazeClientTest {
     public void searchUrlEncodesQuery() throws Exception {
         FakeTransport t = new FakeTransport();
         t.getQueue.add(new TvdbHttpResponse(200, "[]"));
-        new TvMazeClient(t, 0).searchShowsJson("solar drift");
+        new TvMazeClient(t).searchShowsJson("solar drift");
         assertTrue(t.calls.stream().anyMatch(
             s -> s.contains("https://api.tvmaze.com/search/shows?q=solar%20drift")
               || s.contains("/search/shows?q=solar+drift")),
@@ -38,32 +39,34 @@ public class TvMazeClientTest {
     public void episodesUrlIsCorrect() throws Exception {
         FakeTransport t = new FakeTransport();
         t.getQueue.add(new TvdbHttpResponse(200, "[]"));
-        new TvMazeClient(t, 0).episodesJson(38052);
+        new TvMazeClient(t).episodesJson(38052);
         assertTrue(t.calls.stream().anyMatch(s -> s.contains("/shows/38052/episodes")),
             "calls=" + t.calls);
     }
 
     @Test
-    public void retriesOnceOn429ThenSucceeds() throws Exception {
+    public void rateLimitAndServerErrorsAreTransient() {
+        // Retrying is the shared transport's job (see RetryingTransportTest);
+        // the client reports what is left as a transient failure, which the
+        // lookups do not cache for the session.
+        for (int status : new int[] {429, 503}) {
+            FakeTransport t = new FakeTransport();
+            t.getQueue.add(new TvdbHttpResponse(status, ""));
+            TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
+                () -> new TvMazeClient(t).searchShowsJson("x"));
+            assertTrue(TransientIOException.isTransient(e), "HTTP " + status);
+        }
         FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(429, ""));
-        t.getQueue.add(new TvdbHttpResponse(200, "[]"));
-        assertEquals("[]", new TvMazeClient(t, 0).searchShowsJson("x"));
-        assertEquals(2, t.calls.size(), "should retry once");
-    }
-
-    @Test
-    public void secondConsecutive429Throws() {
-        FakeTransport t = new FakeTransport();
-        t.getQueue.add(new TvdbHttpResponse(429, ""));
-        t.getQueue.add(new TvdbHttpResponse(429, ""));
-        assertThrows(TVRenamerIOException.class, () -> new TvMazeClient(t, 0).searchShowsJson("x"));
+        t.getQueue.add(new TvdbHttpResponse(404, ""));
+        TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
+            () -> new TvMazeClient(t).showJson(5));
+        assertFalse(TransientIOException.isTransient(e), "404 is an answer");
     }
 
     @Test
     public void non200Throws() {
         FakeTransport t = new FakeTransport();
         t.getQueue.add(new TvdbHttpResponse(500, ""));
-        assertThrows(TVRenamerIOException.class, () -> new TvMazeClient(t, 0).episodesJson(1));
+        assertThrows(TVRenamerIOException.class, () -> new TvMazeClient(t).episodesJson(1));
     }
 }

@@ -81,4 +81,61 @@ public class ShowStoreFailureTest {
         assertTrue(second.done.await(10, TimeUnit.SECONDS));
         assertInstanceOf(FailedShow.class, second.result.get());
     }
+
+    /** Provider whose search fails with the given exception, counting calls. */
+    private static final class CountingFailure implements EpisodeDataProvider {
+        final java.util.concurrent.atomic.AtomicInteger searches =
+            new java.util.concurrent.atomic.AtomicInteger();
+        final TVRenamerIOException failure;
+
+        CountingFailure(TVRenamerIOException failure) {
+            this.failure = failure;
+        }
+
+        @Override
+        public void getShowOptions(ShowName showName) throws TVRenamerIOException {
+            searches.incrementAndGet();
+            throw failure;
+        }
+
+        @Override
+        public void getSeriesListing(Series series) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean addShowOptionById(ShowName showName, int seriesId) {
+            return false;
+        }
+    }
+
+    private static void lookUpAndWait(String name) throws InterruptedException {
+        Outcome o = new Outcome();
+        ShowStore.mapStringToShow(name, o);
+        assertTrue(o.done.await(10, TimeUnit.SECONDS));
+        assertInstanceOf(FailedShow.class, o.result.get());
+    }
+
+    @Test
+    public void transientFailureIsNotCachedForTheSession() throws Exception {
+        CountingFailure provider =
+            new CountingFailure(new TransientIOException("HTTP 429"));
+        TvdbProviders.setProviderForTesting(provider);
+        String name = "Lantern Hollow Rate Limited";
+        lookUpAndWait(name);
+        lookUpAndWait(name);
+        assertEquals(2, provider.searches.get(),
+            "a rate-limited lookup must be asked again, not replayed as not found");
+    }
+
+    @Test
+    public void permanentFailureIsCached() throws Exception {
+        CountingFailure provider =
+            new CountingFailure(new TVRenamerIOException("API key not configured"));
+        TvdbProviders.setProviderForTesting(provider);
+        String name = "Lantern Hollow Permanent Failure";
+        lookUpAndWait(name);
+        lookUpAndWait(name);
+        assertEquals(1, provider.searches.get());
+    }
 }

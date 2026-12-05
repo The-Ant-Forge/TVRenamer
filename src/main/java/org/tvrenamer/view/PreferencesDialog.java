@@ -36,10 +36,11 @@ import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Text;
 import org.tvrenamer.controller.TvdbProviders;
+import org.tvrenamer.controller.net.KeyCheck;
+import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.subtitle.SubtitleLanguages;
 import org.tvrenamer.controller.subtitle.SubtitleLanguages.Language;
 import org.tvrenamer.controller.subtitle.SubtitleMergeController;
-import org.tvrenamer.controller.tvdb.JdkHttpTransport;
 import org.tvrenamer.controller.tvdb.TvdbV4Client;
 import org.tvrenamer.controller.util.FileUtilities;
 import org.tvrenamer.controller.util.StringUtils;
@@ -2388,20 +2389,16 @@ class PreferencesDialog extends Dialog {
         }
         setTvdbV4ValidateStatus("Validating…");
         Thread th = new Thread(() -> {
-            boolean ok;
-            String msg;
-            try {
-                TvdbV4Client c = new TvdbV4Client(new JdkHttpTransport(), () -> key);
-                // A successful search implies login succeeded.
-                c.searchSeriesJson("test");
-                ok = true;
-                msg = "API key is valid.";
-            } catch (Exception ex) {
-                ok = false;
-                msg = "Validation failed: " + ex.getMessage();
-            }
-            final boolean fOk = ok;
-            final String fMsg = msg;
+            // A timeout or server error says nothing about the key: only an
+            // explicit refusal is reported (and tinted) as a bad key.
+            KeyCheck check = new TvdbV4Client(SharedHttp.transport(), () -> key).checkKey();
+            final boolean fOk = check == KeyCheck.VALID;
+            final boolean fKnown = check != KeyCheck.UNREACHABLE;
+            final String fMsg = switch (check) {
+                case VALID -> "API key is valid.";
+                case REJECTED -> "TheTVDB rejected the API key.";
+                case UNREACHABLE -> "Could not reach TheTVDB; try again later.";
+            };
             Display display = (preferencesShell != null)
                 ? preferencesShell.getDisplay() : Display.getDefault();
             if (display == null || display.isDisposed()) {
@@ -2411,11 +2408,11 @@ class PreferencesDialog extends Dialog {
                 if (tvdbV4ValidateStatus.isDisposed()) {
                     return;
                 }
-                setTvdbV4ValidateStatus((fOk ? "✓ " : "✗ ") + fMsg);
+                setTvdbV4ValidateStatus((fOk ? "✓ " : fKnown ? "✗ " : "? ") + fMsg);
                 // Additive at-a-glance cue: tint the key field itself. Only ever
                 // reuses the pre-created, theme-appropriate Colors owned by
                 // themePalette -- never allocates a new Color here.
-                if (!tvdbV4KeyText.isDisposed() && themePalette != null) {
+                if (fKnown && !tvdbV4KeyText.isDisposed() && themePalette != null) {
                     tvdbV4KeyText.setBackground(
                         fOk
                             ? themePalette.getValidationSuccessBackground()

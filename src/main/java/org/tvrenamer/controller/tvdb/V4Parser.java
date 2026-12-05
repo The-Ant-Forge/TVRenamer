@@ -8,14 +8,16 @@ import java.util.ArrayList;
 import java.util.List;
 import org.tvrenamer.model.EpisodeInfo;
 import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
 /**
  * Pure JSON -&gt; model parsing for v4 responses. No I/O.
  *
  * <p>A body that is not a JSON object (an HTML error page from a proxy or
  * captive portal, a truncated download) is a failure, reported as a
- * {@link TVRenamerIOException}, never an empty result: an empty result would
- * be cached as "not found" or "0 episodes".
+ * {@link TransientIOException} (the page is likely a passing network
+ * condition), never an empty result: an empty result would be cached as
+ * "not found" or "0 episodes".
  */
 public final class V4Parser {
 
@@ -100,7 +102,7 @@ public final class V4Parser {
         boolean hasNext = false;
         JsonObject root = parseObject(json, "episodes");
         if (!root.has("data") || !root.get("data").isJsonObject()) {
-            throw new TVRenamerIOException("TheTVDB v4 episodes response has no data");
+            throw new TransientIOException("TheTVDB v4 episodes response has no data");
         }
         JsonObject data = root.getAsJsonObject("data");
         if (data.has("episodes") && data.get("episodes").isJsonArray()) {
@@ -150,11 +152,11 @@ public final class V4Parser {
         try {
             root = (json == null) ? null : JsonParser.parseString(json);
         } catch (JsonParseException | IllegalStateException e) {
-            throw new TVRenamerIOException(
+            throw new TransientIOException(
                 "TheTVDB v4 " + what + " response is not valid JSON", e);
         }
         if (root == null || !root.isJsonObject()) {
-            throw new TVRenamerIOException(
+            throw new TransientIOException(
                 "TheTVDB v4 " + what + " response is not a JSON object");
         }
         return root.getAsJsonObject();

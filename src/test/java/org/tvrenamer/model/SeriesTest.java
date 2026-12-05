@@ -159,6 +159,25 @@ public class SeriesTest {
             s.listingsFailed(testErr);
             assertSame(testErr, received[0]);
         }
+
+        @Test
+        @DisplayName("a transient listings failure is not remembered")
+        void transientFailureAllowsANewDownload() {
+            Series s = Series.createSeries(uniqueId(), "Crimson Shoal");
+            assertTrue(s.beginDownload());
+            s.listingsFailed(new TransientIOException("HTTP 503"));
+            assertTrue(s.beginDownload(),
+                "after a 503 the next listener must start a fresh download");
+        }
+
+        @Test
+        @DisplayName("a permanent listings failure is remembered")
+        void permanentFailureIsRemembered() {
+            Series s = Series.createSeries(uniqueId(), "Crimson Reef");
+            assertTrue(s.beginDownload());
+            s.listingsFailed(new TVRenamerIOException("HTTP 404"));
+            assertFalse(s.beginDownload());
+        }
     }
 
     @Nested

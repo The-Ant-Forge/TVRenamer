@@ -22,7 +22,7 @@ public class TvMazeProviderTest {
                 return new TvdbHttpResponse(200, byUrl.apply(u));
             }
         };
-        return new TvMazeClient(t, 0);
+        return new TvMazeClient(t);
     }
 
     @Test

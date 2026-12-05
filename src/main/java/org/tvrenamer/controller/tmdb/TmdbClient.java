@@ -5,9 +5,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
-import org.tvrenamer.controller.tvdb.JdkHttpTransport;
+import org.tvrenamer.controller.net.HttpErrors;
+import org.tvrenamer.controller.net.KeyCheck;
+import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
 
 /**
@@ -16,26 +19,23 @@ import org.tvrenamer.model.TVRenamerIOException;
  * <p>Accepts either credential TMDB issues: a v3 API key (32 hex characters,
  * sent as the {@code api_key} query parameter) or a v4 read access token (a
  * long JWT, sent as a bearer token). Returns raw JSON; parsing lives in
- * {@link TmdbParser}.
+ * {@link TmdbParser}. Rate limiting and retries come from the shared transport.
  */
 public class TmdbClient {
 
     static final String BASE_URL = "https://api.themoviedb.org/3";
-    private static final long DEFAULT_RETRY_DELAY_MS = 1500L;
 
     private final TvdbV4Transport transport;
     private final String credential;
-    private final long retryDelayMs;
 
     public TmdbClient(String credential) {
-        this(new JdkHttpTransport(), credential, DEFAULT_RETRY_DELAY_MS);
+        this(SharedHttp.transport(), credential);
     }
 
-    // Test seam: inject transport and a (possibly zero) retry delay.
-    public TmdbClient(TvdbV4Transport transport, String credential, long retryDelayMs) {
+    // Test seam: inject a transport.
+    public TmdbClient(TvdbV4Transport transport, String credential) {
         this.transport = transport;
         this.credential = (credential == null) ? "" : credential.trim();
-        this.retryDelayMs = retryDelayMs;
     }
 
     /** @return true if the credential is a v4 read access token */
@@ -65,20 +65,26 @@ public class TmdbClient {
     /**
      * Cheap authenticated call used to validate a credential.
      *
-     * @return true if TMDB accepted the credential
+     * @return VALID, REJECTED (TMDB refused the credential) or UNREACHABLE
+     *     (timeout, rate limit, server error: the credential's status is unknown)
      */
-    public boolean validateCredential() {
+    public KeyCheck checkCredential() {
         try {
             get("/configuration");
-            return true;
+            return KeyCheck.VALID;
         } catch (TVRenamerIOException e) {
-            return false;
+            return KeyCheck.fromFailure(e);
         }
+    }
+
+    /** @return true if TMDB accepted the credential */
+    public boolean validateCredential() {
+        return checkCredential() == KeyCheck.VALID;
     }
 
     private String get(String pathAndQuery) throws TVRenamerIOException {
         if (credential.isEmpty()) {
-            throw new TVRenamerIOException("No TMDB API key configured");
+            throw new AuthRejectedException("No TMDB API key configured");
         }
         Map<String, String> headers = new HashMap<>();
         headers.put("Accept", "application/json");
@@ -89,32 +95,20 @@ public class TmdbClient {
             url += (pathAndQuery.contains("?") ? "&" : "?") + "api_key=" + enc(credential);
         }
         // Errors report pathAndQuery, never url: url may carry the API key.
+        TvdbHttpResponse resp;
         try {
-            TvdbHttpResponse resp = transport.get(url, headers);
-            if (resp.status() == 429) {
-                if (retryDelayMs > 0) {
-                    try {
-                        Thread.sleep(retryDelayMs);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        throw new TVRenamerIOException("TMDB retry interrupted", ie);
-                    }
-                }
-                resp = transport.get(url, headers);
-            }
-            if (resp.status() == 401) {
-                throw new TVRenamerIOException("TMDB rejected the API key (HTTP 401)");
-            }
-            if (resp.status() != 200) {
-                throw new TVRenamerIOException(
-                    "TMDB request failed (HTTP " + resp.status() + "): " + pathAndQuery);
-            }
-            return resp.body();
-        } catch (TVRenamerIOException tve) {
-            throw tve;
+            resp = transport.get(url, headers);
         } catch (IOException e) {
-            throw new TVRenamerIOException("TMDB request error: " + e.getMessage(), e);
+            throw HttpErrors.forIo("TMDB request error: " + e.getMessage(), e);
         }
+        if (resp.status() == 401) {
+            throw new AuthRejectedException("TMDB rejected the API key (HTTP 401)");
+        }
+        if (resp.status() != 200) {
+            throw HttpErrors.forStatus(resp.status(),
+                "TMDB request failed (HTTP " + resp.status() + "): " + pathAndQuery);
+        }
+        return resp.body();
     }
 
     private static String enc(String s) {

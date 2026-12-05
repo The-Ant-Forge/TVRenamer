@@ -8,10 +8,14 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import org.tvrenamer.controller.tvdb.JdkHttpTransport;
+import org.tvrenamer.controller.net.HttpErrors;
+import org.tvrenamer.controller.net.KeyCheck;
+import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
+import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
 /**
  * Minimal OMDb client. Used only as a fallback source for a movie's US age
@@ -26,7 +30,7 @@ public class OmdbClient {
     private final String apiKey;
 
     public OmdbClient(String apiKey) {
-        this(new JdkHttpTransport(), apiKey);
+        this(SharedHttp.transport(), apiKey);
     }
 
     // Test seam
@@ -49,20 +53,28 @@ public class OmdbClient {
         return "N/A".equalsIgnoreCase(rated) ? "" : rated;
     }
 
-    /** @return true if OMDb accepts the key */
-    public boolean validateKey() {
+    /**
+     * @return VALID, REJECTED (OMDb refused the key) or UNREACHABLE (timeout,
+     *     rate limit, server error: the key's status is unknown)
+     */
+    public KeyCheck checkKey() {
         try {
             // A known-format id; an invalid key fails before the lookup matters.
             get("i=tt0000001");
-            return true;
+            return KeyCheck.VALID;
         } catch (TVRenamerIOException e) {
-            return false;
+            return KeyCheck.fromFailure(e);
         }
+    }
+
+    /** @return true if OMDb accepts the key */
+    public boolean validateKey() {
+        return checkKey() == KeyCheck.VALID;
     }
 
     private JsonObject get(String query) throws TVRenamerIOException {
         if (apiKey.isEmpty()) {
-            throw new TVRenamerIOException("No OMDb API key configured");
+            throw new AuthRejectedException("No OMDb API key configured");
         }
         String url = BASE_URL + "?" + query + "&apikey=" + enc(apiKey);
         TvdbHttpResponse resp;
@@ -70,21 +82,22 @@ public class OmdbClient {
             resp = transport.get(url, Map.of("Accept", "application/json"));
         } catch (IOException e) {
             // Do not include the URL: it carries the key.
-            throw new TVRenamerIOException("OMDb request error: " + e.getMessage(), e);
+            throw HttpErrors.forIo("OMDb request error: " + e.getMessage(), e);
         }
         if (resp.status() == 401) {
-            throw new TVRenamerIOException("OMDb rejected the API key (HTTP 401)");
+            throw new AuthRejectedException("OMDb rejected the API key (HTTP 401)");
         }
         if (resp.status() != 200) {
-            throw new TVRenamerIOException("OMDb request failed (HTTP " + resp.status() + ")");
+            throw HttpErrors.forStatus(resp.status(),
+                "OMDb request failed (HTTP " + resp.status() + ")");
         }
         JsonObject o = parse(resp.body());
         if (o == null) {
-            throw new TVRenamerIOException("OMDb returned an unreadable response");
+            throw new TransientIOException("OMDb returned an unreadable response");
         }
         String error = str(o, "Error");
         if (error.toLowerCase(java.util.Locale.ROOT).contains("api key")) {
-            throw new TVRenamerIOException("OMDb: " + error);
+            throw new AuthRejectedException("OMDb: " + error);
         }
         return o;
     }

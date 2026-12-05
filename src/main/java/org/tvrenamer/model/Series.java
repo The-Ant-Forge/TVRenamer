@@ -177,12 +177,17 @@ public class Series extends Show {
      *
      * @param err
      *     an exception that was thrown while trying to look up the listings.
-     *     May be null.
+     *     May be null.  A {@link TransientIOException} (rate limit, server
+     *     error, network) is not remembered: the next listener to register
+     *     starts a fresh download instead of being told "failed" again.
      */
     public synchronized void listingsFailed(Exception err) {
         listingsStatus = DownloadStatus.FAILURE;
         for (ShowListingsListener listener : registrations) {
             listener.listingsDownloadFailed(err);
+        }
+        if (TransientIOException.isTransient(err)) {
+            listingsStatus = DownloadStatus.NOT_STARTED;
         }
     }
 

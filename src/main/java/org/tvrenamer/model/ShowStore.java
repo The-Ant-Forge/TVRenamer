@@ -592,7 +592,12 @@ public class ShowStore {
                 showName.apiDiscontinued();
                 return false;
             } catch (TVRenamerIOException e) {
-                showOption = showName.getFailedShow(e);
+                // A rate limit, server error or network failure says nothing
+                // about the show: report it, but don't cache it for the
+                // session, so a later file with this name asks again.
+                showOption = TransientIOException.isTransient(e)
+                    ? showName.getNonCachingFailedShow(e)
+                    : showName.getFailedShow(e);
             } catch (RuntimeException e) {
                 // Nothing reads the Future, so an exception escaping this task
                 // would vanish: no listener notified, and the query string's

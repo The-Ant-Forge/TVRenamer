@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
-import org.tvrenamer.controller.tvdb.JdkHttpTransport;
+import org.tvrenamer.controller.net.SharedHttp;
 import org.tvrenamer.controller.tvdb.TvdbV4Client;
 import org.tvrenamer.controller.tvdb.V4Parser;
 import org.tvrenamer.controller.tvdb.V4Parser.V4EpisodesPage;
@@ -27,7 +27,7 @@ public class TheTVDBv4Provider implements EpisodeDataProvider {
     private final TvdbV4Client client;
 
     public TheTVDBv4Provider() {
-        this(new TvdbV4Client(new JdkHttpTransport(),
+        this(new TvdbV4Client(SharedHttp.transport(),
             () -> UserPreferences.getInstance().getTvdbV4ApiKey()));
     }
 

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
 import org.tvrenamer.model.TVRenamerIOException;
 
@@ -129,5 +130,39 @@ public class TvdbV4ClientTest {
         assertTrue(t.calls.stream().anyMatch(s -> s.contains("/series/555/translations/eng")),
             "calls=" + t.calls);
         assertTrue(json.contains("Sun City"));
+    }
+
+    /** Transport whose login answers with the given status. */
+    private static TvdbV4Transport loginAnswering(int status) {
+        return new TvdbV4Transport() {
+            public TvdbHttpResponse post(String url, String body, Map<String, String> h) {
+                return new TvdbHttpResponse(status, "");
+            }
+            public TvdbHttpResponse get(String url, Map<String, String> h) {
+                return new TvdbHttpResponse(200, "{\"data\":[]}");
+            }
+        };
+    }
+
+    @Test
+    public void checkKeyTellsRejectedFromUnreachable() {
+        assertEquals(KeyCheck.REJECTED,
+            new TvdbV4Client(loginAnswering(401), () -> "bad").checkKey());
+        assertEquals(KeyCheck.UNREACHABLE,
+            new TvdbV4Client(loginAnswering(503), () -> "key").checkKey(),
+            "a server error must not be reported as a rejected key");
+        TvdbV4Transport timeout = new TvdbV4Transport() {
+            public TvdbHttpResponse post(String url, String body, Map<String, String> h)
+                throws java.io.IOException {
+                throw new java.net.http.HttpTimeoutException("timed out");
+            }
+            public TvdbHttpResponse get(String url, Map<String, String> h) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        assertEquals(KeyCheck.UNREACHABLE, new TvdbV4Client(timeout, () -> "key").checkKey());
+        FakeTransport ok = new FakeTransport();
+        ok.getQueue.add(new TvdbHttpResponse(200, "{\"data\":[]}"));
+        assertEquals(KeyCheck.VALID, new TvdbV4Client(ok, () -> "key").checkKey());
     }
 }

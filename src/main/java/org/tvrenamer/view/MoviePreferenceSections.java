@@ -1,7 +1,7 @@
 package org.tvrenamer.view;
 
 import java.util.List;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -13,6 +13,7 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
+import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.omdb.OmdbClient;
 import org.tvrenamer.controller.tmdb.TmdbClient;
 import org.tvrenamer.model.Movie;
@@ -256,14 +257,14 @@ final class MoviePreferenceSections {
     // ---- validation ----
 
     private void validateTmdb() {
-        validate(tmdbKeyText, "TMDB", key -> new TmdbClient(key).validateCredential());
+        validate(tmdbKeyText, "TMDB", key -> new TmdbClient(key).checkCredential());
     }
 
     private void validateOmdb() {
-        validate(omdbKeyText, "OMDb", key -> new OmdbClient(key).validateKey());
+        validate(omdbKeyText, "OMDb", key -> new OmdbClient(key).checkKey());
     }
 
-    private void validate(Text field, String name, Predicate<String> check) {
+    private void validate(Text field, String name, Function<String, KeyCheck> check) {
         final String key = field.getText().trim();
         field.setBackground(palette == null ? null : palette.getControlBackground());
         if (key.isEmpty()) {
@@ -272,7 +273,8 @@ final class MoviePreferenceSections {
         }
         setStatus("Validating " + name + " key...");
         Thread th = new Thread(() -> {
-            final boolean ok = check.test(key);
+            final KeyCheck result = check.apply(key);
+            final boolean ok = result == KeyCheck.VALID;
             Display display = shell.isDisposed() ? null : shell.getDisplay();
             if (display == null || display.isDisposed()) {
                 return;
@@ -281,9 +283,13 @@ final class MoviePreferenceSections {
                 if (field.isDisposed()) {
                     return;
                 }
-                setStatus(ok ? "✓ " + name + " key is valid."
-                             : "✗ " + name + " rejected the key.");
-                if (palette != null) {
+                // A timeout or server error says nothing about the key.
+                setStatus(switch (result) {
+                    case VALID -> "✓ " + name + " key is valid.";
+                    case REJECTED -> "✗ " + name + " rejected the key.";
+                    case UNREACHABLE -> "? Could not reach " + name + "; try again later.";
+                });
+                if (palette != null && result != KeyCheck.UNREACHABLE) {
                     field.setBackground(ok
                         ? palette.getValidationSuccessBackground()
                         : palette.getValidationErrorBackground());

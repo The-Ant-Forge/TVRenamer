@@ -2,20 +2,25 @@ package org.tvrenamer.controller.tmdb;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.tvrenamer.controller.net.KeyCheck;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport;
 import org.tvrenamer.controller.tvdb.TvdbV4Transport.TvdbHttpResponse;
 import org.tvrenamer.model.Movie;
 import org.tvrenamer.model.MovieCandidate;
+import org.tvrenamer.model.AuthRejectedException;
 import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
 /** TMDB client, parser, matcher and service, all offline with fictional data. */
 class TmdbTest {
@@ -81,7 +86,7 @@ class TmdbTest {
     void v3KeyGoesInQueryString() throws Exception {
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(200, "{}"));
-        new TmdbClient(t, V3_KEY, 0).searchMovieJson("solar drift", 2019);
+        new TmdbClient(t, V3_KEY).searchMovieJson("solar drift", 2019);
         String url = t.urls.get(0);
         assertTrue(url.startsWith("https://api.themoviedb.org/3/search/movie?"), url);
         assertTrue(url.contains("query=solar+drift"), url);
@@ -94,7 +99,7 @@ class TmdbTest {
     void v4TokenGoesInBearerHeader() throws Exception {
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(200, "{}"));
-        new TmdbClient(t, V4_TOKEN, 0).movieDetailsJson(501);
+        new TmdbClient(t, V4_TOKEN).movieDetailsJson(501);
         assertFalse(t.urls.get(0).contains("api_key"));
         assertTrue(t.urls.get(0).contains(
             "/movie/501?append_to_response=credits,release_dates,external_ids"));
@@ -106,19 +111,52 @@ class TmdbTest {
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(401, "{}"));
         TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
-            () -> new TmdbClient(t, V3_KEY, 0).searchMovieJson("x", null));
+            () -> new TmdbClient(t, V3_KEY).searchMovieJson("x", null));
         assertFalse(e.getMessage().contains(V3_KEY), "key must not leak into errors");
         assertThrows(TVRenamerIOException.class,
-            () -> new TmdbClient(new FakeTransport(), "  ", 0).searchMovieJson("x", null));
+            () -> new TmdbClient(new FakeTransport(), "  ").searchMovieJson("x", null));
     }
 
     @Test
-    void retriesOnceOn429() throws Exception {
+    void rateLimitIsTransientAndUnauthorizedIsRejected() {
+        // Retrying is the shared transport's job (see RetryingTransportTest).
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(429, ""));
-        t.queue.add(new TvdbHttpResponse(200, "{\"ok\":1}"));
-        assertEquals("{\"ok\":1}", new TmdbClient(t, V3_KEY, 0).searchMovieJson("x", null));
-        assertEquals(2, t.urls.size());
+        TVRenamerIOException e = assertThrows(TVRenamerIOException.class,
+            () -> new TmdbClient(t, V3_KEY).searchMovieJson("x", null));
+        assertTrue(TransientIOException.isTransient(e));
+
+        FakeTransport t2 = new FakeTransport();
+        t2.queue.add(new TvdbHttpResponse(401, "{}"));
+        assertInstanceOf(AuthRejectedException.class,
+            assertThrows(TVRenamerIOException.class,
+                () -> new TmdbClient(t2, V3_KEY).searchMovieJson("x", null)));
+    }
+
+    @Test
+    void validateDistinguishesRejectedFromUnreachable() {
+        FakeTransport ok = new FakeTransport();
+        ok.queue.add(new TvdbHttpResponse(200, "{}"));
+        assertEquals(KeyCheck.VALID, new TmdbClient(ok, V3_KEY).checkCredential());
+
+        FakeTransport refused = new FakeTransport();
+        refused.queue.add(new TvdbHttpResponse(401, "{}"));
+        assertEquals(KeyCheck.REJECTED, new TmdbClient(refused, V3_KEY).checkCredential());
+
+        FakeTransport down = new FakeTransport();
+        down.queue.add(new TvdbHttpResponse(503, ""));
+        assertEquals(KeyCheck.UNREACHABLE, new TmdbClient(down, V3_KEY).checkCredential());
+
+        TvdbV4Transport timeout = new TvdbV4Transport() {
+            public TvdbHttpResponse post(String u, String b, Map<String, String> h) {
+                throw new UnsupportedOperationException();
+            }
+            public TvdbHttpResponse get(String u, Map<String, String> h) throws IOException {
+                throw new java.net.http.HttpTimeoutException("request timed out");
+            }
+        };
+        assertEquals(KeyCheck.UNREACHABLE, new TmdbClient(timeout, V3_KEY).checkCredential(),
+            "a timeout must not be reported as a rejected key");
     }
 
     // ---- parser ----
@@ -179,7 +217,7 @@ class TmdbTest {
     void imagesUrl() throws Exception {
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(200, IMAGES_JSON));
-        new TmdbClient(t, V3_KEY, 0).movieImagesJson(501);
+        new TmdbClient(t, V3_KEY).movieImagesJson(501);
         assertTrue(t.urls.get(0).startsWith("https://api.themoviedb.org/3/movie/501/images?api_key="));
     }
 
@@ -249,7 +287,7 @@ class TmdbTest {
         FakeTransport t = new FakeTransport();
         t.queue.add(new TvdbHttpResponse(200, "{\"results\":[]}"));
         t.queue.add(new TvdbHttpResponse(200, SEARCH_JSON));
-        TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY, 0));
+        TmdbMovieService svc = new TmdbMovieService(new TmdbClient(t, V3_KEY));
         MovieMatcher.Result r = svc.find("Solar Drift", 2031);
         assertEquals(2, t.urls.size());
         assertTrue(t.urls.get(0).contains("year=2031"));

@@ -10,14 +10,16 @@ import java.util.Collections;
 import java.util.List;
 import org.tvrenamer.model.EpisodeInfo;
 import org.tvrenamer.model.TVRenamerIOException;
+import org.tvrenamer.model.TransientIOException;
 
 /**
  * Pure JSON -> model parsing for TVMaze responses (top-level arrays). No I/O.
  *
  * <p>A body of the wrong shape (an HTML page from a proxy or captive portal,
  * a truncated download) is a failure, reported as a
- * {@link TVRenamerIOException}, never an empty result: an empty result would
- * be cached as "not found" or "0 episodes".
+ * {@link TransientIOException} (the page is likely a passing network
+ * condition), never an empty result: an empty result would be cached as
+ * "not found" or "0 episodes".
  */
 public final class TvMazeParser {
 
@@ -53,7 +55,7 @@ public final class TvMazeParser {
     public static TvMazeResult parseShow(String json) throws TVRenamerIOException {
         JsonElement root = parse(json, "show");
         if (!root.isJsonObject()) {
-            throw new TVRenamerIOException("TVMaze show response is not a JSON object");
+            throw new TransientIOException("TVMaze show response is not a JSON object");
         }
         return showResult(root.getAsJsonObject());
     }
@@ -104,7 +106,7 @@ public final class TvMazeParser {
     private static JsonArray asArray(String json, String what) throws TVRenamerIOException {
         JsonElement root = parse(json, what);
         if (!root.isJsonArray()) {
-            throw new TVRenamerIOException("TVMaze " + what + " response is not a JSON array");
+            throw new TransientIOException("TVMaze " + what + " response is not a JSON array");
         }
         return root.getAsJsonArray();
     }
@@ -114,10 +116,10 @@ public final class TvMazeParser {
         try {
             root = (json == null) ? null : JsonParser.parseString(json);
         } catch (JsonParseException | IllegalStateException e) {
-            throw new TVRenamerIOException("TVMaze " + what + " response is not valid JSON", e);
+            throw new TransientIOException("TVMaze " + what + " response is not valid JSON", e);
         }
         if (root == null || root.isJsonNull()) {
-            throw new TVRenamerIOException("TVMaze " + what + " response is empty");
+            throw new TransientIOException("TVMaze " + what + " response is empty");
         }
         return root;
     }

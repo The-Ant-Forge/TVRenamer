@@ -50,8 +50,9 @@ provider entirely.
 New package `org.tvrenamer.controller.tvmaze`:
 - `TvMazeClient` — keyless HTTP via the existing `java.net.http` transport seam
   pattern; methods `searchShowsJson(query)` → raw JSON, `episodesJson(id)` → raw
-  JSON. On HTTP 429, retry once after a short delay; non-200 (other than the
-  retried 429) → `TVRenamerIOException`.
+  JSON. Retries and rate limiting come from the shared transport
+  (`controller.net.SharedHttp`, see Error handling); a non-200 left after that →
+  `TVRenamerIOException`.
 - `TvMazeParser` — pure JSON→model:
   - `parseSearchShows(json)` → `List<TvMazeResult(id, name, year, aliases)>`,
     where `id = show.id` (as String), `name = show.name`, `year` = first 4 chars
@@ -116,19 +117,30 @@ remove what is exclusively v1).
   needed beyond the enum swap.
 
 ## Error handling
-- 429 → one retry after a short delay, then `TVRenamerIOException`.
-- Malformed JSON → parser returns empty (graceful; listing/search degrades to
-  no results rather than crashing) — same hardening applied to the v4 parser.
-- Network/other non-200 → `TVRenamerIOException`, surfaced as a failed row.
+- All provider clients (TVMaze, TheTVDB v4, TMDB, OMDb) share one transport
+  (`controller.net.RetryingTransport` via `SharedHttp`): a per-host rate limit
+  (TVMaze: 20 requests per 10 s, shared by the search and listings pools), and
+  up to 3 tries on 429, 5xx and network errors, waiting for `Retry-After` when
+  given (up to 30 s) or 1 s then 2 s.
+- What is left after the retries (429, 5xx, network) is a
+  `TransientIOException`: shown as a failed row but not cached for the session,
+  so a later lookup of the same name or series asks again.
+- Malformed or wrong-shaped JSON (for example an HTML page with HTTP 200) →
+  the parser throws `TransientIOException`; a garbage page is never "no
+  results" or "0 episodes". Same rule in the v4 parser.
+- Other non-200 (such as 404) → `TVRenamerIOException`, a failed row that is
+  cached.
 
 ## Testing
 Unit tests (no network; fictional show/episode names):
 - `TvMazeParser.parseSearchShows`: maps id/name/year(from premiered)/empty
-  aliases; skips malformed; empty on `JsonSyntaxException`.
-- `TvMazeParser.parseEpisodes`: maps fields; skips missing season/number; empty
-  on `JsonSyntaxException`.
-- `TvMazeClient`: search/episodes URL construction via the transport fake; 429 →
-  retry-once then success; second 429/non-200 → throws.
+  aliases; skips malformed entries; throws on a malformed body.
+- `TvMazeParser.parseEpisodes`: maps fields; skips missing season/number; throws
+  on a malformed body.
+- `TvMazeClient`: search/episodes URL construction via the transport fake;
+  429/5xx → transient failure, 404 → permanent failure. The retry and rate-limit
+  policy is pinned in `RetryingTransportTest` and `HostRateLimiterTest` on a
+  fake clock.
 - `TvMazeProvider`: getShowOptions populates ShowName; getSeriesListing populates
   Series + setPreferDvd(false).
 - `EpisodeDataProviderType`: `TVMAZE` present, `TVDB_V1` gone; `fromString("TVDB_V1")`
@@ -152,9 +164,9 @@ Unit tests (no network; fictional show/episode names):
   cover lookups; keeping dead code has no value.
 - **Clearing caches on switch** makes provider switching re-fetch everything
   (slower switch) — the correct tradeoff to avoid the id-collision crash.
-- **TVMaze rate limits** (~20/10s). Bounded by the 4-thread pool; the 429 retry
-  handles transient limits, but very large batches could still be throttled —
-  acceptable, and no worse than a metadata lookup should be.
+- **TVMaze rate limits** (~20/10s). The shared per-host limiter keeps requests
+  under the budget, so large batches are slowed rather than throttled; any 429
+  that still happens is retried with `Retry-After` and is not cached.
 - **TVMaze is English-centric**: no Title-language benefit (that stays a v4
   feature). Fine — TVMaze is the keyless "just works" default; v4 remains the
   option for translated titles.
