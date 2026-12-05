@@ -21,16 +21,23 @@ import org.tvrenamer.model.MovieCandidate;
  * Modal dialog listing movie candidates (title, year, overview) for one
  * file, with a search box to look for something else. Returns the chosen
  * candidate, or null if cancelled.
+ *
+ * <p>The year field starts with the filename's year. Clearing it searches
+ * any year, so a film whose filename year is wrong can still be found.
  */
 final class MovieChooserDialog {
 
     private static final int MAX_OVERVIEW = 160;
+    private static final int MIN_YEAR = 1870;
+    private static final int MAX_YEAR = 2200;
+    static final String BAD_YEAR_MESSAGE =
+        "Year must be a four-digit number, or empty for any year.";
 
     private final Shell parent;
     private final ThemePalette palette;
     private final String fileName;
     private final String initialQuery;
-    private final Integer year;
+    private final Integer initialYear;
     private final List<MovieCandidate> candidates = new ArrayList<>();
 
     private Shell shell;
@@ -44,7 +51,7 @@ final class MovieChooserDialog {
         this.palette = palette;
         this.fileName = fileName;
         this.initialQuery = initialQuery;
-        this.year = year;
+        this.initialYear = year;
         this.candidates.addAll(initial);
     }
 
@@ -59,11 +66,21 @@ final class MovieChooserDialog {
         file.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         Composite searchRow = new Composite(shell, SWT.NONE);
-        searchRow.setLayout(new GridLayout(2, false));
+        searchRow.setLayout(new GridLayout(4, false));
         searchRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         Text query = new Text(searchRow, SWT.BORDER | SWT.SEARCH);
         query.setText(initialQuery == null ? "" : initialQuery);
         query.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        Label yearLabel = new Label(searchRow, SWT.NONE);
+        yearLabel.setText("Year:");
+        Text yearField = new Text(searchRow, SWT.BORDER);
+        yearField.setText(initialYear == null ? "" : String.valueOf(initialYear));
+        yearField.setTextLimit(4);
+        yearField.setMessage("any");
+        yearField.setToolTipText("Release year to search for. Leave empty to search any year.");
+        GridData yd = new GridData(SWT.LEFT, SWT.CENTER, false, false);
+        yd.widthHint = 50;
+        yearField.setLayoutData(yd);
         Button search = new Button(searchRow, SWT.PUSH);
         search.setText("Search");
 
@@ -91,8 +108,10 @@ final class MovieChooserDialog {
 
         fillTable();
 
-        search.addListener(SWT.Selection, e -> runSearch(query.getText().trim()));
-        query.addListener(SWT.DefaultSelection, e -> runSearch(query.getText().trim()));
+        search.addListener(SWT.Selection, e -> runSearch(query.getText(), yearField.getText()));
+        query.addListener(SWT.DefaultSelection, e -> runSearch(query.getText(), yearField.getText()));
+        yearField.addListener(SWT.DefaultSelection,
+            e -> runSearch(query.getText(), yearField.getText()));
         ok.addListener(SWT.Selection, e -> choose());
         table.addListener(SWT.DefaultSelection, e -> choose());
         cancel.addListener(SWT.Selection, e -> shell.close());
@@ -139,8 +158,38 @@ final class MovieChooserDialog {
         status.setText(candidates.isEmpty() ? "No results." : candidates.size() + " result(s)");
     }
 
-    private void runSearch(String q) {
+    /**
+     * Read the year field.
+     *
+     * @param text the field's text
+     * @return the year, or null for an empty field (any year)
+     * @throws IllegalArgumentException if the text is not a plausible year
+     */
+    static Integer parseYearField(String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) {
+            return null;
+        }
+        if (!t.matches("\\d{4}")) {
+            throw new IllegalArgumentException(BAD_YEAR_MESSAGE);
+        }
+        int y = Integer.parseInt(t);
+        if (y < MIN_YEAR || y > MAX_YEAR) {
+            throw new IllegalArgumentException(BAD_YEAR_MESSAGE);
+        }
+        return y;
+    }
+
+    private void runSearch(String queryText, String yearText) {
+        String q = queryText == null ? "" : queryText.trim();
         if (q.isEmpty()) {
+            return;
+        }
+        final Integer year;
+        try {
+            year = parseYearField(yearText);
+        } catch (IllegalArgumentException ex) {
+            status.setText(ex.getMessage());
             return;
         }
         status.setText("Searching...");
