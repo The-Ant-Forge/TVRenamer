@@ -113,11 +113,12 @@ public final class V4Parser {
                 JsonObject e = el.getAsJsonObject();
                 String season = str(e, "seasonNumber");
                 String number = str(e, "number");
-                if (season == null || number == null) {
+                String episodeId = str(e, "id");
+                if (season == null || number == null || episodeId == null) {
                     continue;
                 }
                 episodes.add(new EpisodeInfo.Builder()
-                    .episodeId(str(e, "id"))
+                    .episodeId(episodeId)
                     .seasonNumber(season)
                     .episodeNumber(number)
                     .episodeName(str(e, "name"))

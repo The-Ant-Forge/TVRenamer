@@ -91,4 +91,14 @@ public class V4ParserTest {
         assertThrows(TVRenamerIOException.class, () -> V4Parser.parseSearchSeries("[1,2]"));
         assertThrows(TVRenamerIOException.class, () -> V4Parser.parseSeries("<html>"));
     }
+
+    @Test
+    public void episodeWithNullIdIsSkippedNotFatal() throws Exception {
+        String json = "{\"data\":{\"episodes\":["
+            + "{\"id\":null,\"seasonNumber\":1,\"number\":1,\"name\":\"Orphan\"},"
+            + "{\"id\":501,\"seasonNumber\":1,\"number\":2,\"name\":\"Kept\"}]}}";
+        V4EpisodesPage page = V4Parser.parseEpisodes(json);
+        assertEquals(1, page.episodes().size());
+        assertEquals("501", page.episodes().get(0).episodeId);
+    }
 }
