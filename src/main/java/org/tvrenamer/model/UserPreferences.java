@@ -219,7 +219,8 @@ public class UserPreferences {
 
         val = scalars.get("destDir");
         if (val != null) {
-            val = val.trim();
+            // Surrounding quotes ("Copy as path") are stripped, like the movie folder.
+            val = cleanFolderText(val);
             p.destDir = val;
             p.destDirPath = Paths.get(val);
         }
@@ -1285,9 +1286,10 @@ public class UserPreferences {
      * the entire path
      * will be created if it doesn't exist.
      *
-     * @param dir the path to the directory
+     * @param rawDir the path to the directory; surrounding quotes are stripped
      */
-    public void setDestinationDirectory(String dir) {
+    public void setDestinationDirectory(String rawDir) {
+        final String dir = (rawDir == null) ? null : cleanFolderText(rawDir);
         // Note: The javadoc says this must be an absolute path, but enforcement/normalization
         // (including UNC/SMB edge cases) is tracked for future cleanup in docs/todo.md.
         if (valuesAreDifferent(destDir, dir)) {
