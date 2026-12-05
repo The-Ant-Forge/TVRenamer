@@ -280,6 +280,9 @@ public class FileUtilities {
                 return null;
             }
             if (isSameFile(srcFile, destFile)) {
+                if (isCaseOnlyRename(srcFile, destFile)) {
+                    return renameCaseOnly(srcFile, destFile);
+                }
                 // The destination is the source under another path (mapped
                 // drive vs UNC, a hard link).  Replacing it could destroy
                 // the only copy.
@@ -340,6 +343,70 @@ public class FileUtilities {
         }
         // If we get here, something really weird happened. Handle it in a separate method.
         return unexpectedMoveResult(srcFile, destFile, actualDest);
+    }
+
+    /**
+     * True if {@code destFile} is {@code srcFile} renamed only by letter
+     * case: the names differ, are equal ignoring case, and the folders are
+     * the same.  On a case-insensitive file system both paths name one file.
+     *
+     * @param srcFile the existing file
+     * @param destFile the desired path
+     * @return true for a case-only rename
+     */
+    public static boolean isCaseOnlyRename(final Path srcFile, final Path destFile) {
+        if (srcFile == null || destFile == null) {
+            return false;
+        }
+        Path srcName = srcFile.getFileName();
+        Path destName = destFile.getFileName();
+        if (srcName == null || destName == null) {
+            return false;
+        }
+        String a = srcName.toString();
+        String b = destName.toString();
+        if (a.equals(b) || !a.equalsIgnoreCase(b)) {
+            return false;
+        }
+        Path srcDir = srcFile.toAbsolutePath().getParent();
+        Path destDir = destFile.toAbsolutePath().getParent();
+        return srcDir != null && destDir != null
+            && (srcDir.equals(destDir) || isSameFile(srcDir, destDir));
+    }
+
+    /**
+     * Renames a file to a name that differs only by case, via a temporary
+     * name in the same folder: a direct move onto a name the file system
+     * considers identical is not reliably a rename.  If the second step
+     * fails, the file is moved back to its original name.
+     *
+     * @return the new path, or null if the file was not renamed
+     */
+    private static Path renameCaseOnly(final Path srcFile, final Path destFile) {
+        Path temp = srcFile.resolveSibling(
+            srcFile.getFileName() + ".tvrenamer-case-" + System.nanoTime() + ".tmp"
+        );
+        try {
+            Files.move(srcFile, temp);
+        } catch (IOException ioe) {
+            logger.log(Level.WARNING, "Error renaming file " + srcFile, ioe);
+            return null;
+        }
+        try {
+            return Files.move(temp, destFile);
+        } catch (IOException ioe) {
+            logger.log(Level.WARNING, "Error renaming file " + temp + " to " + destFile, ioe);
+            try {
+                Files.move(temp, srcFile);
+            } catch (IOException restore) {
+                logger.log(
+                    Level.SEVERE,
+                    "could not restore " + srcFile + "; the file is now " + temp,
+                    restore
+                );
+            }
+            return null;
+        }
     }
 
     /**

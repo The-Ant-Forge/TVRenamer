@@ -717,15 +717,21 @@ public class FileMover implements Callable<Boolean> {
         }
 
         Path destPath = resolvedDestDir.resolve(filename);
-        if (Files.exists(destPath)) {
+        // A case-only rename ("pilot.mkv" -> "Pilot.mkv") finds its own
+        // source at the destination on Windows; it is not "already in
+        // place", it still needs renaming (FileUtilities.renameFile does it
+        // via a temporary name).
+        boolean caseOnlyRename = FileUtilities.isCaseOnlyRename(realSrc, destPath)
+            && FileUtilities.isSameFile(realSrc, destPath);
+        if (!caseOnlyRename && Files.exists(destPath)) {
             // Same file under another path (mapped drive vs UNC, a hard
             // link): never overwrite or delete it, or the source destroys
             // itself.  The string comparison alone missed these.
             boolean sameFile = destPath.equals(realSrc)
                 || FileUtilities.isSameFile(realSrc, destPath);
-            boolean sameName = destPath.equals(realSrc)
-                || destPath.getFileName().toString()
-                    .equals(realSrc.getFileName().toString());
+            // Exact, case-sensitive: Path.equals ignores case on Windows.
+            boolean sameName = destPath.getFileName().toString()
+                .equals(realSrc.getFileName().toString());
             if (sameFile && !sameName) {
                 setFailureAndLog(
                     srcPath,
