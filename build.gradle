@@ -174,9 +174,15 @@ tasks.register('generateBuildMetadataFiles') {
     outputs.file(layout.buildDirectory.file("generated/version/tvrenamer.version"))
     outputs.file(layout.buildDirectory.file("generated/version/tvrenamer.builddate"))
     outputs.file(layout.buildDirectory.file("generated/version/tvrenamer.commit"))
+    // Declared inputs so a non-clean build after a new commit regenerates the files.
+    // (The build date is intentionally not an input: it would invalidate every day.)
+    def inputBuildNumber = computedBuildNumber
+    def inputCommitSha = computeCommitSha()
+    inputs.property("buildNumber", inputBuildNumber)
+    inputs.property("commitSha", inputCommitSha)
     doLast {
-        def buildNumber = computedBuildNumber
-        def sha = computeCommitSha()
+        def buildNumber = inputBuildNumber
+        def sha = inputCommitSha
         def builtOn = computeBuildDateYYMMDDUtc()
 
         def outDir = layout.buildDirectory.dir("generated/version").get().asFile
