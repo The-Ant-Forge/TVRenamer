@@ -2629,6 +2629,9 @@ class PreferencesDialog extends Dialog {
             preferencesShell.getDisplay()
         );
         ThemeManager.applyPalette(preferencesShell, themePalette);
+        // Same ownership rule as the other dialogs: dispose with the shell.
+        final ThemePalette shellPalette = themePalette;
+        preferencesShell.addListener(SWT.Dispose, e -> shellPalette.dispose());
 
         // Add the contents of the dialog window
 

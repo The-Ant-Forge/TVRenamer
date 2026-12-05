@@ -3164,6 +3164,7 @@ public final class ResultsTable
 
         display = ui.display;
         themePalette = ThemeManager.createPalette(display);
+        themePalette.disposeWithDisplay();
         Fields.setThemeMode(themePalette.getMode());
 
         // If the UI is disposed while a move is in progress, cancel pending moves.

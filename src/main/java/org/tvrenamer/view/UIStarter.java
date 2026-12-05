@@ -310,6 +310,7 @@ public final class UIStarter {
             ThemeManager.applyNativeTheme(resolved);
 
             themePalette = ThemeManager.createPalette(display);
+            themePalette.disposeWithDisplay();
             ItemState.registerDisposal(display);
 
             logger.fine("Display created successfully: " + display);
