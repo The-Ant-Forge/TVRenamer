@@ -5,7 +5,7 @@
 
 ## About
 TVRenamer is a Java GUI utility to rename TV episodes from TV listings.
-It will take an ugly filename like **Solar.Drift.[3x08].DD51.720p.WEB-DL.AVC-FUSiON.mkv** and rename it to **Solar Drift S03E08 Into the Rings.mkv**
+It will take an ugly filename like **Solar.Drift.[3x08].DD51.720p.WEB-DL.AVC-ZORiAX.mkv** and rename it to **Solar Drift S03E08 Into the Rings.mkv**
 
 ## Fork / provenance
 This repository was originally forked from the abandoned yet incredibly useful https://github.com/tvrenamer/tvrenamer
@@ -29,7 +29,7 @@ The screenshot currently references the upstream wiki:
 ### New / improved in this fork
  * **DVD/BluRay ordering** options in addition to Aired Order
  * **Overrides** to map "show name → show name" when matching is incorrect
- * **Batch show disambiguation**: when TVDB returns multiple candidates for a show, TVRenamer prompts you to select the correct one (shows name/year/id/aliases).
+ * **Batch show disambiguation**: when the TV data provider returns multiple candidates for a show, TVRenamer prompts you to select the correct one (shows name/year/id/aliases).
  * **Remembered show selections**: your disambiguation choice is persisted and reused for future lookups of the same show query.
  * **Multi-Episode Files**: Handles multi-episode files (S02E01-02, S02E01-E02, etc.)
  * **SMB/network renaming**: supported for SMB renaming on network shares like NASs (report edge cases)
@@ -46,14 +46,14 @@ The screenshot currently references the upstream wiki:
    - Pairs subtitles to media by canonical destination name, so a `.srt` with a scrambled source filename still pairs with the right episode after rename.
    - Optional **delete-after-merge** removes the original `.srt` once embedded.
    - Live per-row percentage during the merge; bottom progress bar advances continuously across rename → tag → move → merge.
- * **Movies**: `.mkv`/`.mp4` files with no episode marker are treated as movies (right-click to override), matched on [TMDB](https://www.themoviedb.org/) (free API key, Preferences → Movies), renamed to `Title (Year)` in a movie folder, and tagged with cast, director, genre, rating, synopsis and the poster as cover art. An optional OMDb key fills in missing US ratings.
+ * **Movies**: `.mkv`/`.mp4` files with no episode marker are treated as movies (right-click to override), matched on [TMDB](https://www.themoviedb.org/) (free API key, Preferences → Data Sources), renamed to `Title (Year)` in a movie folder, and tagged with cast, director, genre, rating, synopsis and the poster as cover art. An optional OMDb key fills in missing US ratings.
  * **Always overwrite**: Option to overwrite existing destination files instead of creating versioned copies
  * **Duplicate cleanup**: After moving, optionally delete other video files representing the same episode (same base name or season/episode). User confirmation required before deletion.
  * **Fuzzy episode matching**: Detects files like "S01E02" vs "1x02" as the same episode for conflict detection and duplicate cleanup
  * **Parse failure diagnostics**: When files can't be parsed, shows specific reasons (no show name, no season/episode pattern, etc.) with a summary dialog after batch processing
 
 ### Data providers
-TVRenamer looks up shows and episodes via a selectable provider (Preferences → General → **TV data provider**):
+TVRenamer looks up shows and episodes via a selectable provider (Preferences → Data Sources → **TV data provider**):
  * **TVMaze** - the default. Keyless, no setup required.
  * **TheTVDB (v4)** - an alternative provider. Requires a personal API key (free, from [thetvdb.com](https://thetvdb.com/)) pasted into Preferences, with a **Validate** button to confirm it works before saving.
  * **Title language** (v4 only): a selectable language for the output show name and episode titles (`%S`/`%t`), default English. Falls back to the show's original language when a translation isn't available.

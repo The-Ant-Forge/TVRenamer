@@ -207,7 +207,7 @@ Unit tests (no network), using **fictional show names** per repo rules:
 2. Manual (Windows):
    - Default (v1) unchanged: existing behaviour, no key needed.
    - Preferences → set provider **v4**, paste a valid key, **Validate** → success.
-   - Load `Silo s01e08 Hanna.mkv` (and the other failing examples) → v4 resolves
+   - Load `Vexlar s01e08 Harrow.mkv` (and the other failing examples) → v4 resolves
      the show and episode where v1 returned "No info".
    - Invalid key → Validate reports failure; lookups fail cleanly, not silently.
    - Toggle back to v1 → behaviour reverts.

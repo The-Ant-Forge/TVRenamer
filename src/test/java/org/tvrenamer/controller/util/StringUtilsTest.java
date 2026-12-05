@@ -222,11 +222,11 @@ public class StringUtilsTest {
 
     @Test
     public void testGetExtension() {
-        assertEquals(".mkv", getExtension("vexlar.407.720p.hdtv.x264-sys.mkv"));
-        String shield =
-            "Phantoms.Agents.of.G.U.A.R.D.S.S04E03.1080p.HDTV.x264-KILLERS[ettv].avi";
-        assertEquals(".avi", getExtension(shield));
-        assertEquals(".mp4", getExtension("/TV/Vexlar/S05E05 First Blood.mp4"));
+        assertEquals(".mkv", getExtension("vexlar.407.720p.hdtv.x264-qvz.mkv"));
+        String dotted =
+            "Phantoms.Agents.of.G.U.A.R.D.S.S04E03.1080p.HDTV.x264-VORTAKS[qzrv].avi";
+        assertEquals(".avi", getExtension(dotted));
+        assertEquals(".mp4", getExtension("/TV/Vexlar/S05E05 First Light.mp4"));
         assertEquals("", getExtension("Preternatural"));
     }
 
@@ -544,14 +544,14 @@ public class StringUtilsTest {
         assertEquals("&quot;quoted&quot;", escapeXml("\"quoted\""));
         assertEquals("it&apos;s", escapeXml("it's"));
         assertEquals(
-            "Tom &amp; Jerry &lt;2023&gt;",
-            escapeXml("Tom & Jerry <2023>")
+            "Elm &amp; Bark &lt;2023&gt;",
+            escapeXml("Elm & Bark <2023>")
         );
     }
 
     @Test
     public void testGetBaseName() {
-        assertEquals("vexlar.407.720p.hdtv.x264-sys", getBaseName("vexlar.407.720p.hdtv.x264-sys.mkv"));
+        assertEquals("vexlar.407.720p.hdtv.x264-qvz", getBaseName("vexlar.407.720p.hdtv.x264-qvz.mkv"));
         assertEquals("Preternatural", getBaseName("Preternatural"));
         assertEquals("test", getBaseName("test.mp4"));
         assertEquals(".hidden", getBaseName(".hidden"));

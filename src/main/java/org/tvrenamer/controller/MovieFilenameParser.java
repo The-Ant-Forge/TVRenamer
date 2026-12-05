@@ -181,7 +181,7 @@ public final class MovieFilenameParser {
         String resolution = findResolution(base);
 
         // Use the last plausible year that has some title text before it.
-        // "2049 Solar Drift (2017)" -> 2017; "1917.mkv" alone -> no year.
+        // "2049 Solar Drift (2017)" -> 2017; "2063.mkv" alone -> no year.
         Matcher m = YEAR.matcher(base);
         int yearStart = -1;
         int yearEnd = -1;
@@ -197,7 +197,7 @@ public final class MovieFilenameParser {
 
         if (yearText != null) {
             // Edition keywords only count after the year, so a title such as
-            // "Westmark Bigger Longer Uncut (2011)" keeps its last word.
+            // "Westmark Taller Wider Uncut (2011)" keeps its last word.
             String title = cleanTitle(base.substring(0, yearStart));
             String detected = tagged.isEmpty() ? detectEditions(base.substring(yearEnd)) : "";
             return new MovieNameInfo(title, Integer.valueOf(yearText), resolution,

@@ -43,6 +43,10 @@ class Launcher {
 
     private static volatile FileHandler fileHandler;
 
+    // Held strongly so the level set in enableDebugLogLevel() is not lost
+    // when LogManager drops an unreferenced logger.
+    private static final Logger appLogger = Logger.getLogger("org.tvrenamer");
+
     static void initializeLoggingConfig() {
         try (
             InputStream in = Launcher.class.getResourceAsStream(
@@ -189,6 +193,20 @@ class Launcher {
         return sb.toString();
     }
 
+    /**
+     * In debug mode, let the application's FINE records through.
+     *
+     * logging.properties keeps the root at INFO, and the file handler (level
+     * ALL) only sees what the loggers pass on, so without this FINE never
+     * reaches tvrenamer.log. Only the org.tvrenamer hierarchy is raised, not
+     * the root, so JDK and library internals stay quiet and the log keeps to
+     * what the application itself reports (some JDK loggers dump request
+     * details at FINE, which could include provider API keys).
+     */
+    private static void enableDebugLogLevel() {
+        appLogger.setLevel(Level.FINE);
+    }
+
     private static String stackTraceToString(Throwable t) {
         StringWriter sw = new StringWriter(4096);
         PrintWriter pw = new PrintWriter(sw);
@@ -235,6 +253,7 @@ class Launcher {
 
         // If debug enabled, create/overwrite tvrenamer.log immediately.
         if (isDebugEnabled()) {
+            enableDebugLogLevel();
             ensureFileLoggingAttached();
             logger.info("Debug enabled via -D" + DEBUG_PROPERTY + "=true");
         }

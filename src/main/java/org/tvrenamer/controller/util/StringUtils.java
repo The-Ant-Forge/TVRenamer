@@ -451,11 +451,11 @@ public class StringUtils {
             rval = PAT_CAMEL_CAPS.matcher(rval).replaceAll("$1 $2");
         }
 
-        // example: "30Rock" => "30 Rock"
+        // example: "40Flock" => "40 Flock"
         rval = PAT_DIGIT_UPPER.matcher(rval).replaceAll("$1 $2");
 
         // borrowed from http://stackoverflow.com/a/17099039
-        // condenses acronyms (".S.H.I.E.L.D." -> " SHIELD")
+        // condenses acronyms (".D.E.F.E.N.D." -> " DEFEND")
         rval = PAT_ACRONYM.matcher(rval).replaceAll("");
 
         // Replaces most remaining punctuation with spaces

@@ -129,6 +129,7 @@ public class Constants {
     public static final String RENAME_MOVE_LABEL = "Rename && Move";
     public static final String DATA_SOURCES_LABEL = "Data Sources";
     public static final String TAGGING_LABEL = "Tagging";
+    public static final String MATCHING_LABEL = "Matching";
     public static final String MOVE_SELECTED_TEXT = "Enable moving";
     public static final String RENAME_SELECTED_TEXT = "Enable renaming";
     public static final String DEST_DIR_TEXT = "TV Directory";

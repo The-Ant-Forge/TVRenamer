@@ -18,7 +18,7 @@
     <ul>
         <li>You can drag individual files or entire folders</li>
         <li>Folders are scanned recursively, including subfolders</li>
-        <li>Hidden files are skipped, as are files whose type is not in <strong>Only Add File Types</strong> and files matching an <strong>Ignore Keywords</strong> entry (see <a href="preferences.html">Preferences</a>)</li>
+        <li>Hidden files, and files whose type is not in <strong>Only Add File Types</strong>, are skipped. Files whose name contains an <strong>Ignore filenames containing</strong> keyword are added but shown as ignored and not renamed (see <a href="preferences.html">Preferences</a>)</li>
     </ul>
 
     <h2>Add Files / Add Folder Buttons</h2>
@@ -32,10 +32,11 @@
     </div>
 
     <h2>Supported File Types</h2>
-    <p>TVRenamer does not filter by extension: any file whose name contains a show name and an
-    episode number can be added and renamed. That is usually a video file
-    (<code>.mkv</code>, <code>.mp4</code>, <code>.avi</code> and so on), but it also covers
-    subtitle files.</p>
+    <p>Only files whose extension is in <strong>Only Add File Types</strong> (Preferences &rarr;
+    General) are added; anything else is skipped. The default list covers every video
+    (<code>.mkv</code>, <code>.mp4</code>, <code>.avi</code> and so on) and subtitle type
+    TVRenamer handles. Clear the list to add every file regardless of type; any file whose name
+    contains a show name and an episode number can then be renamed.</p>
     <p>Adding subtitle files (<code>.srt</code>, <code>.ass</code>, <code>.ssa</code>,
     <code>.vtt</code>) alongside their video is worthwhile: both are renamed to the episode's
     name, so they stay paired even if their original names differ, and they can then be merged
