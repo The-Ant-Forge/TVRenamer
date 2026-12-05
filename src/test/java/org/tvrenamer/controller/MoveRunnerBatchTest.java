@@ -211,6 +211,53 @@ class MoveRunnerBatchTest {
             .resolve(CLEAN + " (2).mp4")));
     }
 
+    @Test
+    void subtitleFollowsAVersionedVideoIntoVersions() throws IOException {
+        Path in = tmp.resolve("input");
+        FileEpisode mkv = episode(in, "solar.drift.s01e01.mkv", "a much larger video file");
+        FileEpisode mp4 = episode(in, "solar.drift.s01e01.mp4", "small");
+        FileEpisode srtEn = episode(in, "solar.drift.s01e01.en.srt", "subs");
+        FileEpisode srtPt = episode(in, "solar.drift.s01e01.pt-BR.forced.srt", "subs2");
+
+        runBatch(mkv, mp4, srtEn, srtPt);
+
+        // the larger video keeps the clean name, so its subtitles do too
+        assertEquals(List.of(CLEAN + ".en.srt", CLEAN + ".mkv", CLEAN + ".pt-BR.forced.srt",
+            Constants.DUPLICATES_DIRECTORY), names(seasonDir()));
+    }
+
+    @Test
+    void subtitleOfOnlyAVersionedVideoGetsTheSameIndex() throws IOException {
+        Path in = tmp.resolve("input");
+        Path library = tmp.resolve("output").resolve(SHOW).resolve(SEASON_DIR);
+        Files.createDirectories(library);
+        Files.write(library.resolve(CLEAN + ".mkv"), "already here".getBytes(StandardCharsets.UTF_8));
+        FileEpisode mp4 = episode(in, "solar.drift.s01e01.mp4", "new copy");
+        FileEpisode srt = episode(in, "solar.drift.s01e01.srt", "subs");
+        FileEpisode srtEn = episode(in, "solar.drift.s01e01.en.srt", "subs2");
+
+        runBatch(mp4, srt, srtEn);
+
+        Path versions = library.resolve(Constants.DUPLICATES_DIRECTORY);
+        assertEquals(List.of(CLEAN + " (2).en.srt", CLEAN + " (2).mp4", CLEAN + " (2).srt"),
+            names(versions));
+        assertEquals(List.of(CLEAN + ".mkv", Constants.DUPLICATES_DIRECTORY), names(library));
+    }
+
+    @Test
+    void renameInPlaceSubtitleFollowsVersionedVideo() throws IOException {
+        prefs.setMoveSelected(false);
+        Path dir = tmp.resolve("library");
+        Files.createDirectories(dir);
+        Files.write(dir.resolve(CLEAN + ".mkv"), "already here".getBytes(StandardCharsets.UTF_8));
+        FileEpisode mp4 = episode(dir, "solar.drift.s01e01.mp4", "new copy");
+        FileEpisode srt = episode(dir, "solar.drift.s01e01.en.srt", "subs");
+
+        runBatch(mp4, srt);
+
+        assertEquals(List.of(CLEAN + " (2).en.srt", CLEAN + " (2).mp4", CLEAN + ".mkv"), names(dir));
+    }
+
     // ---------- #2: the batch's own sources are not conflicts ----------
 
     @Test

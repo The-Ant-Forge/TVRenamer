@@ -291,4 +291,19 @@ public class ProcessRunnerTest {
             assertEquals("<" + args.get(i) + ">", lines.get(i + 1));
         }
     }
+
+    /** Round-5 #45: the killed process is dead by the time the kill returns. */
+    @Test
+    public void testKillAndAwaitLeavesTheProcessDead(@TempDir Path dir) throws IOException {
+        compileSleeper(dir);
+        Process p = new ProcessBuilder("java", "-cp", dir.toString(), "Sleeper")
+            .redirectErrorStream(true).start();
+        try {
+            assertTrue(p.isAlive());
+            ProcessRunner.killAndAwait(p);
+            assertFalse(p.isAlive(), "process must be gone once killAndAwait returns");
+        } finally {
+            p.destroyForcibly();
+        }
+    }
 }

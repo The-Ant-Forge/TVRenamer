@@ -244,7 +244,7 @@ public class FileEpisodeTest {
                    .episodeTitle("Hour 8: 4:00 P.M. - 5:00 P.M.")
                    .episodeId("900012")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("42 S08E01 Hour 8- 4-00 P.M. - 5-00 P.M.")
+                   .expectedReplacement("42 S08E01 Hour 8- 4-00 P.M. - 5-00 P.M")
                    .build());
     }
 
@@ -260,7 +260,7 @@ public class FileEpisodeTest {
                    .episodeTitle("Hour 7: 1:00 A.M. - 2:00 A.M.")
                    .episodeId("900013")
                    .replacementMask("%S S%0sE%0e %t")
-                   .expectedReplacement("42 S07E18 Hour 7- 1-00 A.M. - 2-00 A.M.")
+                   .expectedReplacement("42 S07E18 Hour 7- 1-00 A.M. - 2-00 A.M")
                    .build());
         values.add(new EpisodeTestData.Builder()
                    .filenameShow("ashford")

@@ -2045,11 +2045,45 @@ class PreferencesDialog extends Dialog {
     }
 
     /**
+     * Whether a TV rename format can tell episodes apart: it must contain a
+     * season, episode or title token. A blank or token-free format would give
+     * every file the same name (dangerous with Always Overwrite).
+     *
+     * @param format the TV rename format as typed
+     * @return true if the format contains at least one season, episode or
+     *     title token
+     */
+    static boolean renameFormatIdentifiesEpisodes(final String format) {
+        if (format == null || format.isBlank()) {
+            return false;
+        }
+        for (String token : new String[] {"%s", "%0s", "%e", "%0e", "%t", "%T"}) {
+            if (format.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Save the preferences to the xml file
      */
     private boolean savePreferences() {
         // Block save if there are invalid/incomplete dirty matching rows.
         if (!matchingIsSaveable()) {
+            return false;
+        }
+        if (!renameFormatIdentifiesEpisodes(replacementStringText.getText())) {
+            MessageBox box = new MessageBox(preferencesShell, SWT.ICON_WARNING | SWT.OK);
+            box.setText(ERROR_LABEL);
+            box.setMessage(
+                "The TV rename format is blank or has no season, episode or title "
+                    + "token, so every episode would get the same name. Add a token "
+                    + "such as %s, %e or %t."
+            );
+            box.open();
+            replacementStringText.setFocus();
+            replacementStringText.selectAll();
             return false;
         }
         // Validate the move destination BEFORE committing it into UserPreferences.

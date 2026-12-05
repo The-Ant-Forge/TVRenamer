@@ -65,6 +65,24 @@ public final class ProcessRunner {
      * drain thread to observe the pipe closing and finish.
      */
     private static final long DRAIN_JOIN_AFTER_KILL_MILLIS = 2_000L;
+    private static final long KILL_WAIT_SECONDS = 2L;
+
+    /**
+     * Kill a process and wait up to {@link #KILL_WAIT_SECONDS} for it to die,
+     * so callers' temp-file cleanup does not race the dying process's open
+     * handles (Windows refuses to delete a file a live process holds).
+     */
+    static void killAndAwait(Process process) {
+        process.destroyForcibly();
+        try {
+            if (!process.waitFor(KILL_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                logger.warning("Process still alive " + KILL_WAIT_SECONDS
+                    + "s after destroyForcibly");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     /**
      * Run an external command, streaming combined stdout/stderr to the given
@@ -136,7 +154,7 @@ public final class ProcessRunner {
             if (!finished) {
                 logger.warning("Process timed out after " + timeoutSeconds
                     + "s, killing: " + command.get(0));
-                process.destroyForcibly();
+                killAndAwait(process);
                 joinQuietly(drain, DRAIN_JOIN_AFTER_KILL_MILLIS);
                 return new Result(false, -1, output.toString());
             }

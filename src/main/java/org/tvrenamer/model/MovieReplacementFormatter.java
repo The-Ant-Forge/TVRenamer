@@ -21,6 +21,36 @@ public final class MovieReplacementFormatter {
     private MovieReplacementFormatter() {}
 
     /**
+     * Single left-to-right pass over the mask, so a token that appears inside
+     * a substituted value (a title containing "%D") is never expanded again.
+     */
+    private static String substitute(
+        String mask, String title, String year, String director, String res
+    ) {
+        StringBuilder out = new StringBuilder(mask.length() + 32);
+        int i = 0;
+        while (i < mask.length()) {
+            if (mask.startsWith(TITLE_TOKEN, i)) {
+                out.append(title);
+                i += TITLE_TOKEN.length();
+            } else if (mask.startsWith(YEAR_TOKEN, i)) {
+                out.append(year);
+                i += YEAR_TOKEN.length();
+            } else if (mask.startsWith(DIRECTOR_TOKEN, i)) {
+                out.append(director);
+                i += DIRECTOR_TOKEN.length();
+            } else if (mask.startsWith(RESOLUTION_TOKEN, i)) {
+                out.append(res);
+                i += RESOLUTION_TOKEN.length();
+            } else {
+                out.append(mask.charAt(i));
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+    /**
      * @param mask the movie rename mask, e.g. "%T (%Y)"
      * @param movie the matched movie
      * @param resolution filename resolution such as "1080p", or ""
@@ -44,11 +74,7 @@ public final class MovieReplacementFormatter {
         List<String> directors = movie.directors();
         String director = (directors == null || directors.isEmpty() || directors.get(0) == null)
             ? "" : directors.get(0);
-        String s = mask
-            .replace(TITLE_TOKEN, movie.title())
-            .replace(YEAR_TOKEN, year)
-            .replace(DIRECTOR_TOKEN, director)
-            .replace(RESOLUTION_TOKEN, res);
+        String s = substitute(mask, movie.title(), year, director, res);
         // Tidy up after empty tokens: "()" / "[]" / "{}", separators left
         // doubled or dangling ("A - - B", "- A"), and doubled spaces.
         s = s.replaceAll("\\(\\s*\\)|\\[\\s*]|\\{\\s*}", "")

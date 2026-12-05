@@ -274,6 +274,21 @@ class TmdbTest {
     }
 
     @Test
+    void nonLatinTitlesNormaliseAndAutoPick() {
+        // accents are stripped, so the short i (u0439) folds to u0438
+        assertEquals("\u0442\u0438\u0445\u0438\u0438 \u043e\u0440\u0431\u0438\u0442\u0430 2",
+            MovieMatcher.normalize("\u0422\u0438\u0445\u0438\u0439 \u043e\u0440\u0431\u0438\u0442\u0430, 2"));
+        assertEquals("\u9759\u304b\u306a\u308b\u8ecc\u9053",
+            MovieMatcher.normalize("\u9759\u304b\u306a\u308b\u8ecc\u9053!"));
+        MovieCandidate c = new MovieCandidate(900, "\u0422\u0438\u0445\u0438\u0439 \u043e\u0440\u0431\u0438\u0442\u0430",
+            "", 2021, "", 5.0, "");
+        MovieMatcher.Result r = MovieMatcher.rank(
+            "\u0442\u0438\u0445\u0438\u0439.\u043e\u0440\u0431\u0438\u0442\u0430", 2021, List.of(c));
+        assertNotNull(r.autoPick());
+        assertEquals(900, r.autoPick().tmdbId());
+    }
+
+    @Test
     void normalizeHandlesArticlesAccentsAndAmpersand() {
         assertEquals("quiet ones", MovieMatcher.normalize("The Quiet Ones"));
         assertEquals("cafe and harbor", MovieMatcher.normalize("Café & Harbor"));

@@ -28,6 +28,7 @@ import org.tvrenamer.controller.subtitle.SubtitleMergeController;
 import org.tvrenamer.controller.subtitle.SubtitleMergeProgressListener;
 import org.tvrenamer.controller.subtitle.SubtitleMerger;
 import org.tvrenamer.controller.subtitle.SubtitlePairing;
+import org.tvrenamer.controller.subtitle.SubtitleNames;
 import org.tvrenamer.controller.util.FileUtilities;
 import org.tvrenamer.controller.util.StringUtils;
 import org.tvrenamer.model.ProgressUpdater;
@@ -403,6 +404,44 @@ public class MoveRunner implements Runnable {
     }
 
     /**
+     * A subtitle whose desired name is a video's base name (bare, or with a
+     * language tag) follows that video: when every such video of the batch
+     * was given a version index, the subtitle takes the first one's index
+     * and lands beside it.  If any such video keeps the clean name, the
+     * subtitle stays with that one.
+     *
+     * @param episodes every mover of the batch, after conflict resolution
+     */
+    static void alignSubtitleIndices(final List<FileMover> episodes) {
+        for (FileMover sub : episodes) {
+            final String subName = sub.getDesiredDestName();
+            if (!SubtitleNames.isSubtitle(subName)) {
+                continue;
+            }
+            final String subBase = baseName(SubtitleNames.withoutLanguageTag(subName));
+            Integer index = null;
+            boolean cleanVideo = false;
+            for (FileMover video : episodes) {
+                final String videoName = video.getDesiredDestName();
+                if (video == sub
+                    || !FileUtilities.hasVideoExtension(videoName)
+                    || !baseName(videoName).equalsIgnoreCase(subBase)
+                    || !video.getMoveToDirectory().equals(sub.getMoveToDirectory())) {
+                    continue;
+                }
+                if (video.destIndex == null) {
+                    cleanVideo = true;
+                } else if (index == null) {
+                    index = video.destIndex;
+                }
+            }
+            if (!cleanVideo && index != null) {
+                sub.destIndex = index;
+            }
+        }
+    }
+
+    /**
      * Comparable form of a path: absolute and normalized.  Path equality is
      * case-insensitive on Windows, so a file whose name differs from its
      * desired name only by case still counts as the same file there.
@@ -570,6 +609,7 @@ public class MoveRunner implements Runnable {
         for (Map.Entry<String, List<FileMover>> e : mappings.entrySet()) {
             resolveConflicts(e.getValue(), e.getKey(), batchSources, overwrite);
         }
+        alignSubtitleIndices(episodes);
 
         // Pre-verify each unique destination directory once to avoid redundant probe files.
         // This is an optimization: instead of each FileMover creating a temp probe file,

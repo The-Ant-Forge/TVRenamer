@@ -105,7 +105,8 @@ public final class MovieMatcher {
     }
 
     /**
-     * Lower-case, strip accents and punctuation, collapse whitespace, map
+     * Lower-case, strip accents and punctuation (letters and digits of any
+     * script are kept), collapse whitespace, map
      * "&" to "and" and drop a leading article.
      */
     static String normalize(String s) {
@@ -116,7 +117,7 @@ public final class MovieMatcher {
             .replaceAll("\\p{M}", "")
             .toLowerCase(Locale.ROOT)
             .replace("&", " and ")
-            .replaceAll("[^a-z0-9]+", " ")
+            .replaceAll("[^\\p{L}\\p{N}]+", " ")
             .trim();
         n = n.replaceFirst("^(the|a|an) ", "");
         return n;
