@@ -9,8 +9,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -233,9 +235,11 @@ public class MoveRunner implements Runnable {
      *
      * Returns nothing; modifies the entries of "moves" in-place
      */
-    private static void addIndices(List<FileMover> moves, Set<Path> existing) {
+    static void addIndices(List<FileMover> moves, Set<Path> existing) {
         int index = existing.size();
-        moves.sort((m1, m2) -> (int) (m2.getFileSize() - m1.getFileSize()));
+        // Largest first.  Long.compare: an int cast of the difference wrapped
+        // past 2 GB and handed the clean name to the smaller file.
+        moves.sort((m1, m2) -> Long.compare(m2.getFileSize(), m1.getFileSize()));
         for (FileMover move : moves) {
             index++;
             if (index > 1) {
@@ -311,53 +315,113 @@ public class MoveRunner implements Runnable {
      *   a list of FileMover tasks to be done
      * @param destDir
      *   the name of the destination directory
+     * @param batchSources
+     *   the current path of every file in the batch (see {@link #pathKey}),
+     *   across all destination directories; these are never treated as
+     *   files already at the destination
+     * @param overwrite
+     *   true when Always Overwrite is on: files that existed before the
+     *   batch may then be replaced, so only collisions within the batch
+     *   (two movers targeting the same name) are resolved
      */
     private static void resolveConflicts(
         List<FileMover> listOfMoves,
-        String destDir
+        String destDir,
+        Set<Path> batchSources,
+        boolean overwrite
     ) {
-        // Group by a "base name" so that:
-        // - exact filename matches (including extension) still conflict, AND
-        // - files that differ only by extension (e.g., .mp4 vs .mkv) are also treated as conflicts.
-        //
-        // This is a pragmatic step toward "episode identity" conflict detection without requiring
-        // metadata inspection. It reduces the chance of silently producing two near-identical
-        // destination names with different extensions.
-        Map<String, List<FileMover>> desiredBaseNames = new HashMap<>();
+        // Group by conflict key (see conflictKey): video files that differ
+        // only by extension (.mp4 vs .mkv) conflict with each other, but a
+        // subtitle or other sidecar conflicts only with its exact name, so
+        // "Pilot.mkv" + "Pilot.srt" both keep the clean name.
+        Map<String, List<FileMover>> groups = new LinkedHashMap<>();
         for (FileMover move : listOfMoves) {
-            final String desired = move.getDesiredDestName();
-            final String base = baseName(desired);
-            getListValue(desiredBaseNames, base).add(move);
+            // With overwrite on, only an exact name is a collision: a
+            // pre-existing .mp4 never blocked a new .mkv in that mode either.
+            String key = overwrite
+                ? "file:" + String.valueOf(move.getDesiredDestName()).toLowerCase(Locale.ROOT)
+                : conflictKey(move);
+            getListValue(groups, key).add(move);
         }
 
-        for (Map.Entry<
-            String,
-            List<FileMover>
-        > e : desiredBaseNames.entrySet()) {
-            String base = e.getKey();
-            List<FileMover> moves = e.getValue();
-
-            // Check for any existing files in the destination directory whose base name matches.
-            Set<Path> existing = existingConflictsByBaseName(destDir, base);
-
-            // Also check for episode identity matches (fuzzy matching).
-            // This catches files like "S01E02" vs "1x02" that have different filenames
-            // but represent the same episode.
-            if (!moves.isEmpty()) {
-                String sampleFilename = moves.get(0).getDesiredDestName();
-                int[] seasonEp = FilenameParser.extractSeasonEpisode(sampleFilename);
+        for (List<FileMover> moves : groups.values()) {
+            final String desired = moves.get(0).getDesiredDestName();
+            final Set<Path> existing;
+            if (overwrite) {
+                // Files from before the batch may be replaced.  Another file
+                // of this batch sitting at the exact name may not: replacing
+                // it would destroy its only copy before it moves.
+                existing = new HashSet<>();
+                Path desiredPath = Paths.get(destDir).resolve(desired);
+                if (batchSources.contains(pathKey(desiredPath))) {
+                    existing.add(desiredPath);
+                }
+            } else if (FileUtilities.hasVideoExtension(desired)) {
+                // Existing videos with the same base name...
+                existing = existingVideoConflictsByBaseName(destDir, baseName(desired));
+                // ...or the same episode identity, so "S01E02" vs "1x02"
+                // with different names still count as the same episode.
+                // Not for movies: "(2019)" parses as 20x19, which made every
+                // same-year movie in the flat movie folder a conflict.
+                int[] seasonEp = moves.get(0).isMovie()
+                    ? null
+                    : FilenameParser.extractSeasonEpisode(desired);
                 if (seasonEp != null) {
-                    Set<Path> episodeMatches = existingConflictsByEpisodeIdentity(destDir, seasonEp);
-                    // Merge into existing set (avoid duplicates)
-                    existing.addAll(episodeMatches);
+                    existing.addAll(existingConflictsByEpisodeIdentity(destDir, seasonEp));
+                }
+            } else {
+                existing = existingConflicts(destDir, desired, moves);
+            }
+
+            // A file that is itself being moved is not an existing conflict:
+            // in rename-only mode every file would otherwise find itself (and
+            // its siblings) in the folder.  It may move away; if it stays, it
+            // is handled as an occupant below.
+            if (!overwrite) {
+                existing.removeIf(p -> batchSources.contains(pathKey(p)));
+            }
+
+            // A file already sitting at its desired name occupies that name:
+            // it keeps it, and the others are indexed after it, whatever
+            // their sizes.  Re-tidying a library must not push the library
+            // copy into versions\.
+            List<FileMover> toIndex = new LinkedList<>();
+            for (FileMover move : moves) {
+                Path desiredPath = Paths.get(destDir).resolve(move.getDesiredDestName());
+                if (pathKey(move.getCurrentPath()).equals(pathKey(desiredPath))) {
+                    existing.add(desiredPath);
+                } else {
+                    toIndex.add(move);
                 }
             }
 
-            int nFiles = existing.size() + moves.size();
-            if (nFiles > 1) {
-                addIndices(moves, existing);
+            int nFiles = existing.size() + toIndex.size();
+            if (nFiles > 1 && !toIndex.isEmpty()) {
+                addIndices(toIndex, existing);
             }
         }
+    }
+
+    /**
+     * Comparable form of a path: absolute and normalized.  Path equality is
+     * case-insensitive on Windows, so a file whose name differs from its
+     * desired name only by case still counts as the same file there.
+     */
+    private static Path pathKey(final Path p) {
+        return p.toAbsolutePath().normalize();
+    }
+
+    /**
+     * The key under which a move competes for a destination name.  Video
+     * files compete by base name, case-insensitively; anything else
+     * (subtitles, artwork) competes only for its exact file name.
+     */
+    private static String conflictKey(final FileMover move) {
+        final String desired = move.getDesiredDestName();
+        if (FileUtilities.hasVideoExtension(desired)) {
+            return "video:" + baseName(desired).toLowerCase(Locale.ROOT);
+        }
+        return "file:" + String.valueOf(desired).toLowerCase(Locale.ROOT);
     }
 
     private static String baseName(final String filename) {
@@ -368,7 +432,7 @@ public class MoveRunner implements Runnable {
     }
 
     /**
-     * Find existing files in destination that match the same episode identity
+     * Find existing video files in destination that match the same episode identity
      * (season/episode numbers), regardless of filename format differences.
      *
      * @param destDirName the destination directory
@@ -395,6 +459,9 @@ public class MoveRunner implements Runnable {
                     continue;
                 }
                 String name = p.getFileName().toString();
+                if (!FileUtilities.hasVideoExtension(name)) {
+                    continue;
+                }
                 int[] existingSeasonEp = FilenameParser.extractSeasonEpisode(name);
                 if (existingSeasonEp != null
                     && existingSeasonEp[0] == seasonEp[0]
@@ -409,7 +476,7 @@ public class MoveRunner implements Runnable {
         return hits;
     }
 
-    private static Set<Path> existingConflictsByBaseName(
+    private static Set<Path> existingVideoConflictsByBaseName(
         final String destDirName,
         final String desiredBaseName
     ) {
@@ -429,7 +496,8 @@ public class MoveRunner implements Runnable {
                     continue;
                 }
                 String name = p.getFileName().toString();
-                if (desiredBaseName.equals(baseName(name))) {
+                if (FileUtilities.hasVideoExtension(name)
+                    && desiredBaseName.equalsIgnoreCase(baseName(name))) {
                     hits.add(p);
                 }
             }
@@ -489,12 +557,18 @@ public class MoveRunner implements Runnable {
 
         // Group by destination directory for conflict resolution.
         final Map<String, List<FileMover>> mappings = mapByDestDir(episodes);
-        // Skip conflict resolution if user wants to always overwrite.
-        // When overwrite is enabled, FileMover will handle replacing existing files.
-        if (!UserPreferences.getInstance().isAlwaysOverwriteDestination()) {
-            for (Map.Entry<String, List<FileMover>> e : mappings.entrySet()) {
-                resolveConflicts(e.getValue(), e.getKey());
-            }
+        final Set<Path> batchSources = new HashSet<>();
+        for (FileMover move : episodes) {
+            batchSources.add(pathKey(move.getCurrentPath()));
+        }
+        // Always resolve conflicts.  With overwrite on, FileMover replaces
+        // files that existed before the batch, but two files of this batch
+        // must never target the same name: the second would destroy the
+        // first, whose source is already gone.
+        final boolean overwrite =
+            UserPreferences.getInstance().isAlwaysOverwriteDestination();
+        for (Map.Entry<String, List<FileMover>> e : mappings.entrySet()) {
+            resolveConflicts(e.getValue(), e.getKey(), batchSources, overwrite);
         }
 
         // Pre-verify each unique destination directory once to avoid redundant probe files.
@@ -934,17 +1008,21 @@ public class MoveRunner implements Runnable {
             }
         }
 
-        // Now collect duplicates, excluding any that match successfully moved files.
+        // Now collect duplicates, excluding any that match successfully moved
+        // files.  Several movers into one folder find the same duplicate, so
+        // each path is listed once.
+        Set<Path> unique = new java.util.LinkedHashSet<>();
         for (FileMover mover : movers) {
             List<Path> dups = mover.getFoundDuplicates();
             if (dups != null && !dups.isEmpty()) {
                 for (Path dup : dups) {
                     if (!successfullyMovedFiles.contains(dup)) {
-                        aggregatedDuplicates.add(dup);
+                        unique.add(dup);
                     }
                 }
             }
         }
+        aggregatedDuplicates.addAll(unique);
 
         if (!aggregatedDuplicates.isEmpty()) {
             logger.info("Aggregated " + aggregatedDuplicates.size() +

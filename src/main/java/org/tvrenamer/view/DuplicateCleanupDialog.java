@@ -26,9 +26,12 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
+import org.tvrenamer.controller.util.FileUtilities;
 
 /**
- * Modal dialog to confirm deletion of duplicate video files found after moves.
+ * Modal dialog to confirm removal of duplicate video files found after moves.
+ * Confirmed files go to the Recycle Bin where the system supports it
+ * ({@link FileUtilities#trashOrDeleteFiles}), otherwise they are deleted.
  *
  * <p>Displays a list of duplicate files with checkboxes. Files are unchecked by default
  * for safety — the user must actively select files before deletion is possible.
@@ -89,7 +92,10 @@ public final class DuplicateCleanupDialog extends Dialog {
     public DuplicateCleanupDialog(final Shell parent, final List<Path> duplicates) {
         super(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL | SWT.RESIZE);
         this.parent = parent;
-        this.duplicates = (duplicates == null) ? new ArrayList<>() : new ArrayList<>(duplicates);
+        // De-duplicate: one row per file, however often it was reported.
+        this.duplicates = (duplicates == null)
+            ? new ArrayList<>()
+            : new ArrayList<>(new java.util.LinkedHashSet<>(duplicates));
 
         // Pre-compute file metadata (I/O) before the dialog UI is built.
         this.fileInfos = new ArrayList<>(this.duplicates.size());
@@ -146,13 +152,17 @@ public final class DuplicateCleanupDialog extends Dialog {
     }
 
     private void createContents(ThemePalette themePalette) {
+        final boolean useTrash = FileUtilities.canMoveToTrash();
         dialogShell.setLayout(new GridLayout(1, false));
 
         // Instruction label.
         Label instructionLabel = new Label(dialogShell, SWT.WRAP);
         instructionLabel.setText(
             "The following duplicate video files were found in the destination folder(s). " +
-            "Select the files you want to delete."
+            (useTrash
+                ? "Select the files you want to move to the Recycle Bin. " +
+                  "Files on network shares may be deleted permanently."
+                : "Select the files you want to delete. They will be deleted permanently.")
         );
         GridData instructionData = new GridData(SWT.FILL, SWT.TOP, true, false);
         instructionData.widthHint = MIN_WIDTH - 40;
@@ -241,7 +251,7 @@ public final class DuplicateCleanupDialog extends Dialog {
         spacer.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         Button deleteButton = new Button(buttonComposite, SWT.PUSH);
-        deleteButton.setText("Delete Selected");
+        deleteButton.setText(useTrash ? "Move to Recycle Bin" : "Delete Selected");
         deleteButton.setEnabled(false);
 
         Button cancelButton = new Button(buttonComposite, SWT.PUSH);

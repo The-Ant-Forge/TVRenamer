@@ -279,6 +279,21 @@ public class FileUtilities {
                 );
                 return null;
             }
+            if (isSameFile(srcFile, destFile)) {
+                if (isCaseOnlyRename(srcFile, destFile)) {
+                    return renameCaseOnly(srcFile, destFile);
+                }
+                // The destination is the source under another path (mapped
+                // drive vs UNC, a hard link).  Replacing it could destroy
+                // the only copy.
+                logger.warning(
+                    "will not rename a file onto itself:\n  src=" +
+                        safePath(srcFile) +
+                        "\n  dest=" +
+                        safePath(destFile)
+                );
+                return null;
+            }
             if (!overwrite) {
                 logger.warning("will not overwrite existing file: " + destFile);
                 return null;
@@ -289,11 +304,24 @@ public class FileUtilities {
         Path actualDest = null;
         try {
             if (overwrite) {
-                actualDest = Files.move(
-                    srcFile,
-                    destFile,
-                    StandardCopyOption.REPLACE_EXISTING
-                );
+                // REPLACE_EXISTING on Windows deletes the target BEFORE the
+                // move, so a rename that then fails (source locked by a
+                // scanner) destroyed the user's existing file.  An atomic
+                // move replaces in one step and leaves both files intact on
+                // failure; fall back only where it is not supported.
+                try {
+                    actualDest = Files.move(
+                        srcFile,
+                        destFile,
+                        StandardCopyOption.ATOMIC_MOVE
+                    );
+                } catch (AtomicMoveNotSupportedException amnse) {
+                    actualDest = Files.move(
+                        srcFile,
+                        destFile,
+                        StandardCopyOption.REPLACE_EXISTING
+                    );
+                }
             } else {
                 actualDest = Files.move(srcFile, destFile);
             }
@@ -315,6 +343,70 @@ public class FileUtilities {
         }
         // If we get here, something really weird happened. Handle it in a separate method.
         return unexpectedMoveResult(srcFile, destFile, actualDest);
+    }
+
+    /**
+     * True if {@code destFile} is {@code srcFile} renamed only by letter
+     * case: the names differ, are equal ignoring case, and the folders are
+     * the same.  On a case-insensitive file system both paths name one file.
+     *
+     * @param srcFile the existing file
+     * @param destFile the desired path
+     * @return true for a case-only rename
+     */
+    public static boolean isCaseOnlyRename(final Path srcFile, final Path destFile) {
+        if (srcFile == null || destFile == null) {
+            return false;
+        }
+        Path srcName = srcFile.getFileName();
+        Path destName = destFile.getFileName();
+        if (srcName == null || destName == null) {
+            return false;
+        }
+        String a = srcName.toString();
+        String b = destName.toString();
+        if (a.equals(b) || !a.equalsIgnoreCase(b)) {
+            return false;
+        }
+        Path srcDir = srcFile.toAbsolutePath().getParent();
+        Path destDir = destFile.toAbsolutePath().getParent();
+        return srcDir != null && destDir != null
+            && (srcDir.equals(destDir) || isSameFile(srcDir, destDir));
+    }
+
+    /**
+     * Renames a file to a name that differs only by case, via a temporary
+     * name in the same folder: a direct move onto a name the file system
+     * considers identical is not reliably a rename.  If the second step
+     * fails, the file is moved back to its original name.
+     *
+     * @return the new path, or null if the file was not renamed
+     */
+    private static Path renameCaseOnly(final Path srcFile, final Path destFile) {
+        Path temp = srcFile.resolveSibling(
+            srcFile.getFileName() + ".tvrenamer-case-" + System.nanoTime() + ".tmp"
+        );
+        try {
+            Files.move(srcFile, temp);
+        } catch (IOException ioe) {
+            logger.log(Level.WARNING, "Error renaming file " + srcFile, ioe);
+            return null;
+        }
+        try {
+            return Files.move(temp, destFile);
+        } catch (IOException ioe) {
+            logger.log(Level.WARNING, "Error renaming file " + temp + " to " + destFile, ioe);
+            try {
+                Files.move(temp, srcFile);
+            } catch (IOException restore) {
+                logger.log(
+                    Level.SEVERE,
+                    "could not restore " + srcFile + "; the file is now " + temp,
+                    restore
+                );
+            }
+            return null;
+        }
     }
 
     /**
@@ -814,7 +906,85 @@ public class FileUtilities {
     }
 
     /**
-     * Delete the specified files.
+     * True if files can be moved to the Recycle Bin (desktop trash) on this
+     * system.
+     *
+     * @return true if {@link java.awt.Desktop} supports MOVE_TO_TRASH
+     */
+    public static boolean canMoveToTrash() {
+        try {
+            return java.awt.Desktop.isDesktopSupported()
+                && java.awt.Desktop.getDesktop()
+                    .isSupported(java.awt.Desktop.Action.MOVE_TO_TRASH);
+        } catch (RuntimeException | LinkageError e) {
+            logger.log(Level.FINE, "desktop trash not available", e);
+            return false;
+        }
+    }
+
+    /**
+     * Moves the given files to the Recycle Bin where the system supports it,
+     * otherwise deletes them.  Each file is handled once, however often it
+     * appears in the list.
+     *
+     * <p>When the trash is supported but refuses a file, that file is kept
+     * (and logged), never silently deleted permanently instead.
+     *
+     * @param files the files to remove
+     * @return number of files removed
+     */
+    public static int trashOrDeleteFiles(java.util.List<Path> files) {
+        if (!canMoveToTrash()) {
+            return removeFiles(files, null);
+        }
+        java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
+        return removeFiles(files, file -> desktop.moveToTrash(file.toFile()));
+    }
+
+    /**
+     * Removes files with {@code trash}, or with {@link Files#delete} when
+     * {@code trash} is null.  Package-private seam for tests.
+     *
+     * @param files the files to remove; duplicates are handled once
+     * @param trash moves one file to the trash, returning true on success;
+     *        or null to delete permanently
+     * @return number of files removed
+     */
+    static int removeFiles(
+        java.util.List<Path> files,
+        java.util.function.Predicate<Path> trash
+    ) {
+        if (files == null || files.isEmpty()) {
+            return 0;
+        }
+        java.util.Set<Path> unique = new java.util.LinkedHashSet<>(files);
+        if (trash == null) {
+            return deleteFiles(new java.util.ArrayList<>(unique));
+        }
+        int removed = 0;
+        for (Path file : unique) {
+            if (!Files.exists(file)) {
+                logger.fine("File does not exist (already removed?): " + file);
+                continue;
+            }
+            boolean ok = false;
+            try {
+                ok = trash.test(file);
+            } catch (RuntimeException e) {
+                logger.log(Level.WARNING, "Failed to move to Recycle Bin: " + file, e);
+            }
+            if (ok) {
+                logger.log(Level.FINE, () -> "Moved to Recycle Bin: " + file);
+                removed++;
+            } else {
+                logger.warning("Could not move to Recycle Bin; file kept: " + file);
+            }
+        }
+        return removed;
+    }
+
+    /**
+     * Delete the specified files permanently.
      *
      * @param files the files to delete
      * @return number of files successfully deleted

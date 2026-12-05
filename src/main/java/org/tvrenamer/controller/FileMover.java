@@ -191,6 +191,13 @@ public class FileMover implements Callable<Boolean> {
     }
 
     /**
+     * @return true if the file being moved is a movie rather than a TV episode
+     */
+    public boolean isMovie() {
+        return episode.isMovie();
+    }
+
+    /**
      * Gets the size (in bytes) of the file to be moved
      *
      * @return the size of the file
@@ -235,13 +242,25 @@ public class FileMover implements Callable<Boolean> {
      *            The source file we had wanted to move.
      * @param dest
      *            The destination where we tried to move the file.
+     * @param destCreatedByUs
+     *            true only if any file now at {@code dest} was created by
+     *            this attempt.  A file that was already there (the user's
+     *            existing copy, in overwrite mode) is never deleted.
      *
      */
-    private void failToCopy(final Path source, final Path dest) {
+    private void failToCopy(
+        final Path source,
+        final Path dest,
+        final boolean destCreatedByUs
+    ) {
         // Mark failure early; we may add more detail below.
         episode.setFailToMove();
 
-        if (dest != null && Files.exists(dest)) {
+        // Delete the destination only when it is our own incomplete copy AND
+        // the source still exists; otherwise it may be the user's existing
+        // file, or the only remaining copy of the source.
+        if (dest != null && destCreatedByUs && Files.exists(dest)
+            && Files.exists(source)) {
             // An incomplete copy was done. Try to clean it up.
             FileUtilities.deleteFile(dest);
             if (Files.exists(dest)) {
@@ -302,7 +321,20 @@ public class FileMover implements Callable<Boolean> {
             observer.initializeProgress(episode.getFileSize());
         }
 
+        // Never delete a destination that is the source under another path
+        // (mapped drive vs UNC): the "existing destination" IS the source.
+        if (FileUtilities.isSameFile(source, dest)) {
+            setFailureAndLog(
+                source,
+                dest,
+                "cannot copy; destination is the source file",
+                null
+            );
+            return;
+        }
+
         // If overwrite is enabled and destination exists, delete it first.
+        // Until that delete succeeds, the file at dest is not ours.
         if (userPrefs.isAlwaysOverwriteDestination() && Files.exists(dest)) {
             logger.info("overwriting existing file (copy path): " + dest);
             if (!FileUtilities.deleteFile(dest)) {
@@ -312,7 +344,7 @@ public class FileMover implements Callable<Boolean> {
                     "failed to delete existing destination for overwrite",
                     null
                 );
-                failToCopy(source, dest);
+                failToCopy(source, dest, false);
                 return;
             }
         }
@@ -333,7 +365,9 @@ public class FileMover implements Callable<Boolean> {
         if (ok) {
             episode.setCopied();
         } else {
-            failToCopy(source, dest);
+            // Any pre-existing dest was deleted above (or never existed), so
+            // whatever is at dest now came from this copy.
+            failToCopy(source, dest, true);
         }
     }
 
@@ -510,6 +544,9 @@ public class FileMover implements Callable<Boolean> {
 
         if (tryRename) {
             boolean overwrite = userPrefs.isAlwaysOverwriteDestination();
+            // A rename that fails leaves a file that was already at destPath
+            // untouched; failToCopy must not mistake it for an incomplete copy.
+            boolean destExistedBefore = Files.exists(destPath);
             Path actualDest = FileUtilities.renameFile(srcPath, destPath, overwrite);
             if (actualDest == null) {
                 setFailureAndLog(
@@ -518,7 +555,7 @@ public class FileMover implements Callable<Boolean> {
                     "unable to rename/move file",
                     null
                 );
-                failToCopy(srcPath, destPath);
+                failToCopy(srcPath, destPath, !destExistedBefore);
                 return;
             }
             if (destPath.equals(actualDest)) {
@@ -636,7 +673,11 @@ public class FileMover implements Callable<Boolean> {
         Path destDir = destRoot;
         String filename = destBasename + destSuffix;
         boolean usingDuplicatesDir = false;
-        if (destIndex != null) {
+        // A file already at its clean name keeps it, even if it was given an
+        // index: "already in place" wins over a version suffix.
+        boolean occupiesCleanName = destIndex != null
+            && FileUtilities.isSameFile(realSrc, destRoot.resolve(filename));
+        if (destIndex != null && !occupiesCleanName) {
             if (userPrefs.isMoveEnabled()) {
                 destDir = destRoot.resolve(DUPLICATES_DIRECTORY);
                 usingDuplicatesDir = true;
@@ -676,8 +717,31 @@ public class FileMover implements Callable<Boolean> {
         }
 
         Path destPath = resolvedDestDir.resolve(filename);
-        if (Files.exists(destPath)) {
-            if (destPath.equals(realSrc)) {
+        // A case-only rename ("pilot.mkv" -> "Pilot.mkv") finds its own
+        // source at the destination on Windows; it is not "already in
+        // place", it still needs renaming (FileUtilities.renameFile does it
+        // via a temporary name).
+        boolean caseOnlyRename = FileUtilities.isCaseOnlyRename(realSrc, destPath)
+            && FileUtilities.isSameFile(realSrc, destPath);
+        if (!caseOnlyRename && Files.exists(destPath)) {
+            // Same file under another path (mapped drive vs UNC, a hard
+            // link): never overwrite or delete it, or the source destroys
+            // itself.  The string comparison alone missed these.
+            boolean sameFile = destPath.equals(realSrc)
+                || FileUtilities.isSameFile(realSrc, destPath);
+            // Exact, case-sensitive: Path.equals ignores case on Windows.
+            boolean sameName = destPath.getFileName().toString()
+                .equals(realSrc.getFileName().toString());
+            if (sameFile && !sameName) {
+                setFailureAndLog(
+                    srcPath,
+                    destPath,
+                    "cannot move; destination is another name for the source file",
+                    null
+                );
+                return;
+            }
+            if (sameFile) {
                 logger.info("nothing to be done to " + srcPath);
                 episode.setAlreadyInPlace();
                 // Still tag metadata even if file is already correctly named.
