@@ -22,6 +22,7 @@
         <li>Save preferences.</li>
     </ol>
     <p>Subtitle merging happens automatically when files are renamed/moved. The merge runs against the source file (typically a fast local disk) <em>before</em> the move, then the move proceeds normally — only the final merged file traverses any network share. Metadata tagging (if enabled) likewise runs locally before the move.</p>
+    <p>A merge only happens after the move, at the destination, when it could not be done at the source: for example the subtitle was already in the destination folder rather than in the batch, or the subtitle filename carries a language tag (such as <code>.fr.srt</code>) that only the destination pass reads. The row shows the merge icon only while a merge tool is actually running.</p>
 
     <p>While each file is being merged, the row's status cell shows a percentage counter so you can watch progress in real time. The bottom progress bar advances continuously across the whole rename action (rename + tag + move + merge), in proportion to how many sub-operations have completed.</p>
 
