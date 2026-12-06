@@ -118,6 +118,23 @@ public final class SubtitleMergeController {
             Path mediaFile,
             FileEpisode episode,
             java.util.function.IntConsumer onProgress) {
+        return mergeIfEnabled(mediaFile, episode, onProgress, null);
+    }
+
+    /**
+     * Same as {@link #mergeIfEnabled(Path, FileEpisode, java.util.function.IntConsumer)}
+     * plus a hook that runs only when the merge tool is about to start, after
+     * pairing and the already-has-language check.  Lets the UI show merge
+     * activity for files that really get muxed, not for every candidate that
+     * turns out to have nothing to merge.
+     *
+     * @param onMergeStart run just before the merge tool starts; may be null
+     */
+    public Result mergeIfEnabled(
+            Path mediaFile,
+            FileEpisode episode,
+            java.util.function.IntConsumer onProgress,
+            Runnable onMergeStart) {
         if (!userPrefs.isMergeSubtitles()) {
             return Result.DISABLED;
         }
@@ -215,6 +232,14 @@ public final class SubtitleMergeController {
         }
         if (toMerge.isEmpty()) {
             return Result.ALREADY_HAS_LANGUAGE;
+        }
+
+        if (onMergeStart != null) {
+            try {
+                onMergeStart.run();
+            } catch (RuntimeException re) {
+                logger.log(Level.FINE, "onMergeStart hook threw for " + mediaFile, re);
+            }
         }
 
         MergeOutcome outcome;

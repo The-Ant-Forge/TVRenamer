@@ -3327,7 +3327,11 @@ public final class ResultsTable
                 return;
             }
             display.asyncExec(() -> {
-                TableItem item = mergeItemCache.remove(cacheKey(mediaFile));
+                TableItem cached = mergeItemCache.remove(cacheKey(mediaFile));
+                // No merge tool ran (nothing to merge), so "started" never
+                // cached the row.  Look it up so a deferred auto-clear below
+                // still fires.
+                final TableItem item = (cached != null) ? cached : findItemByPath(mediaFile);
                 // Tear down the percentage overlay BEFORE the disposed-item
                 // early return: the overlay Label is a child of the Table,
                 // not of the row, so it survives row deletion and previously

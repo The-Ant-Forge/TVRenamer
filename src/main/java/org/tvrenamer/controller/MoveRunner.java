@@ -1263,17 +1263,24 @@ public class MoveRunner implements Runnable {
                 logger.fine("Post-batch skipping source-merged: " + normalisedEntry);
                 continue;
             }
-            if (subtitleListener != null) {
-                try {
-                    subtitleListener.subtitleMergeFileStarted(entry);
-                } catch (RuntimeException re) {
-                    logger.log(Level.FINE, "subtitle listener subtitleMergeFileStarted threw", re);
-                }
-            }
-
             // Forward each progress tick to the listener so the row's
             // percentage label updates while the merger tool runs.
             final Path entryPath = entry;
+            // Signal "started" only when the tool is about to mux.  Firing it
+            // up front painted the merge icon on every moved file, including
+            // the many with no subtitles, which read as "still working on the
+            // file at the destination" after it had left the source folder.
+            Runnable onMergeStart = () -> {
+                SubtitleMergeProgressListener listener = subtitleListener;
+                if (listener != null) {
+                    try {
+                        listener.subtitleMergeFileStarted(entryPath);
+                    } catch (RuntimeException re) {
+                        logger.log(Level.FINE,
+                            "subtitle listener subtitleMergeFileStarted threw", re);
+                    }
+                }
+            };
             java.util.function.IntConsumer postProgressConsumer = pct -> {
                 SubtitleMergeProgressListener listener = subtitleListener;
                 if (listener != null) {
@@ -1287,7 +1294,8 @@ public class MoveRunner implements Runnable {
             };
             SubtitleMergeController.Result result;
             try {
-                result = controller.mergeIfEnabled(entry, null, postProgressConsumer);
+                result = controller.mergeIfEnabled(
+                    entry, null, postProgressConsumer, onMergeStart);
             } catch (RuntimeException re) {
                 logger.log(Level.WARNING,
                     "Exception during subtitle merge for: " + entry, re);

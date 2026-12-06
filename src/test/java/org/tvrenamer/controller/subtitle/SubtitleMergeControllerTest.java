@@ -193,6 +193,29 @@ class SubtitleMergeControllerTest {
     }
 
     @Test
+    void mergeStartHookFiresOnlyWhenToolRuns(@TempDir Path dir) throws IOException {
+        Path lonely = touch(dir, "Solar Drift (2019).mkv");
+        Path paired = touch(dir, SHOW_BASE + ".mkv");
+        touch(dir, SHOW_BASE + ".srt");
+
+        FakeMerger mkv = mkvMerger();
+        SubtitleMergeController controller = new SubtitleMergeController(
+            List.of(mkv),
+            prefs(true, "eng", false));
+
+        int[] starts = {0};
+        SubtitleMergeController.Result none =
+            controller.mergeIfEnabled(lonely, null, p -> { }, () -> starts[0]++);
+        assertEquals(SubtitleMergeController.Result.NO_SUBTITLES_FOUND, none);
+        assertEquals(0, starts[0], "no subtitles: the UI must not be told a merge started");
+
+        SubtitleMergeController.Result merged =
+            controller.mergeIfEnabled(paired, null, p -> { }, () -> starts[0]++);
+        assertEquals(SubtitleMergeController.Result.SUCCESS, merged);
+        assertEquals(1, starts[0], "a real merge signals start exactly once");
+    }
+
+    @Test
     void noPairedSubtitleSiblings(@TempDir Path dir) throws IOException {
         Path media = touch(dir, SHOW_BASE + ".mkv");
         // Touch only an unrelated file so there are no paired siblings.

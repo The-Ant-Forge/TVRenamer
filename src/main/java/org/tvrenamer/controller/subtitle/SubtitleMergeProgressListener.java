@@ -20,10 +20,11 @@ public interface SubtitleMergeProgressListener {
     void subtitleMergeStarted(int totalCandidates);
 
     /**
-     * Called immediately before {@link SubtitleMergeController#mergeIfEnabled}
-     * is invoked for each candidate file.  Files that turn out to have no
-     * paired subtitles still trigger this callback — the UI may use that to
-     * indicate transient activity, or ignore it.
+     * Called just before the merge tool starts muxing into a file.  Files
+     * with no paired subtitles, or that already carry the language, never
+     * trigger it, so the UI only shows merge activity for real merges.
+     * {@link #subtitleMergeFileFinished} may therefore arrive without a
+     * matching start.
      */
     void subtitleMergeFileStarted(Path mediaFile);
 
