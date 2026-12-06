@@ -2,7 +2,7 @@
 # Tooling / plugins
 shadow = "9.6.1"
 launch4j = "4.0.0"
-spotbugs = "6.5.13"
+spotbugs = "6.5.15"
 
 # Runtime dependencies
 swt = "3.135.0"
