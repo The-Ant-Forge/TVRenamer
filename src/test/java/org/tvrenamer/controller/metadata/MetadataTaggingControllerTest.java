@@ -51,7 +51,7 @@ public class MetadataTaggingControllerTest {
         UserPreferences.getInstance().setTagVideoMetadata(false);
 
         Path dummyFile = Path.of("Westmark.Academy.S01E01.Pilot.mp4");
-        TaggingResult result = controller.tagIfEnabled(dummyFile, null);
+        TaggingResult result = controller.tagIfEnabled(dummyFile, null, null);
 
         assertEquals(TaggingResult.DISABLED, result);
         assertTrue(result.isOk(), "DISABLED should be considered OK");
@@ -63,7 +63,7 @@ public class MetadataTaggingControllerTest {
         UserPreferences.getInstance().setTagVideoMetadata(true);
 
         Path txtFile = Path.of("Solar.Drift.S02E03.notes.txt");
-        TaggingResult result = controller.tagIfEnabled(txtFile, null);
+        TaggingResult result = controller.tagIfEnabled(txtFile, null, null);
 
         assertEquals(TaggingResult.UNSUPPORTED, result);
         assertTrue(result.isOk(), "UNSUPPORTED should be considered OK");
@@ -76,9 +76,9 @@ public class MetadataTaggingControllerTest {
         // setUp primed both taggers to "not found".
 
         TaggingResult mp4 = controller.tagIfEnabled(
-            Path.of("Westmark.Academy.S01E02.mp4"), null);
+            Path.of("Westmark.Academy.S01E02.mp4"), null, null);
         TaggingResult mkv = controller.tagIfEnabled(
-            Path.of("Westmark.Academy.S01E02.mkv"), null);
+            Path.of("Westmark.Academy.S01E02.mkv"), null, null);
 
         assertEquals(TaggingResult.NO_TOOL, mp4,
             "supported extension + missing tool must be NO_TOOL, not SUCCESS");

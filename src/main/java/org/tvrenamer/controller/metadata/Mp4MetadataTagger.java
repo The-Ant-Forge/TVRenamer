@@ -155,7 +155,7 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
     }
 
     @Override
-    public boolean tagFile(Path videoFile, FileEpisode episode) {
+    public boolean tagFile(Path videoFile, FileEpisode episode, String finalFileName) {
 
         if (currentTool() == Tool.NONE) {
             logger.log(Level.FINE, () -> "No MP4 tagging tool found - skipping " + videoFile);
@@ -197,9 +197,10 @@ public final class Mp4MetadataTagger implements VideoMetadataTagger {
         String episodeTitle = ep.getTitle();
         LocalDate airDate = ep.getAirDate();
 
-        // Filename without extension for the title/display name
+        // Title/display name: the file's NEW name without extension.
+        // Tagging runs before the rename, so videoFile still has the old name.
         String filename = videoFile.getFileName().toString();
-        String filenameNoExt = StringUtils.getBaseName(filename);
+        String filenameNoExt = VideoMetadataTagger.titleFor(videoFile, finalFileName);
 
         String airDateStr = (airDate != null) ? airDate.toString() : null;
 

@@ -447,9 +447,11 @@ public class FileMover implements Callable<Boolean> {
      * Tag the video file with TV metadata if the preference is enabled.
      * Failures are logged but do not affect the overall move operation.
      *
-     * @param videoFile the file to tag
+     * @param videoFile the file to tag, at its current (pre-move) location
+     * @param destPath where the file is about to be moved; its name feeds the title
+     *        tags.  Null when the file is already in place and keeps its name.
      */
-    private void tagFileIfEnabled(final Path videoFile) {
+    private void tagFileIfEnabled(final Path videoFile, final Path destPath) {
         episode.setTagNote(null);
         Path videoName = videoFile.getFileName();
         String extension = (videoName == null) ? "" : StringUtils.getExtension(videoName.toString());
@@ -464,7 +466,9 @@ public class FileMover implements Callable<Boolean> {
         tagWasAttempted = true;
         try {
             MetadataTaggingController taggingController = new MetadataTaggingController();
-            MetadataTaggingController.TaggingResult result = taggingController.tagIfEnabled(videoFile, episode);
+            Path destName = (destPath == null) ? null : destPath.getFileName();
+            MetadataTaggingController.TaggingResult result = taggingController.tagIfEnabled(
+                videoFile, episode, (destName == null) ? null : destName.toString());
             if (!result.isOk()) {
                 logger.warning("Failed to tag metadata for: " + videoFile);
             }
@@ -532,11 +536,12 @@ public class FileMover implements Callable<Boolean> {
         // Local tagging: run BEFORE the move so the tag tool reads/writes
         // on the source disk (typically a fast local volume) rather than
         // over a network share.  After the move, the moved file already
-        // carries the embedded metadata.
+        // carries the embedded metadata.  Title tags use destPath's name,
+        // since the file has not been renamed yet.
         if (observer != null && userPrefs.isTagVideoMetadata()) {
             observer.onPhaseChange(org.tvrenamer.model.RowPhase.TAGGING);
         }
-        tagFileIfEnabled(srcPath);
+        tagFileIfEnabled(srcPath, destPath);
 
         // Per-row phase signal: file is now being moved/copied.
         if (observer != null) {
@@ -763,7 +768,7 @@ public class FileMover implements Callable<Boolean> {
                 // Still tag metadata even if file is already correctly named.
                 // Subtitle merging is handled post-batch by MoveRunner once all
                 // siblings (media + subtitles) have been canonicalised.
-                tagFileIfEnabled(realSrc);
+                tagFileIfEnabled(realSrc, null); // keeps its name: title from realSrc
                 return;
             }
             // If overwrite is enabled, allow the move to proceed; doActualMove will handle replacement.

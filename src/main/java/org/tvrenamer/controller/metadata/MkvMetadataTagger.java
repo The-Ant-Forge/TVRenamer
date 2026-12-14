@@ -111,7 +111,7 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
     }
 
     @Override
-    public boolean tagFile(Path videoFile, FileEpisode episode) {
+    public boolean tagFile(Path videoFile, FileEpisode episode, String finalFileName) {
         // Check if mkvpropedit is available
         String mkvpropedit = getMkvpropeditPath();
         if (mkvpropedit == null || mkvpropedit.isEmpty()) {
@@ -154,9 +154,9 @@ public final class MkvMetadataTagger implements VideoMetadataTagger {
         String episodeTitle = ep.getTitle();
         LocalDate airDate = ep.getAirDate();
 
-        // Get filename without extension for segment title (display name)
-        String filename = videoFile.getFileName().toString();
-        String filenameNoExt = StringUtils.getBaseName(filename);
+        // Segment title (display name): the file's NEW name without extension.
+        // Tagging runs before the rename, so videoFile still has the old name.
+        String filenameNoExt = VideoMetadataTagger.titleFor(videoFile, finalFileName);
 
         logger.log(Level.FINE, () -> "Tagging MKV " + videoFile.getFileName() + " with: " +
             "show=" + showName + ", S" + season + "E" + episodeNum +

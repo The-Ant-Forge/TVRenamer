@@ -205,7 +205,7 @@ class MovieTaggingTest {
             ep.setMovie(MOVIE);
             MkvMetadataTagger tagger = new MkvMetadataTagger(
                 (cmd, timeout) -> new ProcessRunner.Result(true, 0, ""), posterPath -> null);
-            assertTrue(tagger.tagFile(file, ep));
+            assertTrue(tagger.tagFile(file, ep, null));
             assertEquals(MkvMetadataTagger.NO_COVER_NOTE, ep.getTagNote());
         } finally {
             MkvMetadataTagger.resetDetectionForTesting();

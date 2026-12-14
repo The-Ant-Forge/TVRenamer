@@ -57,11 +57,13 @@ public class MetadataTaggingController {
     /**
      * Tag a video file with episode metadata if enabled and supported.
      *
-     * @param videoFile the file to tag
+     * @param videoFile the file to tag, at its current location
      * @param episode the episode metadata source
+     * @param finalFileName the name the file will have after the move (with
+     *        extension), used for title tags; null to keep the current name
      * @return a {@link TaggingResult} indicating what happened
      */
-    public TaggingResult tagIfEnabled(Path videoFile, FileEpisode episode) {
+    public TaggingResult tagIfEnabled(Path videoFile, FileEpisode episode, String finalFileName) {
         if (!userPrefs.isTagVideoMetadata()) {
             logger.fine("Metadata tagging is disabled");
             return TaggingResult.DISABLED;
@@ -86,7 +88,7 @@ public class MetadataTaggingController {
                 }
                 logger.log(Level.FINE, () -> "Tagging " + filename + " with " + tagger.getClass().getSimpleName());
                 try {
-                    return tagger.tagFile(videoFile, episode)
+                    return tagger.tagFile(videoFile, episode, finalFileName)
                         ? TaggingResult.SUCCESS
                         : TaggingResult.FAILED;
                 } catch (Exception e) {
