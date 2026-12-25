@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How TVRenamer sorts TV and movies</title>
+<meta name="claude:search" content="An animated explainer for new users of TVRenamer, a Windows app that renames and files video downloads. A looping mock of the app window shows a TV episode and a movie being dropped in, recognised, looked up online and filed into tidy folders, with step buttons to pause on each stage. Below it, plain sections explain how files are classified, where each kind goes, and what to set up. Warm paper, teal and terracotta colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F4EEE3,#191C1D);
+--panel:light-dark(#EAE1D1,#232728);
+--ink:light-dark(#1E2228,#EDE6D8);
+--soft:light-dark(#545A60,#B5AFA4);
+--tv:light-dark(#1F6F6A,#5DB3AA);
+--tvbg:light-dark(#D5E7E3,#1D3735);
+--mv:light-dark(#B4502B,#E8875F);
+--mvbg:light-dark(#F5DCCF,#3D2A22);
+--line:light-dark(#D6CBB8,#3A3F41);
+--win:light-dark(#FFFFFF,#202224);
+--winhead:light-dark(#F3F3F3,#2B2D30);
+--wintext:light-dark(#1E2228,#E6E6E6);
+--ok:#7CB342;--wait:#3F8FD2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.4vw,38px);font-weight:800;margin-bottom:18px}
+h3{font-size:21px;font-weight:800;margin-bottom:10px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:clamp(17px,1.8vw,20px);color:var(--soft);margin-top:12px}
+code,.fn{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}
+.tvc{color:var(--tv);font-weight:600}.mvc{color:var(--mv);font-weight:600}
+
+/* ---------- stage ---------- */
+.hero{display:grid;gap:clamp(20px,3vw,40px);grid-template-columns:minmax(0,1fr)}
+.stage{background:var(--panel);border-radius:18px;padding:clamp(14px,2.4vw,28px);display:grid;gap:18px}
+.win{background:var(--win);color:var(--wintext);border-radius:8px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 14px 34px -14px rgba(40,30,10,.35);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:visible}
+.tbar{background:#2E2E30;color:#fff;padding:7px 12px;border-radius:8px 8px 0 0;display:flex;gap:8px;align-items:center;font-size:13px}
+.tbar i{width:14px;height:11px;border-radius:2px;background:linear-gradient(#5aa6e8,#2a6db3);display:inline-block}
+.tbar span:last-child{margin-left:auto;letter-spacing:10px;opacity:.8}
+.menu{padding:4px 12px;display:flex;gap:16px;border-bottom:1px solid var(--line)}
+.tools{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid #ADADAD;background:light-dark(#FDFDFD,#2F3134);border-radius:3px;padding:3px 9px;font:inherit;color:inherit}
+.btn.off{opacity:.45}
+.count{margin-left:auto;color:var(--soft)}
+.grid{border-top:1px solid var(--line)}
+.rw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 50px}
+.rw>div{padding:6px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grid .h{background:var(--winhead);font-weight:600;padding-block:5px}
+.grid .cf{border-right:1px solid var(--line)}.grid .pp{border-right:1px solid var(--line)}
+.grid .st{justify-content:center}
+.foot{display:flex;align-items:center;gap:10px;padding:10px 12px;position:relative}
+.bar{flex:1;height:14px;border:1px solid #BCBCBC;background:light-dark(#E6E6E6,#2A2C2E);border-radius:2px;overflow:hidden}
+.bar b{display:block;height:100%;width:0;background:#06B025}
+.chk{display:flex;gap:4px;align-items:center}
+.chk i{width:13px;height:13px;border-radius:2px;background:#0067C0;display:inline-block;position:relative}
+.chk i::after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.full{position:relative;font-weight:600}
+.cur{position:absolute;right:8px;bottom:-6px;width:22px;height:30px;pointer-events:none;opacity:0}
+.empty{height:46px;border-bottom:none!important}
+
+/* tokens, badges, dots */
+.tok{position:relative;border-radius:4px}
+.tok::after{content:"";position:absolute;inset:-3px -4px;border:2px solid var(--tv);border-radius:6px;opacity:0}
+.tok.m::after{border-color:var(--mv)}
+.badge{font:700 11px/1 Figtree,system-ui,sans-serif;padding:4px 7px;border-radius:99px;opacity:0;white-space:nowrap}
+.badge.t{background:var(--tvbg);color:var(--tv)}.badge.m{background:var(--mvbg);color:var(--mv)}
+.prop{clip-path:inset(0 100% 0 0);overflow-wrap:anywhere}
+.dot{width:15px;height:15px;border-radius:50%;background:var(--wait);position:relative;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.dot::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);opacity:0}
+
+/* destinations */
+.dest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.lib{background:var(--bg);border-radius:12px;padding:14px 16px}
+.lib h3{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.lib.tv h3{color:var(--tv)}.lib.mv h3{color:var(--mv)}
+.tree{font:13px/1.7 "Segoe UI",system-ui,sans-serif;list-style:none;margin:0;padding:0}
+.tree li{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.fold{width:16px;height:12px;border-radius:2px;background:#E8B64C;position:relative;flex:none}
+.fold::before{content:"";position:absolute;left:0;top:-3px;width:7px;height:4px;border-radius:2px 2px 0 0;background:#E8B64C}
+.vid{width:12px;height:14px;border-radius:2px;background:var(--soft);flex:none;opacity:.7}
+.new{border-radius:6px;padding:2px 6px;opacity:0;font-weight:600}
+.lib.tv .new{background:var(--tvbg);color:var(--tv)}.lib.mv .new{background:var(--mvbg);color:var(--mv)}
+.film{display:flex;gap:12px;align-items:flex-start;margin-top:8px;opacity:0}
+.film svg{width:64px;height:92px;border-radius:4px;flex:none;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips span{font-size:12px;background:var(--panel);border-radius:99px;padding:2px 9px}
+
+/* caption + controls */
+.caps{display:grid;min-height:3.2em}
+.caps p{grid-area:1/1;margin:0;font-size:clamp(17px,2vw,21px);font-weight:600;opacity:0;max-width:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:99px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl button:focus-visible{outline:3px solid var(--tv);outline-offset:2px}
+#pp{margin-left:auto}
+
+/* ---------- the loop: 14s ---------- */
+.anim .r1{animation:r1 14s infinite both}
+.anim .r2{animation:r2 14s infinite both}
+.anim .k1::after{animation:k1 14s infinite both}
+.anim .k2::after{animation:k2 14s infinite both}
+.anim .b1{animation:b1 14s infinite both}
+.anim .b2{animation:b2 14s infinite both}
+.anim .p1{animation:p1 14s infinite both}
+.anim .p2{animation:p2 14s infinite both}
+.anim .d1{animation:d1 14s infinite both}
+.anim .d2{animation:d2 14s infinite both}
+.anim .d1::after{animation:t1 14s infinite both}
+.anim .d2::after{animation:t2 14s infinite both}
+.anim .cur{animation:cur 14s infinite both}
+.anim .full{animation:press 14s infinite both}
+.anim .bar b{animation:fill 14s infinite both}
+.anim .n1{animation:n1 14s infinite both}
+.anim .n2{animation:n2 14s infinite both}
+.anim .film{animation:fm 14s infinite both}
+.anim .c1{animation:c1 14s infinite both}
+.anim .c2{animation:c2 14s infinite both}
+.anim .c3{animation:c3 14s infinite both}
+.anim .c4{animation:c4 14s infinite both}
+.anim .cnt{animation:cnt 14s infinite both}
+
+@keyframes r1{0%,3%{opacity:0;transform:translateX(-30px)}8%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes r2{0%,6%{opacity:0;transform:translateX(-30px)}11%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes k1{0%,14%{opacity:0;transform:scale(1.3)}17%,31%{opacity:1;transform:none}34%,100%{opacity:0}}
+@keyframes k2{0%,21%{opacity:0;transform:scale(1.3)}24%,31%{opacity:1;transform:none}34%,100%{opacity:0}}
+@keyframes b1{0%,15.5%{opacity:0;transform:translateY(6px)}18.5%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes b2{0%,22.5%{opacity:0;transform:translateY(6px)}25.5%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes p1{0%,30%{clip-path:inset(0 100% 0 0)}36%,94%{clip-path:inset(0 0 0 0);opacity:1}98%,100%{clip-path:inset(0 0 0 0);opacity:0}}
+@keyframes p2{0%,34%{clip-path:inset(0 100% 0 0)}40%,94%{clip-path:inset(0 0 0 0);opacity:1}98%,100%{clip-path:inset(0 0 0 0);opacity:0}}
+@keyframes d1{0%,3%{opacity:0;background:var(--wait)}8%{opacity:1;background:var(--wait)}35.5%{background:var(--wait)}36%,94%{opacity:1;background:var(--ok)}98%,100%{opacity:0;background:var(--ok)}}
+@keyframes d2{0%,6%{opacity:0;background:var(--wait)}11%{opacity:1;background:var(--wait)}39.5%{background:var(--wait)}40%,94%{opacity:1;background:var(--ok)}98%,100%{opacity:0;background:var(--ok)}}
+@keyframes t1{0%,59.5%{opacity:0}60%,100%{opacity:1}}
+@keyframes t2{0%,66.5%{opacity:0}67%,100%{opacity:1}}
+@keyframes cur{0%,45%{opacity:0;transform:translate(110px,70px)}47%{opacity:1;transform:translate(110px,70px)}52%{opacity:1;transform:translate(0,0)}53.5%{transform:translate(0,0) scale(.85)}54.5%{transform:translate(0,0) scale(1)}60%{opacity:1;transform:none}63%,100%{opacity:0;transform:none}}
+@keyframes press{0%,52.9%{transform:none;background:light-dark(#FDFDFD,#2F3134)}53.5%{transform:scale(.94);background:light-dark(#CCE4F7,#26425A)}55%,100%{transform:none;background:light-dark(#FDFDFD,#2F3134)}}
+@keyframes fill{0%,54%{width:0}71.5%,94%{width:100%;opacity:1}98%,100%{width:100%;opacity:0}}
+@keyframes n1{0%,61%{opacity:0;transform:translateY(-10px)}66%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes n2{0%,68.5%{opacity:0;transform:translateY(-10px)}73%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes fm{0%,73%{opacity:0;transform:translateY(8px)}77.5%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes c1{0%,12.5%{opacity:1}13.6%,99%{opacity:0}100%{opacity:1}}
+@keyframes c2{0%,13%{opacity:0}14.5%,28%{opacity:1}29.3%,100%{opacity:0}}
+@keyframes c3{0%,28.7%{opacity:0}30%,45%{opacity:1}46.4%,100%{opacity:0}}
+@keyframes c4{0%,45.8%{opacity:0}47.2%,96%{opacity:1}99%,100%{opacity:0}}
+@keyframes cnt{0%,66.9%{opacity:1}67%,100%{opacity:0}}
+.cnt2{opacity:0}.anim .cnt2{animation:cnt2 14s infinite both}
+@keyframes cnt2{0%,66.9%{opacity:0}67%,100%{opacity:1}}
+.countwrap{display:grid;margin-left:auto;color:var(--soft)}.countwrap span{grid-area:1/1}
+
+/* ---------- lower sections ---------- */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.card{border-radius:14px;padding:20px 22px}
+.card.tv{background:var(--tvbg)}.card.mv{background:var(--mvbg)}
+.card.tv h3{color:var(--tv)}.card.mv h3{color:var(--mv)}
+.ex{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.ex li{background:var(--bg);border-radius:8px;padding:8px 12px;font-size:14px}
+.ex b{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}
+.ex .why{display:block;color:var(--soft);font-size:13.5px;margin-top:2px}
+mark.t{background:var(--tvbg);color:var(--tv);border-radius:3px;padding:0 2px;outline:2px solid var(--tv)}
+mark.m{background:var(--mvbg);color:var(--mv);border-radius:3px;padding:0 2px;outline:2px solid var(--mv)}
+.note{margin-top:16px;color:var(--soft)}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.steps li::before{content:"";width:14px;height:14px;border-radius:50%;margin:5px 0 0 6px;background:currentColor}
+.col.tv .steps li::before{color:var(--tv)}.col.mv .steps li::before{color:var(--mv)}
+.col h3{font-size:24px}.col.tv h3{color:var(--tv)}.col.mv h3{color:var(--mv)}
+.out{margin:6px 0 14px;padding:12px 14px;border-radius:10px;background:var(--panel);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.out small{display:block;font-family:Figtree,system-ui,sans-serif;color:var(--soft);font-size:13px;margin-bottom:2px}
+.you{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
+.you div{border-top:4px solid var(--ink);padding-top:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:14px;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:13px;height:13px;border-radius:50%;display:inline-block}
+.setup{background:var(--ink);color:var(--bg)}
+.setup h2{color:var(--bg)}
+.setup .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px}
+.setup code{background:color-mix(in srgb,var(--bg) 14%,transparent);padding:1px 5px;border-radius:4px}
+.setup p{color:color-mix(in srgb,var(--bg) 85%,transparent)}
+.small{font-size:13.5px;color:var(--soft);margin-top:18px}
+.setup .small{color:color-mix(in srgb,var(--bg) 70%,transparent)}
+@media(max-width:560px){.rw{grid-template-columns:minmax(0,1fr) 38px}.rw .pp{grid-column:1/-1;order:3;border-right:none}.rw .cf{border-right:none}.hd .pp{display:none}.rw .cf:not(.h){border-bottom:none}.tools .btn.off{display:none}.tbar span:last-child{display:none}}
+@media (prefers-reduced-motion:reduce){.anim *,.anim *::after{animation-play-state:paused!important}}
+</style>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap hero">
+<div>
+<h1>How TVRenamer sorts TV and movies</h1>
+<p class="lede">Drop in your downloads, messy names and all. TVRenamer works out which files are TV episodes and which are movies, looks each one up online, and gives it a clean name in the right folder.</p>
+</div>
+
+<div class="stage anim" id="stage">
+<div class="win" aria-label="Animated mock of the TVRenamer main window">
+<div class="tbar"><i></i><span>TVRenamer</span><span>– ▢ ✕</span></div>
+<div class="menu"><span>Preferences</span><span>Help</span></div>
+<div class="tools"><span class="btn">Add files</span><span class="btn">Add Folder</span><span class="btn off">Select Shows...</span><span class="btn">Clear List</span><span class="btn off">Clear Completed</span>
+<span class="countwrap"><span class="cnt">Processed: 246</span><span class="cnt2">Processed: 248</span></span></div>
+<div class="grid">
+<div class="rw hd"><div class="h cf">Current File</div><div class="h pp">Proposed File Path</div><div class="h st">Status</div></div>
+<div class="rw r1"><div class="cf"><span class="fn">Solar.Drift.<span class="tok k1">[3x08]</span>.DD51.720p.WEB-DL.AVC.mkv</span><span class="badge t b1">TV episode</span></div>
+<div class="pp"><span class="fn prop p1">V:\TV\Solar Drift\Season 3\Solar Drift [3x08] Into the Rings.mkv</span></div>
+<div class="st"><span class="dot d1"></span></div></div>
+<div class="rw r2"><div class="cf"><span class="fn">Midnight.at.Fernhollow.<span class="tok m k2">2021</span>.1080p.BluRay.x265.mkv</span><span class="badge m b2">Movie</span></div>
+<div class="pp"><span class="fn prop p2">V:\Movies\Midnight at Fernhollow (2021).mkv</span></div>
+<div class="st"><span class="dot d2"></span></div></div>
+<div class="rw"><div class="cf empty"></div><div class="pp empty"></div><div class="st empty"></div></div>
+</div>
+<div class="foot">
+<div class="bar"><b></b></div>
+<span class="chk"><i></i>Move</span>
+<span class="btn full">Full</span>
+<svg class="cur" viewBox="0 0 22 30" aria-hidden="true"><path d="M2 2v22l6-5 4 9 4-2-4-8h8z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>
+</div>
+</div>
+
+<div class="dest">
+<div class="lib tv"><h3><span class="fold"></span>V:\TV</h3>
+<ul class="tree">
+<li><span class="fold"></span>Solar Drift</li>
+<li style="padding-left:20px"><span class="fold"></span>Season 2</li>
+<li style="padding-left:20px"><span class="fold"></span>Season 3</li>
+<li style="padding-left:40px"><span class="vid"></span>Solar Drift [3x07] The Long Orbit.mkv</li>
+<li style="padding-left:40px"><span class="vid"></span><span class="new n1">Solar Drift [3x08] Into the Rings.mkv</span></li>
+</ul></div>
+<div class="lib mv"><h3><span class="fold"></span>V:\Movies</h3>
+<ul class="tree">
+<li><span class="vid"></span>Harbour Lights (2017).mkv</li>
+<li><span class="vid"></span><span class="new n2">Midnight at Fernhollow (2021).mkv</span></li>
+</ul>
+<div class="film">
+<svg viewBox="0 0 64 92" aria-label="Poster embedded as cover art">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16294A"/><stop offset="1" stop-color="#4C6F8E"/></linearGradient></defs>
+<rect width="64" height="92" fill="url(#sky)"/><circle cx="44" cy="22" r="8" fill="#F3E7C4"/><circle cx="41" cy="20" r="7" fill="#16294A" opacity=".25"/>
+<path d="M0 70l8-22 8 22zM10 74l9-28 9 28zM26 72l7-18 7 18zM38 76l9-30 9 30zM50 72l7-20 7 20z" fill="#0E1C2E"/>
+<rect y="70" width="64" height="22" fill="#0B1522"/><rect x="8" y="78" width="48" height="3" rx="1.5" fill="#E8875F"/><rect x="16" y="84" width="32" height="2" rx="1" fill="#F3E7C4" opacity=".6"/>
+</svg>
+<div><div style="font-size:13px;font-weight:700;margin-bottom:6px">Tagged inside the file</div>
+<div class="chips"><span>Ada Marsh</span><span>Drama</span><span>2021</span><span>Cast</span><span>Synopsis</span><span>Cover art</span></div></div>
+</div>
+</div>
+</div>
+
+<div class="caps" aria-live="off">
+<p class="c1">1. Drop in a mix of episodes and movies.</p>
+<p class="c2">2. Each name is read: an episode marker like <span class="tvc">3x08</span> means TV; a lone year like <span class="mvc">2021</span> means a movie.</p>
+<p class="c3">3. Each file is looked up online and given a clean name and place.</p>
+<p class="c4">4. Press Full: files are renamed, moved and tagged.</p>
+</div>
+
+<div class="ctl" role="group" aria-label="Animation steps">
+<button type="button" id="s0" data-t="0" data-p="1.6">Drop in</button>
+<button type="button" id="s1" data-t="1.9" data-p="3.8">Sort</button>
+<button type="button" id="s2" data-t="4.1" data-p="6.0">Look up</button>
+<button type="button" id="s3" data-t="6.5" data-p="11.5">File away</button>
+<button type="button" id="pp" aria-pressed="false">Pause</button>
+</div>
+</div>
+<p class="small" style="margin:0">The shows, movies and paths shown are fictional.</p>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+<div class="wrap">
+<h2>One test decides: is there an episode marker?</h2>
+<p>Every file gets its own row and is judged on its own, so TV and movies can go in together in one batch.</p>
+<div class="rules">
+<div class="card tv">
+<h3>TV episode</h3>
+<p>The name holds an episode marker: a season and episode such as <code>S01E02</code> or <code>1x03</code>, or an air date such as <code>2024.03.15</code>.</p>
+<ul class="ex">
+<li><b>Solar.Drift.<mark class="t">[3x08]</mark>.720p.mkv</b><span class="why">Season 3, episode 8</span></li>
+<li><b>Westmark.Academy.<mark class="t">S01E01</mark>.1080p.mkv</b><span class="why">Season 1, episode 1</span></li>
+<li><b>Crown.of.Ages.<mark class="t">S02E04-E05</mark>.mkv</b><span class="why">Two episodes in one file, named as a range</span></li>
+</ul>
+</div>
+<div class="card mv">
+<h3>Movie</h3>
+<p>An <code>.mkv</code> or <code>.mp4</code> with no episode marker, that either has a release year with nothing episode-like after it, or matches no TV pattern at all.</p>
+<ul class="ex">
+<li><b>Midnight.at.Fernhollow.<mark class="m">2021</mark>.1080p.mkv</b><span class="why">A year, then only release details</span></li>
+<li><b>Solar Drift.mkv</b><span class="why">No TV pattern at all</span></li>
+<li><b>Solar.Drift.<mark class="m">2019</mark>.1080p.en.srt</b><span class="why">Subtitles follow the same rule and keep their language tag</span></li>
+</ul>
+</div>
+</div>
+<p class="note">A number right after the year, as in <code>Westmark Academy 2019 103.mkv</code>, looks like an episode, so that file is treated as TV. Got it wrong? Right-click the row and choose <b>Treat as Movie</b> or <b>Treat as TV Episode</b>.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Then each kind goes its own way</h2>
+<div class="paths">
+<div class="col tv">
+<h3>TV episodes</h3>
+<div class="out"><small>Becomes</small>V:\TV\Solar Drift\Season 3\Solar Drift [3x08] Into the Rings.mkv</div>
+<ol class="steps">
+<li><span><b>Show looked up</b> on TVMaze (no setup needed), or TheTVDB if you add a free key.</span></li>
+<li><span><b>Several shows match?</b> You pick one, and the choice is remembered for next time. Right-click → <b>Choose Show...</b> fixes a wrong match.</span></li>
+<li><span><b>Named</b> by your format. The default <code>%S [%sx%0e] %t</code> gives show, season x episode, then title.</span></li>
+<li><span><b>Moved</b> into <i>TV folder\Show\Season N</i> when moving is on.</span></li>
+<li><span><b>Extras, if you turn them on:</b> show and episode details written into the file, and side-by-side subtitle files merged in as tracks.</span></li>
+</ol>
+</div>
+<div class="col mv">
+<h3>Movies</h3>
+<div class="out"><small>Becomes</small>V:\Movies\Midnight at Fernhollow (2021).mkv</div>
+<ol class="steps">
+<li><span><b>Title and year looked up</b> on TMDB, using a free key you add once.</span></li>
+<li><span><b>One clear match</b> (same title, year within one) is used straight away. Otherwise the row says <b>Select Movie...</b> and you pick.</span></li>
+<li><span><b>Named</b> <code>%T (%Y)</code> by default: title, then year in brackets.</span></li>
+<li><span><b>Moved</b> flat into your movie folder, with no subfolders.</span></li>
+<li><span><b>Tagged</b> with cast, director, genre, rating and synopsis, and the poster as cover art. You can choose a different poster, and edition tags such as <code>{edition-Director's Cut}</code> are kept.</span></li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+<div class="wrap">
+<h2>Your part is three steps</h2>
+<div class="you">
+<div><h3>Add</h3><p>Drag files or a folder onto the window, or use <b>Add files</b> and <b>Add Folder</b>.</p></div>
+<div><h3>Check</h3><p>Read the <b>Proposed File Path</b> column. A row that could not be matched says why, and a speech-bubble icon means it needs you to choose a show or movie.</p></div>
+<div><h3>Press the button</h3><p>Tick the rows you want, then press <b>Full</b> to rename and move. It reads <b>Rename</b> or <b>Move</b> when only one is on, and <b>Dry Run</b> changes nothing.</p></div>
+</div>
+<div class="legend">
+<span><i style="background:var(--wait)"></i>Waiting for lookup</span>
+<span><i style="background:var(--ok)"></i>Ready</span>
+<span><i style="background:var(--ok);box-shadow:inset 0 0 0 3px #fff"></i>Finished (with a tick)</span>
+<span><i style="background:#D9443A"></i>Could not be matched</span>
+</div>
+</div>
+</section>
+
+<section class="band setup">
+<div class="wrap">
+<h2>What to set up</h2>
+<div class="grid2">
+<div><h3>For TV</h3><p>Nothing. TV lookups work out of the box. Set your TV folder and naming format under <b>Preferences → Rename &amp; Move</b>.</p></div>
+<div><h3>For movies</h3><p>Get a free API key from TMDB, paste it into <b>Preferences → Data Sources</b> and click <b>Validate</b>. Choose a movie folder, or leave it blank to use the TV folder.</p></div>
+<div><h3>For tagging</h3><p>Two free tools write tags into files: MKVToolNix for MKV and AtomicParsley for MP4. Install them, then restart TVRenamer.</p>
+<p><code>winget install MoritzBunkus.MKVToolNix</code><br><code>winget install wez.atomicparsley</code></p></div>
+</div>
+<p class="small">TVRenamer runs on 64-bit Windows with Java 17 or later. Press F1 in the app for the full help.</p>
+</div>
+</section>
+
+<script>
+{
+const stage=document.getElementById('stage');
+const pp=document.getElementById('pp');
+const steps=[...stage.querySelectorAll('.ctl button[data-t]')];
+const T=14000;
+const anims=()=>stage.getAnimations({subtree:true});
+let paused=false;
+const setPaused=p=>{paused=p;pp.textContent=p?'Play':'Pause';pp.setAttribute('aria-pressed',String(p));anims().forEach(a=>p?a.pause():a.play());};
+const jump=s=>{const ms=s*1000;anims().forEach(a=>{a.currentTime=ms;});};
+const now=()=>{const a=anims()[0];return a?((Number(a.currentTime)||0)%T)/1000:0;};
+const mark=()=>{const t=now();let i=0;steps.forEach((b,k)=>{if(t>=parseFloat(b.dataset.t))i=k;});steps.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));requestAnimationFrame(mark);};
+steps.forEach(b=>b.addEventListener('click',()=>{jump(parseFloat(b.dataset.p));setPaused(true);}));
+pp.addEventListener('click',()=>setPaused(!paused));
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){jump(11);setPaused(true);}
+requestAnimationFrame(mark);
+}
+</script>
+</body>
+</html>
