@@ -4,19 +4,17 @@
 ![Java](https://img.shields.io/badge/Java-17%2B-blue)
 
 ## About
-TVRenamer is a Java GUI utility to rename TV episodes from TV listings.
-It will take an ugly filename like **Solar.Drift.[3x08].DD51.720p.WEB-DL.AVC-ZORiAX.mkv** and rename it to **Solar Drift S03E08 Into the Rings.mkv**
+TVRenamer is a Java GUI utility for Windows that renames, moves and tags TV episodes and movies using online listings.
+It will take an ugly filename like **Solar.Drift.[3x08].DD51.720p.WEB-DL.AVC.mkv** and rename it to **Solar Drift [3x08] Into the Rings.mkv** (or any other format you choose).
+
+![TVRenamer main window: a mixed batch of episodes, a subtitle and a movie, each with its proposed new path](docs/images/screenshot.png)
+
+*The shows, movie and files pictured are fictional.*
 
 ## Fork / provenance
 This repository was originally forked from the abandoned yet incredibly useful https://github.com/tvrenamer/tvrenamer
 
 It was then intentionally disconnected from the upstream fork relationship while experimenting with coding agents, to avoid any risk of accidentally pushing changes to the wrong repository and making a mess. This fork has been modernised and updated with current libs and many new features (see below).
-
-## Screenshot (upstream)
-The screenshot currently references the upstream wiki:
-
-## [Screenshot](https://github.com/tvrenamer/tvrenamer/wiki/Screenshots)
-![Screenshot](https://raw.githubusercontent.com/wiki/tvrenamer/tvrenamer/tvrenamer-0.5b2.png)
 
 ## Features
 ### Core
@@ -29,10 +27,11 @@ The screenshot currently references the upstream wiki:
 ### New / improved in this fork
  * **DVD/BluRay ordering** options in addition to Aired Order
  * **Overrides** to map "show name → show name" when matching is incorrect
- * **Batch show disambiguation**: when the TV data provider returns multiple candidates for a show, TVRenamer prompts you to select the correct one (shows name/year/id/aliases).
+ * **Batch show disambiguation**: when the TV data provider returns multiple candidates for a show, TVRenamer prompts you to select the correct one (shows name/year/id/aliases). Right-click any row and pick **Choose Show...** to change a match yourself.
  * **Remembered show selections**: your disambiguation choice is persisted and reused for future lookups of the same show query.
- * **Multi-Episode Files**: Handles multi-episode files (S02E01-02, S02E01-E02, etc.)
+ * **Multi-Episode Files**: Handles multi-episode files (S02E01-02, S02E01-E02, S02E01E02)
  * **SMB/network renaming**: supported for SMB renaming on network shares like NASs (report edge cases)
+ * **File filters**: only add the file types you list, and ignore files whose name contains a keyword (such as `sample`)
  * **Theme support**: Light, Dark, and Auto (OS-detected). Requires restart.
  * **Metadata tagging**: Embed TV metadata (show, season, episode, title, air date) directly into video files:
    - **MP4/M4V/MOV**: Requires [AtomicParsley](https://github.com/wez/atomicparsley) (preferred, edits in place) or ffmpeg (fallback, rewrites the file keeping every track); writes iTunes-style atoms (works with Plex, Kodi, Jellyfin, iTunes, VLC)
@@ -46,9 +45,9 @@ The screenshot currently references the upstream wiki:
    - Pairs subtitles to media by canonical destination name, so a `.srt` with a scrambled source filename still pairs with the right episode after rename.
    - Optional **delete-after-merge** removes the original `.srt` once embedded.
    - Live per-row percentage during the merge; bottom progress bar advances continuously across rename → tag → move → merge.
- * **Movies**: `.mkv`/`.mp4` files with no episode marker are treated as movies (right-click to override), matched on [TMDB](https://www.themoviedb.org/) (free API key, Preferences → Data Sources), renamed to `Title (Year)` in a movie folder, and tagged with cast, director, genre, rating, synopsis and the poster as cover art. An optional OMDb key fills in missing US ratings.
- * **Always overwrite**: Option to overwrite existing destination files instead of creating versioned copies
- * **Duplicate cleanup**: After moving, optionally delete other video files representing the same episode (same base name or season/episode). User confirmation required before deletion.
+ * **Movies**: `.mkv`/`.mp4` files with no episode marker are treated as movies (right-click to override), matched on [TMDB](https://www.themoviedb.org/) (free API key, Preferences → Data Sources), renamed to `Title (Year)` in a movie folder, and tagged with cast, director, genre, rating, synopsis and the poster as cover art. You can pick a different poster, and Plex `{edition-...}` tags are kept and can be added from the file name. An optional OMDb key fills in missing US ratings.
+ * **Always overwrite**: Option to overwrite existing destination files instead of keeping both (by default the new file is numbered, such as `(2)`, and moved to a `versions` folder)
+ * **Duplicate cleanup**: After moving, optionally delete other video files representing the same episode (same base name or season/episode). Nothing is removed until you tick it and confirm; files go to the Recycle Bin where possible.
  * **Fuzzy episode matching**: Detects files like "S01E02" vs "1x02" as the same episode for conflict detection and duplicate cleanup
  * **Parse failure diagnostics**: When files can't be parsed, shows specific reasons (no show name, no season/episode pattern, etc.) with a summary dialog after batch processing
 
@@ -94,7 +93,7 @@ If you receive errors about being unable to connect to the internet, ensure:
 - you are running a recent build of this fork.
 
 ### Java version issues
-**Java 17** is required. Type `java -version` into your terminal and ensure that the output indicates Java 17+, for example:
+**Java 17 or later** is required. Type `java -version` into your terminal and ensure that the output indicates Java 17+, for example:
 
     $ java -version
     openjdk version "17.0.x" 202x-xx-xx
@@ -118,7 +117,7 @@ This fork supports file logging via a system property:
 
 ### Windows (PowerShell or Command Prompt)
 If you are running the JAR:
-- `java -Dtvrenamer.debug=true -jar <TVRenamer-jar>.jar`
+- `java "-Dtvrenamer.debug=true" -jar <TVRenamer-jar>.jar` (PowerShell needs the quotes)
 
 If you are running the EXE:
 - Launch4j-wrapped EXEs may still be launched normally; for JVM flags you may prefer running the JAR build for debugging.

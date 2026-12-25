@@ -138,9 +138,9 @@
 
     <h2>Troubleshooting</h2>
 
-    <h3>"MP4Box not found" / "mkvmerge not found" status label</h3>
+    <h3>"Subtitle merge tools not found" message</h3>
     <ul>
-        <li>Verify the tool is installed</li>
+        <li>Neither MP4Box nor mkvmerge was found. Verify that the one you need is installed</li>
         <li>Check that the install directory is on your system PATH</li>
         <li>Re-launch TVRenamer after a PATH change &mdash; tool detection is cached per session</li>
     </ul>
@@ -149,7 +149,7 @@
     <ul>
         <li>Verify the subtitle filename starts with the exact base name of the media file (the part before the final extension), followed by a dot, then the language tag (if any), then the subtitle extension.</li>
         <li>Filename matching is case-insensitive but must be a prefix match.</li>
-        <li>Check TVRenamer logs (<code>-Dtvrenamer.debug=true</code>) for "Looking for subtitles" entries.</li>
+        <li>Check TVRenamer logs (<code>-Dtvrenamer.debug=true</code>) for messages about the file: they say when a language is already in the video, when a format cannot be merged and when a tool is missing.</li>
     </ul>
 
     <h3>Media player doesn't show the new track</h3>

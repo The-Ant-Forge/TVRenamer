@@ -48,14 +48,16 @@
     "show.s01e01.extras.mkv".</p>
     <p>The default value is <code>sample</code>, which filters out sample/preview files.</p>
 
-    <h3>Always Overwrite</h3>
+    <h3>Always Overwrite Destination</h3>
     <p>When a file with the same name exists at the destination:</p>
     <ul>
-        <li><strong>Unchecked</strong> - Create versioned copies: <code>file (1).mkv</code>, <code>file (2).mkv</code></li>
+        <li><strong>Unchecked</strong> - Keep both and number the new file: <code>file (2).mkv</code>, <code>file (3).mkv</code>.
+            When moving is on, numbered files go into a <code>versions</code> folder in the destination
+            (see <a href="renaming.html">Renaming Files</a>)</li>
         <li><strong>Checked</strong> - Overwrite existing files</li>
     </ul>
 
-    <h3>Cleanup Duplicates</h3>
+    <h3>Delete Duplicate Video Files</h3>
     <p>After moving a video file, optionally scan for other video files that represent the same episode:</p>
     <ul>
         <li>Matches files with same base name or same season/episode numbers</li>
@@ -68,9 +70,10 @@
             does not trigger the duplicate scan</li>
     </ul>
 
-    <h3>Delete Row After Move</h3>
+    <h3>Clear Completed Rows</h3>
     <p>Automatically remove a file's row from the table once it has been
-    successfully processed. When unchecked, completed rows remain (with a green
+    successfully processed. A row with a tagging note (such as <em>Tagging failed</em>)
+    stays so you can read it. When unchecked, completed rows remain (with a green
     check icon) until you press <em>Clear Completed</em>.</p>
 
     <h3>Set File Modification Time to Now</h3>
@@ -130,7 +133,8 @@
     <h3>Season Prefix</h3>
     <p>Text used for the per-season subdirectory name (e.g. <code>Season </code>
     produces <code>Season 1</code>, <code>Season 2</code>, &hellip;). Leave empty
-    to put all episodes directly in the show's directory.</p>
+    to put all episodes directly in the show's directory. Tick <strong>Season prefix leading
+    zero</strong> for <code>Season 01</code> instead of <code>Season 1</code>.</p>
 
     <h3>Movie Rename Format</h3>
     <p>Template for renamed movie files, with the same click-or-drag tokens:
@@ -264,7 +268,7 @@
        <em>Query string</em> pre-filled from that row.</p>
     <p>See <a href="show-matching.html">Show Matching</a> for details.</p>
 
-    <h3>Remembered Disambiguations</h3>
+    <h3>Disambiguations</h3>
     <p>When multiple shows match a query, TVRenamer prompts you to choose. Your selection is remembered for future lookups.
     You can also choose a show at any time by right-clicking a row and picking <em>Choose Show...</em>.</p>
 

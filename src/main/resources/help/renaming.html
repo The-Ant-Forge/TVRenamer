@@ -102,36 +102,44 @@
             <td>Solar Drift - 1x01 - Pilot.mkv</td>
         </tr>
         <tr>
-            <td><code>%S/%S S%0sE%0e %t</code></td>
-            <td>Solar Drift/Solar Drift S01E01 Pilot.mkv</td>
+            <td><code>%S [%sx%0e] %t</code> (default)</td>
+            <td>Solar Drift [1x01] Pilot.mkv</td>
         </tr>
     </table>
 
     <div class="tip">
-        <strong>Tip:</strong> Use forward slashes (<code>/</code>) in the format to create subdirectories. The show name can be used to organize files into folders.
+        <strong>Note:</strong> The format sets the file name only. It cannot create folders: a <code>/</code> is replaced with <code>-</code>, because file names cannot contain it. To sort episodes into show and season folders, turn on moving and set the <strong>TV directory</strong> and <strong>Season prefix</strong> (see below).
+    </div>
+
+    <p>Movies have their own format and tokens; see <a href="movies.html">Movies</a>.</p>
+
+    <div class="tip">
+        <strong>Tip:</strong> The <strong>Result</strong> line under the format in Preferences shows what a sample file would be called as you type.
     </div>
 
     <h2>Destination Directory</h2>
     <p>Configure where renamed files are placed:</p>
     <ul>
-        <li><strong>Same folder</strong> - Rename in place (default if no destination set)</li>
-        <li><strong>Custom destination</strong> - Move files to a specific folder (e.g., your media library)</li>
+        <li><strong>Same folder</strong> - Turn off <strong>Enable moving</strong> (or untick <strong>Move</strong> in the main window for this session) to rename files where they are</li>
+        <li><strong>TV directory</strong> - With moving on, episodes go to <code>TV directory\Show\Season 1\</code>. Clear the season prefix to leave out the season folder</li>
     </ul>
-    <p>Set this in <strong>Preferences &rarr; Rename &amp; Move &rarr; TV directory</strong>.</p>
+    <p>Set these in <strong>Preferences &rarr; Rename &amp; Move</strong>.</p>
 
     <h2>Multi-Episode Files</h2>
     <p>TVRenamer handles files containing multiple episodes:</p>
     <ul>
-        <li>Recognized patterns: <code>S01E01-E02</code>, <code>S01E01-02</code>, <code>1x01-02</code></li>
-        <li>Episode titles are concatenated with " &amp; "</li>
-        <li>Example: <code>Show S01E01-E02 Pilot &amp; Day One.mkv</code></li>
+        <li>Recognized patterns: <code>S01E01-E02</code>, <code>S01E01-02</code>, <code>S01E01E02</code>. The <code>1x01-02</code> style is not recognized as a range; only one episode is used</li>
+        <li>The episode number becomes a range: <code>01e02</code> for two episodes, <code>01-e03</code> for three or more</li>
+        <li>The title is that of the first episode</li>
+        <li>Example with the format <code>%S S%0sE%0e %t</code>: <code>Solar Drift S01E01e02 Pilot.mkv</code></li>
     </ul>
 
     <h2>Conflict Handling</h2>
     <p>When a file with the same name already exists at the destination:</p>
 
     <h3>Default Behavior</h3>
-    <p>TVRenamer creates a versioned copy: <code>Show S01E01 Pilot (1).mkv</code></p>
+    <p>TVRenamer keeps both files and gives the new one a number, starting at 2: <code>Show S01E01 Pilot (2).mkv</code>. When moving is on, the numbered file goes into a <code>versions</code> folder inside the destination folder, so it stays apart from the library copy. When only renaming, it stays in the same folder.</p>
+    <p>The Proposed column does not show the number or the <code>versions</code> folder in advance.</p>
     <p>Video files conflict when their names match apart from the extension (for example <code>.mkv</code> and <code>.mp4</code>). Subtitles and other files conflict only with a file of exactly the same name, so a subtitle keeps the same name as its video.</p>
     <p>If a video receives a version number, a subtitle in the same batch that matches that video (such as <code>Show S01E01 Pilot.en.srt</code>) gets the same number and goes to the same folder: <code>Show S01E01 Pilot (2).en.srt</code>.</p>
 

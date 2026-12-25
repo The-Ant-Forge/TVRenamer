@@ -69,7 +69,7 @@
         </tr>
         <tr>
             <td>Multi-episode</td>
-            <td><code>Show.S01E01-E02.mkv</code> or <code>Show.S01E01-02.mkv</code></td>
+            <td><code>Show.S01E01-E02.mkv</code>, <code>Show.S01E01-02.mkv</code> or <code>Show.S01E01E02.mkv</code></td>
         </tr>
         <tr>
             <td>Series_X_-_YY</td>
@@ -78,11 +78,12 @@
     </table>
 
     <h2>When Parsing Fails</h2>
-    <p>If TVRenamer can't parse a filename, the "Proposed Name" column will show a specific reason:</p>
+    <p>If TVRenamer can't parse a filename, the Proposed File Name (or Proposed File Path) column shows the reason:</p>
     <ul>
-        <li><strong>No show name found</strong> - Can't identify the show name portion</li>
-        <li><strong>No season/episode pattern</strong> - Missing S01E01-style numbering</li>
-        <li><strong>Filename too short</strong> - Not enough characters to parse</li>
+        <li><strong>Could not extract show name from filename</strong> - Nothing before the episode number looks like a show name</li>
+        <li><strong>Could not find season/episode pattern</strong> - Missing S01E01-style numbering</li>
+        <li><strong>Filename too short to parse</strong> - Fewer than four characters</li>
+        <li><strong>Filename contains no recognizable text</strong> - No letters or digits</li>
     </ul>
 
     <div class="note">

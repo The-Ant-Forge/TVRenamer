@@ -13,7 +13,8 @@
 
     <h2>Enabling Debug Logging</h2>
     <p>For detailed troubleshooting, enable debug logging:</p>
-    <pre><code>java -Dtvrenamer.debug=true -jar tvrenamer.jar</code></pre>
+    <pre><code>java "-Dtvrenamer.debug=true" -jar tvrenamer.jar</code></pre>
+    <p>Keep the quotes: PowerShell splits the option at the dot without them.</p>
     <p>This creates <code>tvrenamer.log</code> next to the executable (or in <code>%TEMP%</code>).</p>
 
     <div class="tip">
@@ -117,9 +118,9 @@
 
     <h4>Wrong Show Selected</h4>
     <ul>
-        <li>Clear the remembered disambiguation in Preferences</li>
-        <li>Re-add files to trigger a new lookup</li>
-        <li>Select the correct show when prompted &mdash; the dialog marks the best match with
+        <li>Right-click the row and pick <strong>Choose Show...</strong>, then select the correct show.
+            Every row with that show name is re-matched, and the choice is remembered</li>
+        <li>The dialog marks the best match with
             <strong>&starf; Recommended</strong> and a similarity percentage</li>
     </ul>
 
@@ -147,6 +148,14 @@
     </ul>
 
     <h3>File Operation Errors</h3>
+
+    <h4>The Action Button Is Greyed Out</h4>
+    <ul>
+        <li>The button is disabled when moving is on but the TV directory cannot be used, for example
+            because a network share is offline</li>
+        <li>Check the folder in <strong>Preferences &rarr; Rename &amp; Move</strong>, or untick
+            <strong>Move</strong> beside the button to rename files where they are</li>
+    </ul>
 
     <h4>Permission Denied</h4>
     <ul>

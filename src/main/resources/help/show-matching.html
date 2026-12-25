@@ -98,11 +98,11 @@
     <h3>Disambiguation Dialog</h3>
     <p>The dialog shows candidate shows sorted by match confidence:</p>
     <ul>
-        <li><strong>Show name</strong> - The official title. The best match is marked with
+        <li><strong>Name</strong> - The official title. The best match is marked with
             <strong>&starf; Recommended</strong> and a similarity percentage when confidence is high.</li>
         <li><strong>Year</strong> - First aired year (helps distinguish reboots)</li>
-        <li><strong>Provider ID</strong> - Unique identifier from the data provider</li>
-        <li><strong>Aliases</strong> - Alternative names</li>
+        <li><strong>ID</strong> - Unique identifier from the data provider</li>
+        <li><strong>Aliases</strong> - Alternative names (TheTVDB only; empty for TVMaze)</li>
     </ul>
 
     <h3>Choosing a Show Yourself</h3>
@@ -117,15 +117,15 @@
 
     <h3>Remembered Selections</h3>
     <p>Your disambiguation choice is saved automatically. Future files with the same query will use your selection without prompting.</p>
-    <p>A remembered selection is looked up by its Provider ID, so it keeps working even if the
+    <p>A remembered selection is looked up by its series ID, so it keeps working even if the
        provider's name search stops returning that show. This also means you can add a
        Disambiguation row by hand with a show's ID when searching for its name finds nothing.</p>
 
     <h3>Clearing a Remembered Selection</h3>
     <ol>
-        <li>Open <strong>Preferences</strong></li>
-        <li>Find "Remembered Disambiguations"</li>
-        <li>Find and remove the entry you want to reset</li>
+        <li>Open <strong>Preferences &rarr; Matching</strong></li>
+        <li>In the <strong>Disambiguations</strong> table, click the entry you want to reset</li>
+        <li>Click <strong>Remove</strong>, then <strong>Save</strong></li>
     </ol>
 
     <h2>Automatic Selection</h2>

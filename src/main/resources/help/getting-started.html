@@ -24,7 +24,7 @@
         <li>Run the application</li>
         <li>On first run, you may want to open <strong>Preferences</strong> (<kbd>Ctrl+P</kbd>) to configure:
             <ul>
-                <li>Destination directory (where renamed files go)</li>
+                <li>TV directory (where renamed episodes go)</li>
                 <li>Rename format (how filenames are structured)</li>
                 <li>Episode ordering preference (Aired vs DVD)</li>
             </ul>
@@ -34,13 +34,13 @@
     <h2>Quick Start: Rename Your First File</h2>
 
     <h3>Step 1: Add Files</h3>
-    <p>Drag and drop video files onto the TVRenamer window.</p>
+    <p>Drag and drop video files onto the TVRenamer window, or use <strong>Add files</strong> / <strong>Add Folder</strong>.</p>
 
     <h3>Step 2: Wait for Lookup</h3>
     <p>TVRenamer will parse the filename, identify the show, and look up episode information from the selected data provider (TVMaze by default). You'll see:</p>
     <ul>
-        <li><strong>Current Name</strong> - The original filename</li>
-        <li><strong>Proposed Name</strong> - What it will be renamed to</li>
+        <li><strong>Current File</strong> - The original file</li>
+        <li><strong>Proposed File Name</strong> (or <strong>Proposed File Path</strong> when moving is on) - What it will become</li>
         <li><strong>Status</strong> - Whether the file is ready to rename</li>
     </ul>
 
@@ -49,7 +49,9 @@
     <ul>
         <li>Check if the filename has recognizable show name and episode numbers</li>
         <li>Use <a href="show-matching.html">Show Overrides</a> in Preferences to help matching</li>
-        <li>If multiple shows match, you'll be prompted to choose the correct one</li>
+        <li>If several shows match, the <strong>Select Shows</strong> dialog opens so you can choose. If you close it, the affected rows show <strong>Select Show...</strong>; click one, or the <strong>Select Shows...</strong> button, to open it again</li>
+        <li>If the wrong show was matched, right-click the row and pick <strong>Choose Show...</strong></li>
+        <li>If a row has a drop-down of episode titles, check that the right one is selected</li>
     </ul>
 
     <h3>Step 4: Rename</h3>
@@ -91,7 +93,47 @@
         </tr>
         <tr>
             <td>Status</td>
-            <td>Icon showing ready (&#10003;), error, or in-progress state</td>
+            <td>Icon for the row's state (see below)</td>
+        </tr>
+    </table>
+
+    <p>Click a column heading to sort by it, and click again to reverse the order. The
+    <strong>Processed</strong> count at the top right is a running total of files handled,
+    kept between sessions.</p>
+
+    <h3>Status Icons</h3>
+    <table>
+        <tr>
+            <th>Icon</th>
+            <th>Meaning</th>
+        </tr>
+        <tr>
+            <td>Green circle</td>
+            <td>Matched and ready to process</td>
+        </tr>
+        <tr>
+            <td>Green circle with a plus</td>
+            <td>Ready, but there is more than one possible episode title: check the drop-down</td>
+        </tr>
+        <tr>
+            <td>Blue circle or clock</td>
+            <td>Added, or waiting for show information</td>
+        </tr>
+        <tr>
+            <td>Speech bubble with a question mark</td>
+            <td>Needs you to choose a show or movie</td>
+        </tr>
+        <tr>
+            <td>Pencil, arrow, tag or video frame</td>
+            <td>Being renamed, moved, tagged or merged with subtitles</td>
+        </tr>
+        <tr>
+            <td>Green circle with a tick</td>
+            <td>Finished</td>
+        </tr>
+        <tr>
+            <td>Red circle</td>
+            <td>Could not be parsed, matched or processed</td>
         </tr>
     </table>
 

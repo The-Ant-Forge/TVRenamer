@@ -42,7 +42,7 @@ orderings; and check what season numbers v4 returns for Absolute.
 **Effort:** Medium (global dropdown) to Large (per-show override)
 
 ### Movies follow-ups (deferred from the first version)
-**Context:** Movie support shipped on `feature/movies` (see `docs/Movies Spec.md`).
+**Context:** Movie support has shipped (see `docs/Movies Spec.md`).
 - **Persist movie choices** across sessions (today a chosen movie is remembered only until
   exit), likely as `title|year -> tmdb id` beside the show disambiguations.
 - **Poster thumbnails** in the Choose Movie dialog.
@@ -77,17 +77,15 @@ and Windows suppresses tooltips there, so the user sees no reason.
 both, destination validation passed and no move was ever started, so neither candidate
 cause was exercised.
 
-**Blocker for self-diagnosis:** `-Dtvrenamer.debug=true` cannot capture this today.
-`logging.properties` pins the root logger at `INFO` and `ensureFileLoggingAttached`
-deliberately does not raise it, so every `FINE` record is dropped before reaching the log
-file. Capturing the evidence currently requires layering a patched logging config onto
-the classpath. Fix this first, otherwise the next occurrence is unobservable again.
+**Capturing it next time:** run with `-Dtvrenamer.debug=true`. Since Completed #84 debug
+mode logs `FINE` for `org.tvrenamer`, so the log shows destination validation and the
+skip-path lines.
 
-**Candidate fixes:** raise the log level when debug is enabled; degrade to rename-only
+**Candidate fixes:** degrade to rename-only
 instead of disabling the button when rename is enabled but move is impossible; surface
 the reason somewhere visible rather than in a suppressed tooltip; re-check the
 destination when it becomes reachable again.
-**Effort:** Small (logging) to Medium (button behaviour)
+**Effort:** Medium
 
 ### Folders are silently ignored when "Recursively add shows in subdirectories" is off
 **Context:** Found 2026-10-30 during a help-page review. The preference reads as "also scan

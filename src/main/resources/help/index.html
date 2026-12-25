@@ -9,7 +9,7 @@
 <body>
     <h1>TVRenamer Help</h1>
 
-    <p>TVRenamer is a utility to rename TV episode files using information from an online TV database. It supports two providers &mdash; <a href="https://www.tvmaze.com/" target="_blank">TVMaze</a> (the default, no setup) and <a href="https://thetvdb.com/" target="_blank">TheTVDB</a> (v4) &mdash; selectable in Preferences.</p>
+    <p>TVRenamer renames, moves and tags TV episode and movie files using information from online databases. For TV it supports two providers &mdash; <a href="https://www.tvmaze.com/" target="_blank">TVMaze</a> (the default, no setup) and <a href="https://thetvdb.com/" target="_blank">TheTVDB</a> (v4) &mdash; selectable in Preferences. Movies are looked up on <a href="https://www.themoviedb.org/" target="_blank">TMDB</a> with your own free API key.</p>
 
     <nav>
         <h2>Contents</h2>
@@ -32,7 +32,9 @@
     <pre><code>Solar.Drift.[6x05].DD51.720p.WEB-DL.AVC.mkv</code></pre>
 
     <p>And renames them to:</p>
-    <pre><code>Solar Drift S06E05 Aphelion.mkv</code></pre>
+    <pre><code>Solar Drift [6x05] Aphelion.mkv</code></pre>
+
+    <p>That is the default format; you can <a href="renaming.html">change it</a>.</p>
 
     <h2>Basic Workflow</h2>
     <ol>
@@ -48,6 +50,7 @@
         <li>Customizable filename format with tokens</li>
         <li>DVD/BluRay ordering support, not just aired order (TheTVDB v4 provider)</li>
         <li>Multi-episode file handling (S01E01-E02)</li>
+        <li>Movie renaming, matching and tagging, with poster cover art</li>
         <li>Optional metadata tagging for MP4 and MKV files</li>
         <li>Optional merging of subtitle files into MP4 and MKV files</li>
         <li>Theme support (Light, Dark, Auto)</li>
