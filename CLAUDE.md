@@ -10,7 +10,7 @@ Pragmatic orientation for an agent joining cold: build, test, diagnose, and ship
 - **Build system:** Gradle (wrapper included)
 - **Primary target OS:** Windows (SWT dependency is configured for Windows in `build.gradle`)
 - **Java version (build):** JDK 21 (toolchain enforced)
-- **Java version (runtime):** Java 17+ (bytecode compatibility target)
+- **Java version (runtime):** Java 21+ (SWT 3.133.0 and later requires it)
 - **Static analysis:** SpotBugs (Gradle task: `spotbugsMain`)
 
 Key files:

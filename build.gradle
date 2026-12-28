@@ -27,9 +27,9 @@ java {
     }
 }
 
-// Keep runtime compatibility at Java 17+ even when building with JDK 21.
+// Require Java 21 at runtime too: SWT 3.133.0 and later is compiled for Java 21.
 tasks.withType(JavaCompile).configureEach {
-    options.release = 17
+    options.release = 21
 }
 
 spotbugs {
@@ -136,7 +136,7 @@ launch4j {
     downloadUrl = "https://adoptium.net"
     headerType = "gui"
     requires64Bit = true
-    jreMinVersion = "17"
+    jreMinVersion = "21"
 
     // Launch4j plugin supports these version metadata fields via `version` and `textVersion`.
     // Keep them aligned with the build number used for /tvrenamer.version.

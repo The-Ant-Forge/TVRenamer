@@ -1639,6 +1639,16 @@ Completes the code improvement opportunities document (all 24 items done).
   index edge case in `versions\`, and a denylist scan for real names. Earlier
   entries keep the class names that were current when they were written.
 
+### 86) Minimum Java version raised from 17 to 21
+- **Why:** SWT has been compiled for Java 21 since 3.133.0 (adopted 2026-03-28,
+  first tagged in v1.0.257), so the app could no longer load on Java 17 even though
+  the EXE and the docs still accepted it. CI builds and tests on JDK 21 only, so
+  nothing flagged the mismatch.
+- **Where:** `build.gradle`, `README.md`, `CLAUDE.md`, help pages (Getting Started,
+  Troubleshooting), `docs/tv-and-movies-explainer.html`.
+- **What:** `options.release` and the Launch4j `jreMinVersion` are both 21, so the EXE
+  asks for a newer Java instead of failing while loading SWT. Docs state Java 21+.
+
 ---
 
 ## Related records

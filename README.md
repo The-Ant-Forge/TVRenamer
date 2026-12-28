@@ -1,7 +1,7 @@
 # TVRenamer
 [![Windows Build](https://github.com/The-Ant-Forge/TVRenamer/actions/workflows/windows-build.yml/badge.svg?branch=master)](https://github.com/The-Ant-Forge/TVRenamer/actions/workflows/windows-build.yml?query=branch%3Amaster)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-blue)
-![Java](https://img.shields.io/badge/Java-17%2B-blue)
+![Java](https://img.shields.io/badge/Java-21%2B-blue)
 
 ## About
 TVRenamer is a Java GUI utility for Windows that renames, moves and tags TV episodes and movies using online listings.
@@ -76,10 +76,10 @@ This fork builds Windows artifacts via GitHub Actions. You can use:
   - `TVRenamer-JAR` (fat jar)
 
 ### Running on Windows
-**Windows x64 only:** this fork builds against SWT `win32.win32.x86_64` and requires a 64-bit Java 17+ runtime.
+**Windows x64 only:** this fork builds against SWT `win32.win32.x86_64` and requires a 64-bit Java 21+ runtime.
 
 1. Download the Windows artifact (EXE) or the JAR.
-2. Ensure **64-bit Java 17+** is installed (see “Common Problems → Java version issues” below).
+2. Ensure **64-bit Java 21+** is installed (see “Common Problems → Java version issues” below).
 3. Run:
    - `TVRenamer.exe` (Windows executable), or
    - `java -jar <jar-file>.jar` (if you downloaded the jar artifact)
@@ -93,10 +93,10 @@ If you receive errors about being unable to connect to the internet, ensure:
 - you are running a recent build of this fork.
 
 ### Java version issues
-**Java 17 or later** is required. Type `java -version` into your terminal and ensure that the output indicates Java 17+, for example:
+**Java 21 or later** is required. Type `java -version` into your terminal and ensure that the output indicates Java 21+, for example:
 
     $ java -version
-    openjdk version "17.0.x" 202x-xx-xx
+    openjdk version "21.0.x" 202x-xx-xx
     OpenJDK Runtime Environment (...)
     OpenJDK 64-Bit Server VM (...)
 
@@ -128,8 +128,8 @@ When reporting issues, attach `tvrenamer.log` if it exists.
 
 ### Requirements
 - Windows environment recommended (CI builds on Windows)
-- JDK 21 to build (the Gradle toolchain enforces it; the produced app still
-  runs on Java 17+)
+- JDK 21 to build (the Gradle toolchain enforces it; the produced app
+  also needs Java 21+ to run)
 - Git
 
 ### Build from source
